@@ -349,6 +349,7 @@
       parentPinHash: '',
       customMissions: [],
       dog: { lastWalkAt: null, lastBy: null },
+      customMembers: [],
       lastTaskDate: todayISO(),
       history: {},
       lastBilanNudge: '',
@@ -508,6 +509,7 @@
 
     function normalizeImportedState(parsed) {
       const isoToday = todayISO();
+      const allowedOwners = [...FIXED_OWNERS, ...normalizeCustomMembers(parsed.customMembers).map((m) => m.name)];
       const normalizedTasks = (Array.isArray(parsed.tasks) ? parsed.tasks : DEFAULT_STATE.tasks).map((t) => ({
         ...t,
         moment: normalizeMoment(t.moment),
@@ -516,7 +518,7 @@
         createdDate: t.createdDate || isoToday,
         ownerOverrides: (() => {
           if (!t.ownerOverrides || typeof t.ownerOverrides !== 'object') return undefined;
-          const o = Object.fromEntries(Object.entries(t.ownerOverrides).filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && ['Papa', 'Maman', 'Hugo', 'Famille'].includes(v)));
+          const o = Object.fromEntries(Object.entries(t.ownerOverrides).filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && allowedOwners.includes(v)));
           return Object.keys(o).length ? o : undefined;
         })(),
       }));
@@ -547,6 +549,7 @@
           .filter((b) => b && /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')))
           .slice(0, 14)
           .map((b) => ({ date: String(b.date), at: String(b.at || '') })),
+        customMembers: normalizeCustomMembers(parsed.customMembers),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
         dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
@@ -747,6 +750,41 @@
     }
 
     const badgeClasses = { Hugo: 'badge-hugo', Papa: 'badge-papa', Maman: 'badge-maman', Famille: 'badge-famille' };
+    // ---------- Profils famille (début) ----------
+    const FIXED_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
+    function customMembers() { return Array.isArray(state.customMembers) ? state.customMembers : []; }
+    function customNames() { return customMembers().map((m) => m.name); }
+    function isCustomMember(name) { return customMembers().some((m) => m.name === name); }
+    function memberColor(name) { const m = customMembers().find((x) => x.name === name); return m ? m.color : null; }
+    function ownerNames() { return [...FIXED_OWNERS, ...customNames()]; }
+    function selectOwnerNames() { return ['Famille', 'Papa', 'Maman', 'Hugo', ...customNames()]; }
+    function badgeClass(name) {
+      if (FIXED_OWNERS.includes(name)) return badgeClasses[name];
+      if (isCustomMember(name)) return 'text-white';
+      return 'bg-slate-700 text-white';
+    }
+    function badgeStyle(name) { const c = memberColor(name); return c ? `background:${c};color:#fff;` : ''; }
+    const PILL_STYLES = { Papa: 'bg-blue-950/80 text-blue-200', Maman: 'bg-pink-950/80 text-pink-200', Hugo: 'bg-amber-950/80 text-amber-200', Famille: 'bg-teal-950/80 text-teal-200' };
+    const FILTER_STYLES = { all: 'bg-slate-700 text-white', Famille: 'bg-teal-950/80 text-teal-300 hover:bg-teal-900', Papa: 'bg-blue-950/80 text-blue-300 hover:bg-blue-900', Maman: 'bg-pink-950/80 text-pink-300 hover:bg-pink-900', Hugo: 'bg-amber-950/80 text-amber-300 hover:bg-amber-900' };
+    function pillStyle(name) { const c = memberColor(name); return c ? `background:${c}26;color:${c};` : ''; }
+    function barClass(name) { return { Papa: 'bg-blue-600', Maman: 'bg-pink-600', Hugo: 'bg-amber-500', Famille: 'bg-teal-600' }[name] || ''; }
+    function barStyleInline(name) { const c = memberColor(name); return c ? `background:${c};` : ''; }
+    function normalizeCustomMembers(list) {
+      if (!Array.isArray(list)) return [];
+      const seen = new Set(['papa', 'maman', 'hugo', 'famille']);
+      const out = [];
+      list.forEach((m) => {
+        if (!m || typeof m.name !== 'string') return;
+        const name = m.name.trim().replace(/\s+/g, ' ').slice(0, 20);
+        const key = name.toLowerCase();
+        if (!name || seen.has(key)) return;
+        if (!/^#[0-9a-fA-F]{6}$/.test(String(m.color || ''))) return;
+        seen.add(key);
+        out.push({ name, color: String(m.color) });
+      });
+      return out;
+    }
+    // ---------- Profils famille (fin) ----------
 
     function getHugoTaskStars(t) {
       if (!isHugoInvolved(t)) return 0;
@@ -945,7 +983,8 @@
       const start = mondayOf(today);
       start.setDate(start.getDate() + offset * 7);
       const days = [];
-      const people = { Papa: { p: 0, d: 0 }, Maman: { p: 0, d: 0 }, Hugo: { p: 0, d: 0 }, Famille: { p: 0, d: 0 } };
+      const people = {};
+      ownerNames().forEach((n) => { people[n] = { p: 0, d: 0 }; });
       const missed = {};
       let stars = 0, planned = 0, done = 0;
       for (let i = 0; i < 7; i++) {
@@ -976,7 +1015,6 @@
       document.getElementById('bilan-next').classList.toggle('opacity-30', bilanWeekOffset >= 0);
       const pct = (d, p) => p ? Math.round((d / p) * 100) : 0;
       const totalPct = pct(rep.done, rep.planned);
-      const colors = { Papa: 'bg-blue-600', Maman: 'bg-pink-600', Hugo: 'bg-amber-500', Famille: 'bg-teal-600' };
       let html = '';
       if (!rep.planned) {
         html += `<div class="rounded-xl bg-white/[0.03] border border-white/10 p-4 text-sm text-slate-300">Pas encore de données pour cette semaine. L'historique se remplit chaque soir : revenez demain pour voir apparaître la journée d'aujourd'hui.</div>`;
@@ -994,7 +1032,7 @@
         html += `<div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2"><div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Par personne</div>` +
           Object.keys(rep.people).filter((k) => rep.people[k].p > 0).map((k) => {
             const v = rep.people[k];
-            return `<div class="flex items-center gap-2"><span class="w-20 text-sm font-bold text-white">${escapeHtml(k)}</span><div class="flex-1 h-3 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${colors[k]}" style="width:${pct(v.d, v.p)}%"></div></div><span class="w-24 text-right text-sm tabular-nums text-slate-200">${v.d} / ${v.p} • ${pct(v.d, v.p)} %</span></div>`;
+            return `<div class="flex items-center gap-2"><span class="w-20 text-sm font-bold text-white">${escapeHtml(k)}</span><div class="flex-1 h-3 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${barClass(k)}" style="width:${pct(v.d, v.p)}%;${barStyleInline(k)}"></div></div><span class="w-24 text-right text-sm tabular-nums text-slate-200">${v.d} / ${v.p} • ${pct(v.d, v.p)} %</span></div>`;
           }).join('') + `</div>`;
         if (rep.topMissed.length) {
           html += `<div class="rounded-xl bg-white/[0.03] border border-white/10 p-3"><div class="text-xs font-extrabold uppercase tracking-wider text-rose-300 mb-2">À améliorer : tâches les plus oubliées</div><ul class="space-y-1">` +
@@ -1168,7 +1206,7 @@
     });
 
     // ---------- Réattribution d'une tâche pour aujourd'hui ----------
-    const REASSIGN_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
+
     let reassignTaskId = null;
     function openReassign(taskId) {
       const t = state.tasks.find(x => x.id === taskId); if (!t) return;
@@ -1180,7 +1218,7 @@
       const t = state.tasks.find(x => x.id === reassignTaskId); if (!t) return;
       const iso = todayISO(); const eff = getEffectiveTaskOwner(t, iso); const base = t.owner || 'Famille';
       document.getElementById('ra-task').textContent = t.title;
-      document.getElementById('ra-owners').innerHTML = REASSIGN_OWNERS.map(o => `<button type="button" data-ra-owner="${o}" class="min-h-[54px] rounded-xl font-extrabold text-base cursor-pointer border-2 ${o === eff ? 'border-amber-300 ring-2 ring-white/60' : 'border-transparent'} ${badgeClasses[o] || 'bg-slate-700 text-white'}">${o}${o === eff ? ' ✓' : ''}</button>`).join('');
+      document.getElementById('ra-owners').innerHTML = ownerNames().map((o) => `<button type="button" data-ra-owner="${escapeHtml(o)}" class="min-h-[54px] rounded-xl font-extrabold text-base cursor-pointer border-2 ${o === eff ? 'border-amber-300 ring-2 ring-white/60' : 'border-transparent'} ${badgeClass(o)}" style="${badgeStyle(o)}">${escapeHtml(o)}${o === eff ? ' ✓' : ''}</button>`).join('');
       const overridden = Boolean(t.ownerOverrides && t.ownerOverrides[iso]);
       const recurringTask = isTaskRecurring(t);
       document.getElementById('ra-note').textContent = recurringTask ? `Valable uniquement aujourd’hui : la récurrence et le responsable habituel (${base}) ne changent pas.` : `Cette tâche ne revient pas : le responsable change définitivement (actuellement ${base}).`;
@@ -1188,7 +1226,7 @@
       rb.classList.toggle('hidden', !recurringTask || !overridden); rb.textContent = `↩ Revenir à ${base}`; rb.dataset.raOwner = base;
     }
     function reassignTaskToday(taskId, newOwner) {
-      const t = state.tasks.find(x => x.id === taskId); if (!t || !REASSIGN_OWNERS.includes(newOwner)) return;
+      const t = state.tasks.find(x => x.id === taskId); if (!t || !ownerNames().includes(newOwner)) return;
       const iso = todayISO();
       const before = getEffectiveTaskOwner(t, iso);
       if (before === newOwner) { closeReassign(); return; }
@@ -1607,7 +1645,8 @@
         const overriddenToday = Boolean(t.ownerOverrides && t.ownerOverrides[isoToday]);
         const badge = document.createElement('button');
         { badge.type = 'button'; badge.title = recurring ? 'Réattribuer pour aujourd’hui' : 'Changer le responsable'; badge.addEventListener('click', () => openReassign(t.id)); }
-        badge.className = `w-fit inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[13px] leading-tight font-bold shrink-0 cursor-pointer min-h-[32px] ${overriddenToday ? 'ring-2 ring-amber-300' : ''} ${badgeClasses[effOwner] || 'bg-slate-700 text-white'}`;
+        badge.className = `w-fit inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[13px] leading-tight font-bold shrink-0 cursor-pointer min-h-[32px] ${overriddenToday ? 'ring-2 ring-amber-300' : ''} ${badgeClass(effOwner)}`;
+        badge.style.cssText = badgeStyle(effOwner);
         badge.textContent = recurring ? `${effOwner}*` : effOwner;
         left.append(chk, badge);
         if (overdue) {
@@ -1706,7 +1745,8 @@
         const right = document.createElement('div');
         right.className = 'flex items-center gap-1 shrink-0';
         const pill = document.createElement('span');
-        pill.className = `px-1.5 py-0.5 rounded text-[12px] font-bold ${badgeClasses[e.who] || 'bg-slate-700 text-white'}`;
+        pill.className = `px-1.5 py-0.5 rounded text-[12px] font-bold ${badgeClass(e.who || 'Famille')}`;
+        pill.style.cssText = badgeStyle(e.who || 'Famille');
         pill.textContent = e.who || 'Famille';
         const rm = document.createElement('button');
         rm.type = 'button';
@@ -3386,7 +3426,8 @@
         const topLine = document.createElement('div');
         topLine.className = 'flex items-center gap-1.5 flex-wrap';
         const ownerBadge = document.createElement('span');
-        ownerBadge.className = `px-2 py-0.5 rounded text-[13px] font-bold ${badgeClasses[effOwner] || 'bg-slate-700 text-white'}`;
+        ownerBadge.className = `px-2 py-0.5 rounded text-[13px] font-bold ${badgeClass(effOwner)}`;
+        ownerBadge.style.cssText = badgeStyle(effOwner);
         ownerBadge.textContent = effOwner;
         const titleSpan = document.createElement('span');
         titleSpan.className = `text-sm font-extrabold ${t.done ? 'line-through text-slate-400' : 'text-white'}`;
@@ -3647,12 +3688,12 @@
       });
     });
 
-    document.querySelectorAll('#filter-pills [data-filter]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        currentFilter = btn.dataset.filter;
-        document.querySelectorAll('#filter-pills [data-filter]').forEach((b) => b.classList.toggle('ring-2', b === btn));
-        renderDashboard();
-      });
+    document.getElementById('filter-pills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      document.querySelectorAll('#filter-pills [data-filter]').forEach((b) => b.classList.toggle('ring-2', b === btn));
+      renderDashboard();
     });
 
     document.querySelectorAll('#moment-filter-pills [data-moment-filter]').forEach((btn) => {
@@ -3740,13 +3781,13 @@
       });
     });
 
-    document.querySelectorAll('#tp-owner-pills [data-tp-owner-val]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const ownerSel = document.getElementById('tp-owner');
-        if (ownerSel) ownerSel.value = btn.dataset.tpOwnerVal || 'Famille';
-        syncOwnerAndMomentPills();
-        updateTaskPlannerSummary();
-      });
+    document.getElementById('tp-owner-pills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tp-owner-val]');
+      if (!btn) return;
+      const ownerSel = document.getElementById('tp-owner');
+      if (ownerSel) ownerSel.value = btn.dataset.tpOwnerVal || 'Famille';
+      syncOwnerAndMomentPills();
+      updateTaskPlannerSummary();
     });
 
     document.querySelectorAll('#tp-moment-pills [data-tp-moment-val]').forEach((btn) => {
@@ -3799,11 +3840,11 @@
     document.getElementById('tp-rec-kind').addEventListener('change', renderTaskPlannerSubUI);
     document.getElementById('tp-select-all-days').addEventListener('click', () => { tpDraftDays = [0,1,2,3,4,5,6]; renderTaskPlannerSubUI(); });
     document.getElementById('tp-rotation-toggle')?.addEventListener('click', () => { tpRotationEnabled = !tpRotationEnabled; renderTaskPlannerSubUI(); });
-    document.querySelectorAll('[data-rot-add]').forEach((b) => {
-      b.addEventListener('click', () => {
-        tpRotationOwners.push(b.dataset.rotAdd);
-        renderTaskPlannerSubUI();
-      });
+    document.getElementById('tp-rot-add-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rot-add]');
+      if (!btn) return;
+      tpRotationOwners.push(btn.dataset.rotAdd);
+      renderTaskPlannerSubUI();
     });
     document.getElementById('tp-suspend-toggle')?.addEventListener('click', () => { tpSuspendEnabled = !tpSuspendEnabled; renderTaskPlannerSubUI(); });
 
@@ -4817,6 +4858,8 @@
       state = pendingJsonImport;
       closeJsonImportModal();
       saveState();
+      renderOwnerControls();
+      renderProfilesUI();
       renderAll();
       showToast('Sauvegarde JSON importée ✓');
     });
@@ -5265,6 +5308,107 @@
     }
     renderPWAUI();
     // ---------- PWA : installation et hors-ligne (fin) ----------
+
+    // ---------- Contrôles des responsables et gestion des profils ----------
+    function fillSelectOptions(id, names, allLabel) {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const prev = sel.value;
+      const items = (allLabel ? [{ v: 'all', t: allLabel }] : []).concat(names.map((n) => ({ v: n, t: n })));
+      sel.innerHTML = items.map((it) => `<option value="${escapeHtml(it.v)}">${escapeHtml(it.t)}</option>`).join('');
+      sel.value = items.some((it) => it.v === prev) ? prev : items[0].v;
+    }
+    function renderOwnerControls() {
+      const names = selectOwnerNames();
+      fillSelectOptions('qa-who', names);
+      fillSelectOptions('tp-owner', names);
+      fillSelectOptions('dog-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
+      fillSelectOptions('all-tasks-filter-owner', names, 'Tout le monde');
+      fillSelectOptions('agenda-filter-who', names, 'Tous');
+      fillSelectOptions('agenda-who', names);
+      const pills = document.getElementById('tp-owner-pills');
+      if (pills) {
+        pills.innerHTML = names.map((n) => `<button type="button" data-tp-owner-val="${escapeHtml(n)}" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">${escapeHtml(n)}</button>`).join('');
+        syncOwnerAndMomentPills();
+      }
+      const fp = document.getElementById('filter-pills');
+      if (fp) {
+        fp.innerHTML = ['all', ...names].map((n) => {
+          const label = n === 'all' ? 'Tous' : n;
+          const cls = FILTER_STYLES[n] || 'text-white';
+          const ring = currentFilter === n ? 'ring-2 ring-white/60' : '';
+          return `<button type="button" data-filter="${escapeHtml(n)}" class="px-2.5 py-1 rounded-lg ${cls} ${ring} cursor-pointer" style="${n === 'all' ? '' : pillStyle(n)}">${escapeHtml(label)}</button>`;
+        }).join('');
+      }
+      const ra = document.getElementById('tp-rot-add-list');
+      if (ra) {
+        ra.innerHTML = ownerNames().map((n) => `<button type="button" data-rot-add="${escapeHtml(n)}" class="px-2.5 py-1 rounded-lg ${PILL_STYLES[n] || 'text-white'} text-xs font-bold cursor-pointer" style="${pillStyle(n)}">+ ${escapeHtml(n)}</button>`).join('');
+      }
+    }
+    function renderProfilesUI() {
+      const fixed = document.getElementById('profiles-fixed');
+      if (fixed) {
+        fixed.innerHTML = FIXED_OWNERS.map((n) => `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeClass(n)}" style="${badgeStyle(n)}">${escapeHtml(n)}</span>`).join('');
+      }
+      const list = document.getElementById('profiles-custom');
+      if (list) {
+        list.innerHTML = customMembers().length ? customMembers().map((m) => `
+          <div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeClass(m.name)}" style="${badgeStyle(m.name)}">${escapeHtml(m.name)}</span>
+            <input type="color" value="${escapeHtml(m.color)}" data-profile-color="${escapeHtml(m.name)}" aria-label="Couleur de ${escapeHtml(m.name)}" class="w-10 h-10 bg-transparent border border-white/10 rounded-lg cursor-pointer" />
+            <button type="button" data-profile-delete="${escapeHtml(m.name)}" class="ml-auto min-h-[40px] px-3 rounded-xl bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Supprimer</button>
+          </div>`).join('') : '<p class="text-xs text-slate-500">Aucun membre supplémentaire pour le moment.</p>';
+      }
+    }
+    function addCustomMember() {
+      const nameEl = document.getElementById('profile-new-name');
+      const colorEl = document.getElementById('profile-new-color');
+      if (!nameEl || !colorEl) return;
+      const name = nameEl.value.trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (!name) { showToast('Donne un nom au membre'); return; }
+      const key = name.toLowerCase();
+      if (FIXED_OWNERS.some((n) => n.toLowerCase() === key) || customNames().some((n) => n.toLowerCase() === key)) { showToast('Ce nom existe déjà'); return; }
+      if (!Array.isArray(state.customMembers)) state.customMembers = [];
+      state.customMembers.push({ name, color: colorEl.value });
+      nameEl.value = '';
+      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll();
+      showToast(`${name} ajouté ✓`);
+    }
+    function recolorCustomMember(name, color) {
+      const m = customMembers().find((x) => x.name === name);
+      if (!m || !/^#[0-9a-fA-F]{6}$/.test(String(color || ''))) return;
+      m.color = String(color);
+      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll();
+    }
+    function deleteCustomMember(name) {
+      if (!isCustomMember(name)) return;
+      if (!window.confirm(`Supprimer ${name} ? Ses tâches, rotations et rendez-vous seront réattribués à « Famille ».`)) return;
+      state.tasks.forEach((t) => {
+        if (t.owner === name) t.owner = 'Famille';
+        if (t.ownerOverrides) Object.keys(t.ownerOverrides).forEach((d) => { if (t.ownerOverrides[d] === name) t.ownerOverrides[d] = 'Famille'; });
+        if (Array.isArray(t.rotationOwners)) {
+          t.rotationOwners = t.rotationOwners.filter((n) => n !== name);
+          if (!t.rotationOwners.length) t.rotationEnabled = false;
+        }
+      });
+      (Array.isArray(state.agenda) ? state.agenda : []).forEach((ev) => { if (ev.who === name) ev.who = 'Famille'; });
+      if (state.dog && state.dog.lastBy === name) state.dog.lastBy = null;
+      state.customMembers = customMembers().filter((m) => m.name !== name);
+      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll();
+      showToast(`${name} supprimé`);
+    }
+    document.getElementById('btn-add-profile')?.addEventListener('click', addCustomMember);
+    document.getElementById('profile-new-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCustomMember(); });
+    document.getElementById('profiles-custom')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-profile-delete]');
+      if (btn) deleteCustomMember(btn.dataset.profileDelete);
+    });
+    document.getElementById('profiles-custom')?.addEventListener('change', (e) => {
+      const input = e.target.closest('[data-profile-color]');
+      if (input) recolorCustomMember(input.dataset.profileColor, input.value);
+    });
+    renderOwnerControls();
+    renderProfilesUI();
 
     ensureDino();
     missionSec = (getCurrentMission().min || 7) * 60;
