@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v4-89)</title>
+  <title>Tableau de la Maison — Édition Nuit (v4-90)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1331,6 +1331,15 @@
         </div>
       </div>
       <div class="panel-card p-5 space-y-3">
+        <h2 class="font-display text-xl font-extrabold text-white">🌦 Météo</h2>
+        <p class="text-xs text-slate-400">Choisissez la ville pour la météo affichée en haut de l’accueil. La localisation est retrouvée automatiquement.</p>
+        <div id="weather-place-current" class="text-sm font-bold text-slate-200"></div>
+        <form id="weather-place-form" class="flex items-end gap-2">
+          <div class="flex-1 min-w-[140px]"><label for="weather-place-input" class="block text-xs font-bold text-slate-400 mb-1">Ville</label><input id="weather-place-input" type="text" maxlength="60" placeholder="Ex. Leval, Lille…" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
+          <button id="btn-weather-place" type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Enregistrer</button>
+        </form>
+      </div>
+      <div class="panel-card p-5 space-y-3">
         <h2 class="font-display text-xl font-extrabold text-white">📱 Application tablette</h2>
         <p class="text-xs text-slate-400">Installez le dashboard comme une application (icône sur l’écran d’accueil, plein écran) et utilisez-le hors ligne. Sur Android, vous pouvez aussi passer par le menu ⋮ du navigateur → « Installer l’application ».</p>
         <button id="btn-install-pwa" type="button" class="hidden min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">⬇ Installer l’application</button>
@@ -1339,7 +1348,7 @@
       <div class="panel-card p-5 space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.89</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.90</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1349,7 +1358,7 @@
           <p class="text-xs text-slate-500">Chaque soir après 18 h, une copie est enregistrée automatiquement dans le navigateur (14 copies conservées). Restaurez-la, téléchargez-la en JSON ou envoyez-la hors tablette quand vous voulez. Pensez à copier une sauvegarde ailleurs (téléphone, cloud, ordinateur) de temps en temps : un rappel apparaît en haut si ce n'est pas fait depuis plus de 2 semaines.</p>
           <div id="auto-backup-list" class="mt-1"></div>
         </div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.89</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.90</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
