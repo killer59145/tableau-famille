@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v4-91)</title>
+  <title>Tableau de la Maison — Édition Nuit (v4-92)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -530,6 +530,10 @@
       </section>
     </div>
 
+    <section id="kid-view-simple" class="kid-view-panel hidden flex-1 flex flex-col gap-2 min-h-0 overflow-y-auto custom-scroll">
+      <div class="text-center py-1"><div class="text-lg font-extrabold text-white">👀 Mes tâches du jour</div><div class="text-xs text-slate-400">Touche une carte pour cocher</div></div>
+      <div id="kid-simple-list" class="space-y-2"></div>
+    </section>
     <section id="kid-view-fun" class="kid-view-panel hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 overflow-y-auto custom-scroll">
       <div class="lg:col-span-5 panel-card p-4 flex flex-col justify-between gap-3">
         <div class="flex items-center justify-between gap-2">
@@ -650,6 +654,7 @@
     <footer id="hugo-kid-bottom-bar" class="shrink-0 rounded-2xl border border-white/10 bg-[#111B1E] px-2.5 py-2 flex items-center justify-between gap-1.5 flex-wrap">
       <div class="flex items-center gap-1.5 flex-wrap flex-1">
         <button type="button" data-kid-view="missions" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">🎯 Missions</button>
+        <button type="button" data-kid-view="simple" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">👀 Simple</button>
         <button type="button" data-kid-view="fun" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">🎲 Fun &amp; Mascotte</button>
 
         <button type="button" data-kid-view="dino" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">🦖 Mon dino</button>
@@ -871,6 +876,9 @@
           <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
           <div id="weather-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
             <span id="weather-icon">🌤</span><span id="weather-temp" class="tabular-nums">--°</span>
+          </div>
+          <div id="family-challenge-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
+            <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
           </div>
         </div>
       </div>
@@ -1336,6 +1344,21 @@
         </div>
       </div>
       <div class="panel-card p-5 space-y-3">
+        <h2 class="font-display text-xl font-extrabold text-white">🎯 Défi en famille</h2>
+        <p class="text-xs text-slate-400">Un défi commun : toute la famille fait avancer la jauge en cochant des tâches. Quand la jauge est pleine, la famille a réussi ensemble !</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div><label for="fc-title" class="block text-xs font-bold text-slate-400 mb-1">Titre du défi</label><input id="fc-title" type="text" maxlength="60" placeholder="Ex. Mission salon en famille" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
+          <div><label for="fc-target" class="block text-xs font-bold text-slate-400 mb-1">Objectif (nb de tâches)</label><input id="fc-target" type="number" min="1" max="99" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
+        </div>
+        <div><label for="fc-reward" class="block text-xs font-bold text-slate-400 mb-1">Récompense</label><input id="fc-reward" type="text" maxlength="60" placeholder="Ex. Bonus 5 ⭐ pour Hugo" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-fc-save" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Enregistrer</button>
+          <button id="btn-fc-toggle" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer"></button>
+          <button id="btn-fc-reset" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-slate-300 font-extrabold text-xs cursor-pointer">Remise à zéro</button>
+        </div>
+        <div id="fc-status" class="text-xs text-slate-400"></div>
+      </div>
+      <div class="panel-card p-5 space-y-3">
         <h2 class="font-display text-xl font-extrabold text-white">🌦 Météo</h2>
         <p class="text-xs text-slate-400">Choisissez la ville pour la météo affichée en haut de l’accueil. La localisation est retrouvée automatiquement.</p>
         <div id="weather-place-current" class="text-sm font-bold text-slate-200"></div>
@@ -1353,7 +1376,7 @@
       <div class="panel-card p-5 space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.91</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.92</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1363,7 +1386,7 @@
           <p class="text-xs text-slate-500">Chaque soir après 18 h, une copie est enregistrée automatiquement dans le navigateur (14 copies conservées). Restaurez-la, téléchargez-la en JSON ou envoyez-la hors tablette quand vous voulez. Pensez à copier une sauvegarde ailleurs (téléphone, cloud, ordinateur) de temps en temps : un rappel apparaît en haut si ce n'est pas fait depuis plus de 2 semaines.</p>
           <div id="auto-backup-list" class="mt-1"></div>
         </div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.91</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.92</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>

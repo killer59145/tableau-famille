@@ -341,6 +341,7 @@
       notes: '',
       noteList: [],
       weatherPlace: { name: 'Lille', lat: 50.6292, lon: 3.0573 },
+      familyChallenge: { active: false, title: '', target: 5, progress: 0, reward: '', completedAt: '' },
       dishes: [],
       mealsNext: [], mealsWeek: '', aisles: {},
       stock: [],
@@ -564,6 +565,18 @@
             return { name: p.name.slice(0, 60), lat: Number(p.lat), lon: Number(p.lon) };
           }
           return { ...DEFAULT_STATE.weatherPlace };
+        })(),
+        familyChallenge: (() => {
+          const c = parsed.familyChallenge;
+          if (!c || typeof c !== 'object') return { ...DEFAULT_STATE.familyChallenge };
+          return {
+            active: Boolean(c.active),
+            title: String(c.title || '').slice(0, 60),
+            target: Math.max(1, Math.min(99, parseInt(c.target, 10) || 5)),
+            progress: Math.max(0, parseInt(c.progress, 10) || 0),
+            reward: String(c.reward || '').slice(0, 60),
+            completedAt: typeof c.completedAt === 'string' ? c.completedAt : '',
+          };
         })(),
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
         dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
@@ -2564,6 +2577,7 @@
       document.querySelectorAll('.kid-view-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `kid-view-${activeKidView}`));
       if (activeKidView === 'dino') { dinoPreview = null; renderDinoView(); }
       if (activeKidView === 'progress') renderProgressView();
+      if (activeKidView === 'simple') renderKidSimple();
     }
 
     function getSuggestedKidMoment(now = new Date()) {
@@ -3595,6 +3609,7 @@
       renderStock();
       renderTimers();
       renderKidSpace();
+      syncFamilyChallenge();
       syncUndoButton();
     }
 
@@ -5413,6 +5428,114 @@
       const input = e.target.closest('[data-profile-color]');
       if (input) recolorCustomMember(input.dataset.profileColor, input.value);
     });
+    // ---------- Défi en famille (début) ----------
+    function familyChallenge() {
+      const c = state.familyChallenge;
+      if (!c || typeof c !== 'object') return { active: false, title: '', target: 5, progress: 0, reward: '', completedAt: '' };
+      return {
+        active: Boolean(c.active),
+        title: String(c.title || '').slice(0, 60),
+        target: Math.max(1, Math.min(99, parseInt(c.target, 10) || 5)),
+        progress: Math.max(0, parseInt(c.progress, 10) || 0),
+        reward: String(c.reward || '').slice(0, 60),
+        completedAt: typeof c.completedAt === 'string' ? c.completedAt : '',
+      };
+    }
+    let lastFamilyDoneSignature = null;
+    function syncFamilyChallenge() {
+      const ch = familyChallenge();
+      const doneIds = (Array.isArray(state.tasks) ? state.tasks : []).filter((t) => t.done).map((t) => t.id).sort().join(',');
+      if (lastFamilyDoneSignature !== null && ch.active) {
+        const prev = new Set(lastFamilyDoneSignature.split(',').filter(Boolean));
+        const added = doneIds.split(',').filter((id) => id && !prev.has(id));
+        if (added.length) {
+          const progress = Math.min(ch.target, ch.progress + added.length);
+          const justCompleted = progress >= ch.target && !ch.completedAt;
+          state.familyChallenge = { ...ch, progress, completedAt: justCompleted ? new Date().toISOString() : ch.completedAt };
+          saveState();
+          if (justCompleted) showToast(`🎉 Défi « ${ch.title} » réussi en famille ! ${ch.reward || ''}`);
+        }
+      }
+      lastFamilyDoneSignature = doneIds;
+      renderFamilyChallengeChip();
+    }
+    function renderFamilyChallengeChip() {
+      const chip = document.getElementById('family-challenge-chip');
+      if (!chip) return;
+      const ch = familyChallenge();
+      if (!ch.active || !ch.title) { chip.classList.add('hidden'); chip.classList.remove('flex'); return; }
+      const done = Boolean(ch.completedAt) || ch.progress >= ch.target;
+      const label = document.getElementById('family-challenge-label');
+      if (label) label.textContent = done ? `${ch.title} ✅` : `${ch.title} ${ch.progress}/${ch.target}`;
+      chip.title = done ? `Défi réussi en famille ! ${ch.reward || ''}` : `Défi en famille : ${ch.progress}/${ch.target} tâches • Récompense : ${ch.reward || 'à définir'}`;
+      chip.classList.remove('hidden');
+      chip.classList.add('flex');
+    }
+    function renderFamilyChallengeSettings() {
+      const ch = familyChallenge();
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      set('fc-title', ch.title);
+      set('fc-target', String(ch.target));
+      set('fc-reward', ch.reward);
+      const toggle = document.getElementById('btn-fc-toggle');
+      if (toggle) toggle.textContent = ch.active ? 'Désactiver le défi' : 'Activer le défi';
+      const status = document.getElementById('fc-status');
+      if (status) status.textContent = ch.active ? `Progression : ${ch.progress}/${ch.target}${ch.completedAt ? ' • ✅ Défi réussi !' : ''}` : 'Défi désactivé';
+    }
+    document.getElementById('btn-fc-save')?.addEventListener('click', () => {
+      const title = (document.getElementById('fc-title')?.value || '').trim().slice(0, 60);
+      const target = Math.max(1, Math.min(99, parseInt(document.getElementById('fc-target')?.value, 10) || 5));
+      const reward = (document.getElementById('fc-reward')?.value || '').trim().slice(0, 60);
+      if (!title) { showToast('Donne un titre au défi'); return; }
+      const prev = familyChallenge();
+      const sameTitle = prev.title === title;
+      state.familyChallenge = { active: true, title, target, reward, progress: sameTitle ? prev.progress : 0, completedAt: sameTitle ? prev.completedAt : '' };
+      lastFamilyDoneSignature = null;
+      saveState(); renderFamilyChallengeSettings(); renderFamilyChallengeChip();
+      showToast('🎯 Défi en famille enregistré ✓');
+    });
+    document.getElementById('btn-fc-toggle')?.addEventListener('click', () => {
+      const ch = familyChallenge();
+      state.familyChallenge = { ...ch, active: !ch.active };
+      lastFamilyDoneSignature = null;
+      saveState(); renderFamilyChallengeSettings(); renderFamilyChallengeChip();
+      showToast(ch.active ? 'Défi désactivé' : 'Défi activé ✓');
+    });
+    document.getElementById('btn-fc-reset')?.addEventListener('click', () => {
+      const ch = familyChallenge();
+      state.familyChallenge = { ...ch, progress: 0, completedAt: '' };
+      lastFamilyDoneSignature = null;
+      saveState(); renderFamilyChallengeSettings(); renderFamilyChallengeChip();
+      showToast('Jauge remise à zéro');
+    });
+    // ---------- Défi en famille (fin) ----------
+
+    // ---------- Planning visuel simplifié enfant (début) ----------
+    const KID_MOMENT_ICONS = { matin: '🌅', jour: '☀️', soir: '🌙' };
+    function renderKidSimple() {
+      const box = document.getElementById('kid-simple-list');
+      if (!box) return;
+      const iso = todayISO();
+      const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter((t) => isHugoInvolved(t) && isTaskScheduledToday(t, todayDayIndex(), iso));
+      tasks.sort((a, b) => (Number(a.done) - Number(b.done)) || normalizeMoment(a.moment).localeCompare(normalizeMoment(b.moment)));
+      box.innerHTML = tasks.length ? tasks.map((t) => {
+        const icon = KID_MOMENT_ICONS[normalizeMoment(t.moment)] || '📋';
+        return `<button type="button" data-simple-task="${escapeHtml(t.id)}" class="w-full min-h-[88px] rounded-2xl p-4 flex items-center gap-4 text-left cursor-pointer transition ${t.done ? 'bg-teal-600/25 border border-teal-400/50' : 'bg-white/[0.04] border border-white/10'}"><span class="text-4xl shrink-0">${icon}</span><span class="flex-1 min-w-0"><span class="block text-lg font-extrabold ${t.done ? 'line-through text-slate-400' : 'text-white'}">${escapeHtml(t.title)}</span><span class="block text-xs font-bold text-slate-400 mt-1">${t.done ? '✅ Fait !' : 'Toucher pour cocher'}</span></span><span class="w-12 h-12 rounded-full border-2 shrink-0 flex items-center justify-center text-2xl ${t.done ? 'bg-teal-500 border-teal-400 text-white' : 'border-white/30 text-transparent'}">✓</span></button>`;
+      }).join('') : '<p class="text-center text-slate-400 py-6">🎉 Aucune tâche pour aujourd’hui !</p>';
+    }
+    document.getElementById('kid-simple-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-simple-task]');
+      if (!btn) return;
+      const t = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === btn.dataset.simpleTask);
+      if (!t) return;
+      const effOwner = getEffectiveTaskOwner(t, todayISO());
+      if (effOwner === 'Hugo') toggleHugoTaskDone(t, !t.done, e);
+      else { pushUndoSnapshot(); t.done = !t.done; saveState(); }
+      renderKidSimple();
+      renderKidSpace();
+    });
+    // ---------- Planning visuel simplifié enfant (fin) ----------
+
     // ---------- Suggestions de repas (début) ----------
     const RECIPE_IDEAS = [
       { id: 'r-pates-tomate', title: '🍝 Pâtes sauce tomate', needs: ['pates', 'tomate'] },
@@ -5653,6 +5776,7 @@
     renderOwnerControls();
     renderProfilesUI();
     renderWeatherSettings();
+    renderFamilyChallengeSettings();
     renderNotes();
     renderAgendaMonth();
     refreshWeather();
