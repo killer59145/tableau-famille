@@ -1851,6 +1851,7 @@
         `;
         gList.appendChild(row);
       });
+      renderMealSuggestions();
     }
 
     function formatAgendaDateGroupLabel(iso) {
@@ -5412,6 +5413,65 @@
       const input = e.target.closest('[data-profile-color]');
       if (input) recolorCustomMember(input.dataset.profileColor, input.value);
     });
+    // ---------- Suggestions de repas (début) ----------
+    const RECIPE_IDEAS = [
+      { id: 'r-pates-tomate', title: '🍝 Pâtes sauce tomate', needs: ['pates', 'tomate'] },
+      { id: 'r-crepes', title: '🥞 Crêpes', needs: ['farine', 'oeuf', 'lait'] },
+      { id: 'r-omelette', title: '🍳 Omelette', needs: ['oeuf'] },
+      { id: 'r-riz-poulet', title: '🍚 Riz au poulet', needs: ['riz', 'poulet'] },
+      { id: 'r-croque', title: '🥪 Croque-monsieur', needs: ['pain', 'jambon', 'fromage'] },
+      { id: 'r-gateau-choco', title: '🍫 Gâteau au chocolat', needs: ['farine', 'oeuf', 'chocolat', 'sucre'] },
+      { id: 'r-porridge', title: '🥣 Porridge', needs: ['flocon', 'lait'] },
+      { id: 'r-soupe-lentilles', title: '🍲 Soupe de lentilles', needs: ['lentille'] },
+      { id: 'r-puree', title: '🥔 Purée maison', needs: ['pomme de terre'] },
+      { id: 'r-riz-oeuf', title: '🍚 Riz aux oeufs', needs: ['riz', 'oeuf'] },
+    ];
+    function normalizeText(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae'); }
+    function stockHasKeyword(keyword) {
+      const k = normalizeText(keyword);
+      if (!k) return false;
+      return stockList().some((x) => (Number(x.qty) || 0) > 0 && normalizeText(x.name).includes(k));
+    }
+    function suggestionFromNeeds(id, title, needs) {
+      const missing = needs.filter((n) => !stockHasKeyword(n));
+      return { id, title, needs, missing, ready: missing.length === 0 };
+    }
+    function mealSuggestions() {
+      const builtin = RECIPE_IDEAS.map((r) => suggestionFromNeeds(r.id, r.title, r.needs));
+      const dishes = (Array.isArray(state.dishes) ? state.dishes : []).map((d) => {
+        const needs = String(d.ingredients || '').split(',').map((s) => s.trim()).filter(Boolean);
+        return needs.length ? suggestionFromNeeds(`dish-${d.id}`, d.name, needs) : null;
+      }).filter(Boolean);
+      return builtin.concat(dishes)
+        .sort((a, b) => (Number(b.ready) - Number(a.ready)) || (a.missing.length - b.missing.length) || a.title.localeCompare(b.title, 'fr'))
+        .slice(0, 6);
+    }
+    function renderMealSuggestions() {
+      const box = document.getElementById('meal-suggestions');
+      if (!box) return;
+      const suggestions = mealSuggestions();
+      box.innerHTML = suggestions.length ? suggestions.map((s) => `
+        <div class="rounded-xl bg-white/[0.03] border border-white/10 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-extrabold text-white">${escapeHtml(s.title)}</span>
+            ${s.ready ? '<span class="text-[11px] font-bold text-emerald-300 shrink-0">✅ Tout est là</span>' : `<span class="text-[11px] font-bold text-amber-300 shrink-0">Manque : ${escapeHtml(s.missing.join(', '))}</span>`}
+          </div>
+          ${!s.ready && s.missing.length <= 4 ? `<button type="button" data-suggest-add="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 text-xs font-extrabold cursor-pointer">🛒 Ajouter les manquants</button>` : ''}
+        </div>`).join('') : '<p class="text-xs text-slate-500">Ajoutez des produits au stock pour voir des idées de repas.</p>';
+    }
+    function addSuggestionMissing(id) {
+      const s = mealSuggestions().find((x) => x.id === id);
+      if (!s || !s.missing.length) return;
+      s.missing.forEach((m) => addGroceryItem(m));
+      renderMealSuggestions();
+      showToast(`🛒 ${s.missing.length} ingrédient(s) ajouté(s) aux courses`);
+    }
+    document.getElementById('meal-suggestions')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-suggest-add]');
+      if (btn) addSuggestionMissing(btn.dataset.suggestAdd);
+    });
+    // ---------- Suggestions de repas (fin) ----------
+
     // ---------- Notes partagées ----------
     function normalizeNoteList(list) {
       if (!Array.isArray(list)) return [];
