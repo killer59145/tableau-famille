@@ -52,17 +52,74 @@
       },
     };
 
-    // ---------- Vacances scolaires : zone B (Lille), source education.gouv.fr ----------
-    const SCHOOL_BREAKS = [
+    // ---------- Vacances scolaires : Lille (zone B), source data.education.gouv.fr ----------
+    // Liste de secours hors ligne ; remplacée par l'API au premier chargement en ligne
+    const SCHOOL_BREAKS_FALLBACK = [
       ['2026-10-17', '2026-11-01'], ['2026-12-19', '2027-01-03'], ['2027-02-20', '2027-03-07'],
       ['2027-04-17', '2027-05-02'], ['2027-05-07', '2027-05-07'], ['2027-07-03', '2027-08-31'],
     ];
+    const SCHOOL_BREAKS_CACHE_KEY = 'DASHBOARD_TABLETTE_FAMILLE_SCHOOL_BREAKS';
+    let schoolBreaks = SCHOOL_BREAKS_FALLBACK;
+    // ---------- API vacances scolaires (début) ----------
+    function parisLocalISO(value) {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+    }
+    function apiBreakToInterval(rec) {
+      const startMs = new Date(rec.start_date).getTime();
+      const endMs = new Date(rec.end_date).getTime();
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+      const firstDay = parisLocalISO(startMs);
+      let lastDay = parisLocalISO(endMs - 3600000);
+      if (lastDay < firstDay) lastDay = firstDay;
+      return [firstDay, lastDay];
+    }
+    function loadSchoolBreaksCache() {
+      try {
+        const raw = localStorage.getItem(SCHOOL_BREAKS_CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.breaks)) return;
+        const breaks = parsed.breaks.filter((b) => Array.isArray(b) && /^\d{4}-\d{2}-\d{2}$/.test(b[0]) && /^\d{4}-\d{2}-\d{2}$/.test(b[1]));
+        if (breaks.length) schoolBreaks = breaks;
+      } catch {}
+    }
+    async function refreshSchoolBreaks() {
+      const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
+      const where = `location="Lille" AND start_date>="${since}"`;
+      const url = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records?limit=100&order_by=start_date&where=' + encodeURIComponent(where);
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 8000);
+        const r = await fetch(url, { signal: ctl.signal });
+        clearTimeout(timer);
+        if (!r.ok) return;
+        const data = await r.json();
+        const seen = new Set();
+        const breaks = [];
+        (Array.isArray(data.results) ? data.results : []).forEach((rec) => {
+          const interval = apiBreakToInterval(rec);
+          if (!interval) return;
+          const key = interval.join('|');
+          if (seen.has(key)) return;
+          seen.add(key);
+          breaks.push(interval);
+        });
+        if (!breaks.length) return;
+        breaks.sort((a, b) => a[0].localeCompare(b[0]));
+        schoolBreaks = breaks;
+        try { localStorage.setItem(SCHOOL_BREAKS_CACHE_KEY, JSON.stringify({ at: new Date().toISOString(), breaks })); } catch {}
+        try { renderAll(); } catch {}
+      } catch {}
+    }
+    // ---------- API vacances scolaires (fin) ----------
+    loadSchoolBreaksCache();
+    refreshSchoolBreaks();
     // Variable à part : ces fonctions servent déjà pendant le chargement, avant que « state » existe
     let schoolMode = 'auto';
     function isSchoolBreak(iso) {
       if (schoolMode === 'on') return true;
       if (schoolMode === 'off') return false;
-      return SCHOOL_BREAKS.some(([a, b]) => iso >= a && iso <= b);
+      return schoolBreaks.some(([a, b]) => iso >= a && iso <= b);
     }
     function isPublicHoliday(iso) {
       if (['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'].includes(iso.slice(5))) return true;
