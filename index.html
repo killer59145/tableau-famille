@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v4-88)</title>
+  <title>Tableau de la Maison — Édition Nuit (v4-89)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -869,6 +869,9 @@
         <div class="leading-tight">
           <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
           <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
+          <div id="weather-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
+            <span id="weather-icon">🌤</span><span id="weather-temp" class="tabular-nums">--°</span>
+          </div>
         </div>
       </div>
 
@@ -1012,13 +1015,15 @@
 
         <section class="panel-card p-3.5 flex-1 flex flex-col gap-2 min-h-[105px]">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">📝 Notes</h2>
-            <div class="flex items-center gap-2">
-              <span class="text-[13px] text-slate-500">Auto-sauvegarde</span>
-              <button id="btn-clear-notes" type="button" class="text-[13px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer">Effacer</button>
-            </div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">📝 Notes famille</h2>
+            <span class="text-[13px] text-slate-500">Partagées</span>
           </div>
-          <textarea id="notes-textarea" rows="3" placeholder="Rappels, mots pour la famille..." class="w-full flex-1 bg-white/[0.03] border border-white/[0.06] rounded-xl p-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 outline-none resize-none focus:border-amber-500/40 custom-scroll"></textarea>
+          <div id="notes-list" class="flex-1 space-y-1.5 overflow-y-auto custom-scroll pr-1 max-h-[180px]"></div>
+          <form id="note-form" class="flex items-center gap-1.5">
+            <input id="note-text" type="text" maxlength="140" required placeholder="Ajouter une note…" class="flex-1 min-w-0 min-h-[40px] px-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs sm:text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500/40" />
+            <select id="note-author" aria-label="Auteur de la note" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"></select>
+            <button id="note-add-btn" type="submit" class="min-h-[40px] px-3 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">＋</button>
+          </form>
         </section>
 
         <section class="panel-card p-3.5 flex flex-col justify-between gap-2">
@@ -1214,6 +1219,18 @@
         </div>
         <div id="agenda-all-list" class="space-y-3 max-h-[460px] overflow-y-auto custom-scroll pr-1"></div>
       </div>
+      <div class="panel-card lg:col-span-12 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-xl font-extrabold text-white">🗓️ Calendrier</h2>
+          <div class="flex items-center gap-2">
+            <button id="agenda-month-prev" type="button" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">←</button>
+            <span id="agenda-month-label" class="text-sm font-extrabold text-slate-200 min-w-[140px] text-center capitalize"></span>
+            <button id="agenda-month-next" type="button" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">→</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div>
+        <div id="agenda-month-grid" class="grid grid-cols-7 gap-1"></div>
+      </div>
     </section>
 
     <section id="tab-stock" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
@@ -1322,7 +1339,7 @@
       <div class="panel-card p-5 space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.88</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.89</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1332,7 +1349,7 @@
           <p class="text-xs text-slate-500">Chaque soir après 18 h, une copie est enregistrée automatiquement dans le navigateur (14 copies conservées). Restaurez-la, téléchargez-la en JSON ou envoyez-la hors tablette quand vous voulez. Pensez à copier une sauvegarde ailleurs (téléphone, cloud, ordinateur) de temps en temps : un rappel apparaît en haut si ce n'est pas fait depuis plus de 2 semaines.</p>
           <div id="auto-backup-list" class="mt-1"></div>
         </div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.88</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.89</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
