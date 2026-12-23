@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tableau de la Maison — Édition Nuit (v4-84)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="kiosk p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-h-screen">
+  <div id="toast-box" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+  <input id="import-json-input" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
+
+  <!-- MODALE CRÉATION RAPIDE RDV (ACCUEIL) -->
+  <div id="quick-agenda-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-display text-lg font-extrabold text-white">➕ Nouveau RDV</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Ajout rapide sans quitter l’accueil.</p>
+        </div>
+        <button id="qa-close" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white cursor-pointer">✕</button>
+      </div>
+
+      <form id="quick-agenda-form" class="space-y-3">
+        <div>
+          <label for="qa-title" class="block text-xs font-bold text-slate-400 mb-1">Titre / motif</label>
+          <input id="qa-title" type="text" maxlength="70" required placeholder="Ex. Foot Hugo, Dentiste, Réunion..." class="w-full min-h-[46px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="qa-date" class="block text-xs font-bold text-slate-400 mb-1">Date</label>
+            <input id="qa-date" type="date" required class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          </div>
+          <div>
+            <label for="qa-time" class="block text-xs font-bold text-slate-400 mb-1">Heure</label>
+            <input id="qa-time" type="time" value="18:30" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label for="qa-who" class="block text-xs font-bold text-slate-400 mb-1">Personne</label>
+          <select id="qa-who" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+            <option value="Famille">Famille</option>
+            <option value="Hugo">Hugo</option>
+            <option value="Papa">Papa</option>
+            <option value="Maman">Maman</option>
+          </select>
+        </div>
+
+        <div class="rounded-xl bg-white/[0.02] border border-white/10 overflow-hidden">
+          <button id="qa-more-toggle" type="button" aria-expanded="false" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-300 hover:bg-white/[0.04] cursor-pointer">
+            <span>Plus de détails</span>
+            <span id="qa-more-chevron" class="text-slate-400 transition-transform">▾</span>
+          </button>
+          <div id="qa-more-panel" class="hidden p-3 pt-2 space-y-2.5 border-t border-white/10">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="qa-category" class="block text-[13px] font-bold text-slate-400 mb-1">Catégorie</label>
+                <select id="qa-category" class="w-full min-h-[44px] px-2.5 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+                  <option value="general" selected>📌 Général</option>
+                  <option value="ecole">🎒 École</option>
+                  <option value="sport">⚽ Sport</option>
+                  <option value="medical">🩺 Médical</option>
+                  <option value="famille">👨‍👩‍👦 Famille</option>
+                </select>
+              </div>
+              <div>
+                <label for="qa-recurrence" class="block text-[13px] font-bold text-slate-400 mb-1">Récurrence</label>
+                <select id="qa-recurrence" class="w-full min-h-[44px] px-2.5 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+                  <option value="once" selected>Une seule fois</option>
+                  <option value="weekly">Toutes les semaines</option>
+                  <option value="biweekly">Toutes les 2 semaines</option>
+                  <option value="monthly">Tous les mois</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+          <button id="qa-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
+          <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs cursor-pointer">Enregistrer ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="delete-task-modal" class="fixed inset-0 z-[58] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Supprimer la tâche">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <h3 class="font-display text-lg font-extrabold text-white">🗑 Supprimer cette tâche ?</h3>
+      <div id="dt-task" class="text-sm font-bold text-amber-200"></div>
+      <p id="dt-note" class="text-xs text-slate-400"></p>
+      <button id="dt-skip" type="button" class="w-full min-h-[52px] rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm cursor-pointer">⏭ Pas aujourd’hui (elle revient demain)</button>
+      <button id="dt-delete" type="button" class="w-full min-h-[52px] rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-extrabold text-sm cursor-pointer">🗑 Supprimer pour toujours</button>
+      <button id="dt-cancel" type="button" class="w-full min-h-[48px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+    </div>
+  </div>
+
+  <div id="reassign-modal" class="fixed inset-0 z-[58] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Réattribuer la tâche pour aujourd’hui">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-start justify-between gap-3">
+        <div><h3 class="font-display text-lg font-extrabold text-white">↔ Réattribuer pour aujourd’hui</h3><div id="ra-task" class="text-sm font-bold text-amber-200 mt-0.5"></div></div>
+        <button id="ra-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2" id="ra-owners"></div>
+      <div id="ra-note" class="text-xs text-slate-400"></div>
+      <button id="ra-reset" type="button" class="hidden w-full min-h-[46px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer"></button>
+    </div>
+  </div>
+
+  <div id="parent-confirm-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Validation parent">
+    <div class="panel-card w-full max-w-sm p-5 space-y-3 pop-in">
+      <h3 class="font-display text-lg font-extrabold text-white">👨‍👩‍👦 Validation parent</h3>
+      <p id="pc-msg" class="text-sm text-slate-300"></p>
+      <div id="pc-pin-wrap" class="hidden"><input id="pc-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Code" aria-label="Code parent" class="w-full min-h-[54px] px-3 rounded-xl bg-white/5 border border-white/10 text-center text-2xl tracking-[0.6em] font-extrabold text-white" /><div id="pc-err" class="text-xs font-bold text-rose-300 min-h-[1rem] mt-1"></div></div>
+      <div class="flex gap-2"><button id="pc-cancel" type="button" class="flex-1 min-h-[50px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button><button id="pc-ok" type="button" class="flex-1 min-h-[50px] rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-sm cursor-pointer">Valider ✓</button></div>
+    </div>
+  </div>
+
+  <div id="timer-pill" class="fixed top-2 left-1/2 -translate-x-1/2 z-30 hidden flex-wrap justify-center items-center gap-2 max-w-[55vw]" aria-live="polite"></div>
+
+  <!-- MODALE BILAN DE LA SEMAINE -->
+  <div id="bilan-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-label="Bilan de la semaine">
+    <div class="panel-card w-full max-w-3xl max-h-full p-4 sm:p-5 flex flex-col gap-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3 shrink-0">
+        <div class="flex items-center gap-2">
+          <button id="bilan-prev" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold" aria-label="Semaine précédente">‹</button>
+          <div>
+            <h3 class="font-display text-lg font-extrabold text-white">📊 Bilan de la semaine</h3>
+            <div id="bilan-range" class="text-xs text-slate-400"></div>
+          </div>
+          <button id="bilan-next" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold" aria-label="Semaine suivante">›</button>
+        </div>
+        <button id="bilan-close" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white" aria-label="Fermer">✕</button>
+      </div>
+      <div id="bilan-body" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-3 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODALE CONFIRMATION IMPORT JSON -->
+  <div id="json-import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">📥 Confirmer l'import JSON</h3>
+        <button id="json-import-close" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">✕</button>
+      </div>
+      <div id="json-import-summary" class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-slate-200 space-y-1.5"></div>
+      <p class="text-[13px] text-amber-300 font-semibold">Cette opération remplacera l'état actuel du tableau familial (annulation possible juste après).</p>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="json-import-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
+        <button id="json-import-confirm" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs cursor-pointer">Importer ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE PLANIFICATION / ÉDITION TÂCHE -->
+  <div id="task-planner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-lg p-5 sm:p-6 space-y-4 pop-in max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 id="tp-modal-title" class="font-display text-xl font-extrabold text-white">Planifier une tâche</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Essentiel en quelques touches, options avancées à portée de main.</p>
+        </div>
+        <button id="tp-close" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white cursor-pointer">Fermer ✕</button>
+      </div>
+
+      <form id="tp-form" class="space-y-3.5">
+        <input id="tp-edit-id" type="hidden" value="" />
+        <select id="tp-owner" class="hidden" aria-hidden="true">
+          <option value="Famille">Famille</option>
+          <option value="Papa">Papa</option>
+          <option value="Maman">Maman</option>
+          <option value="Hugo">Hugo</option>
+        </select>
+        <select id="tp-moment" class="hidden" aria-hidden="true">
+          <option value="matin">Matin</option>
+          <option value="jour" selected>Journée</option>
+          <option value="soir">Soir</option>
+        </select>
+
+        <div class="space-y-1.5">
+          <label for="tp-title" class="block text-xs font-bold text-slate-400">Titre de la tâche</label>
+          <input id="tp-title" type="text" required maxlength="80" placeholder="Ex. Sortir les poubelles, Changer les draps..." class="w-full min-h-[46px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white outline-none focus:border-teal-500" />
+          <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+            <span class="text-[13px] font-semibold text-slate-500 mr-0.5">Rapide :</span>
+            <button type="button" data-tp-suggest="Sortir les poubelles" class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[13px] font-bold text-slate-300 cursor-pointer">🗑️ Poubelles</button>
+            <button type="button" data-tp-suggest="Faire les courses" class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[13px] font-bold text-slate-300 cursor-pointer">🛒 Courses</button>
+            <button type="button" data-tp-suggest="Lancer une lessive" class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[13px] font-bold text-slate-300 cursor-pointer">🧺 Lessive</button>
+            <button type="button" data-tp-suggest="Changer les draps" class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[13px] font-bold text-slate-300 cursor-pointer">🛏️ Draps</button>
+            <button type="button" data-tp-suggest="Passer l’aspirateur" class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[13px] font-bold text-slate-300 cursor-pointer">🧹 Aspirateur</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold text-slate-400">Personne</span>
+            <div id="tp-owner-pills" class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-tp-owner-val="Famille" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">Famille</button>
+              <button type="button" data-tp-owner-val="Papa" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">Papa</button>
+              <button type="button" data-tp-owner-val="Maman" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">Maman</button>
+              <button type="button" data-tp-owner-val="Hugo" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">Hugo</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold text-slate-400">Moment de la journée</span>
+            <div id="tp-moment-pills" class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-tp-moment-val="matin" class="min-h-[44px] px-2 rounded-xl text-xs font-extrabold cursor-pointer transition border">🌅 Matin</button>
+              <button type="button" data-tp-moment-val="jour" class="min-h-[44px] px-2 rounded-xl text-xs font-extrabold cursor-pointer transition border">☀️ Jour</button>
+              <button type="button" data-tp-moment-val="soir" class="min-h-[44px] px-2 rounded-xl text-xs font-extrabold cursor-pointer transition border">🌙 Soir</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tp-hugo-stars-row" class="hidden rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-extrabold text-amber-200">⭐ Récompense d'Hugo</div>
+            <div class="text-[13px] text-amber-100/75">Étoiles gagnées quand Hugo coche la tâche (en rotation : les jours où c'est son tour).</div>
+          </div>
+          <select id="tp-hugo-stars" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-amber-400/40 text-xs font-extrabold text-amber-200 cursor-pointer">
+            <option value="1" selected>+1 ⭐</option>
+            <option value="2">+2 ⭐</option>
+            <option value="3">+3 ⭐</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/5 border border-white/10">
+          <button id="tp-mode-once" type="button" class="min-h-[44px] rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm cursor-pointer transition">📅 Une fois (par date)</button>
+          <button id="tp-mode-rec" type="button" class="min-h-[44px] rounded-xl bg-transparent text-slate-300 font-extrabold text-xs sm:text-sm cursor-pointer transition">🔁 Récurrence</button>
+        </div>
+
+        <div id="tp-block-once" class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label for="tp-date" class="text-xs font-bold text-slate-400">Date prévue</label>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-tp-date-shortcut="today" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[13px] font-extrabold text-amber-300 cursor-pointer">Aujourd’hui</button>
+              <button type="button" data-tp-date-shortcut="tomorrow" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[13px] font-extrabold text-sky-300 cursor-pointer">Demain</button>
+              <button type="button" data-tp-date-shortcut="weekend" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[13px] font-extrabold text-emerald-300 cursor-pointer">Ce week-end</button>
+            </div>
+          </div>
+          <input id="tp-date" type="date" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white" />
+        </div>
+
+        <div id="tp-block-rec" class="hidden space-y-3">
+          <label class="flex items-center gap-2 min-h-[44px] cursor-pointer text-sm font-bold text-slate-200"><input id="tp-school-only" type="checkbox" class="w-5 h-5 accent-teal-500" /> 🎒 Jours d’école seulement (masquée en vacances et jours fériés)</label>
+          <div>
+            <label for="tp-rec-kind" class="block text-xs font-bold text-slate-400 mb-1">Type de récurrence</label>
+            <select id="tp-rec-kind" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs sm:text-sm font-bold text-white">
+              <option value="daily">Tous les jours</option>
+              <option value="weekdays_custom">Jours précis de la semaine (ex. Lundi, Lun–Ven...)</option>
+              <option value="weekly_interval">Toutes les X semaines (ex. 1 fois toutes les 2 semaines)</option>
+              <option value="interval">Tous les X jours (ex. 1 = quotidien, 2 = 1 jour sur 2)</option>
+              <option value="monthly">Une fois par mois (jour du mois)</option>
+            </select>
+          </div>
+
+          <div id="tp-sub-weekdays" class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-400">Sélectionner les jours :</span>
+              <button id="tp-select-all-days" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[13px] font-extrabold text-amber-300 cursor-pointer">Tous les jours</button>
+            </div>
+            <div id="tp-days-group" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+
+          <div id="tp-sub-weekly-interval" class="hidden space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="tp-week-interval" class="block text-xs font-bold text-slate-400 mb-1">Répéter toutes les (semaines)</label>
+                <input id="tp-week-interval" type="number" min="1" max="52" value="2" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white" />
+              </div>
+              <div>
+                <label for="tp-week-start-date" class="block text-xs font-bold text-slate-400 mb-1">À partir du</label>
+                <input id="tp-week-start-date" type="date" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white" />
+              </div>
+            </div>
+          </div>
+
+          <div id="tp-sub-interval" class="hidden grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="tp-interval-days" class="block text-xs font-bold text-slate-400 mb-1">Répéter tous les (jours)</label>
+              <input id="tp-interval-days" type="number" min="1" max="365" value="2" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white" />
+            </div>
+            <div>
+              <label for="tp-start-date" class="block text-xs font-bold text-slate-400 mb-1">À partir du</label>
+              <input id="tp-start-date" type="date" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white" />
+            </div>
+          </div>
+
+          <div id="tp-sub-monthly" class="hidden space-y-1.5">
+            <label for="tp-month-day" class="block text-xs font-bold text-slate-400">Jour du mois (1 à 31)</label>
+            <input id="tp-month-day" type="number" min="1" max="31" value="1" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white disabled:opacity-40" />
+            <label class="flex items-center gap-2 min-h-[44px] cursor-pointer text-sm font-bold text-slate-200">
+              <input id="tp-month-last" type="checkbox" class="w-5 h-5 accent-teal-500" />
+              Dernier jour du mois (28, 29, 30 ou 31)
+            </label>
+            <p class="text-xs text-slate-500">Pour le 29, 30 ou 31 : dans un mois plus court, la tâche tombe automatiquement le dernier jour du mois.</p>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-white/[0.02] border border-white/10 overflow-hidden">
+          <button id="tp-more-options-toggle" type="button" aria-expanded="false" class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-300 hover:bg-white/[0.04] cursor-pointer">
+            <span>⚙️ Plus d’options (rotation &amp; mise en pause)</span>
+            <span id="tp-more-options-chevron" class="text-slate-400 transition-transform">▾</span>
+          </button>
+
+          <div id="tp-more-options-panel" class="hidden p-3 pt-1 space-y-3 border-t border-white/10">
+            <div id="tp-rotation-section" class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold text-white">🔄 Rotation sur cette tâche</div>
+                  <div class="text-[13px] text-slate-400">Change automatiquement la personne assignée à chaque occurrence (récurrence).</div>
+                </div>
+                <button id="tp-rotation-toggle" type="button" class="min-h-[34px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-slate-300 cursor-pointer">Désactivée</button>
+              </div>
+              <div id="tp-rotation-config" class="hidden space-y-2.5 pt-2 border-t border-white/10">
+                <div class="text-[13px] font-bold text-slate-400">Ordre de rotation :</div>
+                <div id="tp-rotation-order" class="flex items-center gap-1.5 flex-wrap"></div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[13px] font-bold text-slate-400 mr-1">Ajouter :</span>
+                  <button type="button" data-rot-add="Papa" class="px-2.5 py-1 rounded-lg bg-blue-950/80 text-blue-200 text-xs font-bold cursor-pointer">+ Papa</button>
+                  <button type="button" data-rot-add="Maman" class="px-2.5 py-1 rounded-lg bg-pink-950/80 text-pink-200 text-xs font-bold cursor-pointer">+ Maman</button>
+                  <button type="button" data-rot-add="Hugo" class="px-2.5 py-1 rounded-lg bg-amber-950/80 text-amber-200 text-xs font-bold cursor-pointer">+ Hugo</button>
+                  <button type="button" data-rot-add="Famille" class="px-2.5 py-1 rounded-lg bg-teal-950/80 text-teal-200 text-xs font-bold cursor-pointer">+ Famille</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label for="tp-rotation-start-idx" class="block text-[13px] font-bold text-slate-400 mb-1">1er tour (index)</label>
+                    <select id="tp-rotation-start-idx" class="w-full min-h-[44px] px-2.5 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"></select>
+                  </div>
+                  <div>
+                    <label for="tp-rotation-start-date" class="block text-[13px] font-bold text-slate-400 mb-1">Date de départ rotation</label>
+                    <input id="tp-rotation-start-date" type="date" class="w-full min-h-[44px] px-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold text-white">⏸ Suspension / Période de pause</div>
+                  <div class="text-[13px] text-slate-400">Masque la tâche sur une plage (ex. vacances) avec date de retour.</div>
+                </div>
+                <button id="tp-suspend-toggle" type="button" class="min-h-[34px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-slate-300 cursor-pointer">Active</button>
+              </div>
+              <div id="tp-suspend-config" class="hidden space-y-2 pt-2 border-t border-white/10">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label for="tp-suspend-from" class="block text-[13px] font-bold text-slate-400 mb-1">Suspendue à partir du</label>
+                    <input id="tp-suspend-from" type="date" class="w-full min-h-[44px] px-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+                  </div>
+                  <div>
+                    <label for="tp-suspend-return" class="block text-[13px] font-bold text-slate-400 mb-1">Date de retour</label>
+                    <input id="tp-suspend-return" type="date" class="w-full min-h-[44px] px-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tp-summary-banner" class="rounded-xl bg-teal-950/40 border border-teal-500/30 px-3.5 py-2 text-xs font-bold text-teal-200 flex items-center gap-2">
+          <span>📋</span>
+          <span id="tp-summary-text">Aujourd’hui • Journée • Famille</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+          <button id="tp-cancel" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
+          <button id="tp-submit" type="submit" class="min-h-[46px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer">Enregistrer ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE SUSPENSION RAPIDE TÂCHE -->
+  <div id="task-suspend-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-display text-lg font-extrabold text-white">⏸ Mettre la tâche en suspend</h3>
+          <p id="ts-task-name" class="text-xs text-amber-300 font-bold mt-0.5 truncate"></p>
+        </div>
+        <button id="ts-close" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white cursor-pointer">✕</button>
+      </div>
+      <form id="ts-form" class="space-y-3">
+        <input id="ts-task-id" type="hidden" value="" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="ts-from" class="block text-xs font-bold text-slate-400 mb-1">Début de suspension</label>
+            <input id="ts-from" type="date" required class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          </div>
+          <div>
+            <label for="ts-return" class="block text-xs font-bold text-slate-400 mb-1">Date de retour</label>
+            <input id="ts-return" type="date" required class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          </div>
+        </div>
+        <p class="text-[13px] text-slate-400">La tâche sera masquée des tâches du jour pendant cette période et reviendra automatiquement à la date de retour.</p>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+          <button id="ts-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
+          <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">Suspendre ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ÉCRAN DE VEILLE -->
+  <div id="screensaver-overlay" class="fixed inset-0 z-[60] hidden bg-black text-white cursor-pointer overflow-hidden" role="button" tabindex="0" aria-label="Écran de veille : toucher pour réveiller">
+    <div id="ss-content" class="absolute flex flex-col items-center text-center gap-3 px-6" style="left:50%;top:50%;transform:translate(-50%,-50%);transition:transform 6s ease-in-out;opacity:.5;max-width:92vw;">
+      <div id="ss-clock" class="font-display font-extrabold tabular-nums leading-none" style="font-size:clamp(5rem,22vw,15rem);">--:--</div>
+      <div id="ss-date" class="font-semibold capitalize" style="font-size:clamp(1.25rem,3.2vw,2.5rem);color:#9fb6b9;">…</div>
+      <div id="ss-info" class="mt-3 space-y-1.5 font-semibold" style="font-size:clamp(1rem,2.2vw,1.6rem);color:#c9dcdc;"></div>
+      <div id="ss-timers" class="mt-2 flex flex-wrap justify-center gap-3"></div>
+    </div>
+    <div class="absolute bottom-3 inset-x-0 text-center text-xs" style="color:rgba(255,255,255,.28)">Touchez l'écran pour réveiller</div>
+    <div class="hidden" aria-hidden="true">
+      <span id="ss-dog-ago"></span><span id="ss-dog-who"></span><span id="ss-hugo-stars"></span><span id="ss-hugo-goal"></span>
+      <span id="ss-mission"></span><span id="ss-meal"></span><span id="ss-tasks-progress"></span><span id="ss-next-agenda"></span>
+    </div>
+  </div>
+
+  <!-- ESPACE PERSONNEL D'HUGO -->
+  <div id="hugo-kid-overlay" class="fixed inset-0 z-40 hidden flex-col bg-[#0D181C] text-[#ECF5F3] p-2.5 sm:p-3.5 gap-2 overflow-y-auto lg:overflow-hidden" role="dialog" aria-modal="true" aria-label="Espace d'Hugo">
+    <div id="hugo-kid-top-header" class="rounded-2xl border border-emerald-400 bg-gradient-to-br from-emerald-600 to-emerald-800 text-white p-2.5 sm:px-4 sm:py-2.5 space-y-2 shadow-sm pop-in shrink-0">
+      <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-2">
+        <div class="lg:col-span-4 flex items-center gap-2.5 min-w-0">
+          <span id="kid-header-mascot-badge" class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-900 flex items-center justify-center text-2xl shrink-0 mascot-float">🚀</span>
+          <div class="min-w-0">
+            <h2 id="kid-welcome-title" class="font-display text-xl sm:text-2xl font-black tracking-wide leading-none truncate">SALUT HUGO !</h2>
+            <p id="kid-mascot-rank-sub" class="text-[13px] font-bold opacity-90 mt-0.5 truncate">Fusée • Recrue (Niv. 1)</p>
+          </div>
+        </div>
+        <div class="lg:col-span-4 flex flex-col items-center justify-center text-center gap-1">
+          <div class="flex items-center justify-center gap-2 flex-wrap">
+            <span id="kid-progress-subtitle" class="font-display text-xl sm:text-2xl font-black tabular-nums leading-none text-center">0 / 15 ⭐</span>
+            <span id="kid-streak-chip" class="hidden text-[13px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-100 border border-orange-300/70 tabular-nums">🔥 0 jour</span>
+            <span id="kid-lifetime-stars" class="text-[13px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-950 text-yellow-200 border border-yellow-300 tabular-nums">🏆 Total : 0 ⭐</span>
+          </div>
+        </div>
+        <div class="lg:col-span-4 flex items-center justify-center lg:justify-end gap-1.5 flex-wrap">
+          <button id="btn-kid-sound-toggle" type="button" class="min-h-[44px] px-2.5 rounded-xl bg-emerald-50 text-emerald-900 font-extrabold text-xs cursor-pointer">🔊 Son</button>
+          <button id="btn-undo-kid" type="button" disabled class="min-h-[44px] px-2.5 rounded-xl bg-emerald-50 text-emerald-900 font-extrabold text-xs cursor-pointer disabled:opacity-40">↶ Annuler</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center gap-2">
+          <div class="flex-1 h-4 rounded-full bg-emerald-950 p-0.5 overflow-hidden">
+            <div id="kid-header-progress-bar" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <span id="kid-progress-pct" class="text-xs sm:text-sm font-extrabold tabular-nums shrink-0 w-11 text-right">0%</span>
+        </div>
+        <div id="kid-header-goals-row" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm font-extrabold"></div>
+      </div>
+    </div>
+
+    <div id="kid-view-missions" class="kid-view-panel flex-1 flex flex-col gap-2 min-h-0">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 shrink-0">
+        <section class="panel-card px-3.5 py-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="kid-mission-badge" class="text-[13px] font-extrabold uppercase tracking-wider text-teal-300 truncate">⚡ Mission du jour (+1 ⭐)</span>
+              <button id="kid-mission-next" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-bold text-white cursor-pointer" title="Mission suivante">↷</button>
+              <button id="kid-mission-reset" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-extrabold text-amber-200 cursor-pointer" title="Réinitialiser la mission du jour">↻ Reset</button>
+            </div>
+            <span id="kid-mission-clock" class="font-display text-sm sm:text-base font-extrabold text-teal-300 tabular-nums">07:00</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div id="kid-mission-title" class="font-display text-base sm:text-lg font-extrabold text-white leading-tight flex-1">Dégager le canapé &amp; ranger le salon</div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="kid-mission-timer" type="button" class="min-h-[32px] px-2.5 rounded-xl bg-teal-700 text-white font-extrabold text-xs cursor-pointer">▶ Start</button>
+              <button id="kid-mission-pause" type="button" class="min-h-[32px] px-2 rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">⏸</button>
+              <button id="kid-mission-done" type="button" class="min-h-[32px] px-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs cursor-pointer">Fait ✓</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card px-3.5 py-2 flex flex-col justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-display text-xs sm:text-sm font-extrabold text-white truncate">⚡ Défi éclair</span>
+              <span id="kid-flash-badge" class="text-[13px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">+2 ⭐</span>
+              <button id="kid-flash-next-idea" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-bold text-white cursor-pointer">↷</button>
+            </div>
+            <span id="kid-flash-clock" class="font-display text-sm sm:text-base font-extrabold text-amber-300 tabular-nums">03:00</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div id="kid-flash-title" class="font-display text-base sm:text-lg font-extrabold text-white leading-tight flex-1">Range 5 objets qui traînent avant la fin du chrono !</div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="kid-flash-start" type="button" class="min-h-[32px] px-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">▶ Start</button>
+              <button id="kid-flash-pause" type="button" class="min-h-[32px] px-2 rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">⏸</button>
+              <button id="kid-flash-reset" type="button" class="min-h-[32px] px-2 rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">↺</button>
+              <button id="kid-flash-win" type="button" class="min-h-[32px] px-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs cursor-pointer">Réussi !</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="kid-top-tasks-section" class="relative panel-card p-3 sm:p-4 flex-1 flex flex-col justify-between gap-2.5 min-h-0">
+        <div class="flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h3 class="font-display text-lg sm:text-xl font-extrabold text-white">🎯 Mes tâches du jour</h3>
+            <span id="kid-tasks-counter" class="text-xs sm:text-sm font-bold text-slate-400">0 / 0 terminées</span>
+            <span id="kid-suggested-moment-pill" class="text-[13px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/40">Moment conseillé : Soir</span>
+          </div>
+          <div id="kid-moment-filter-bar" class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-kid-moment="now" class="kid-moment-btn min-h-[32px] px-3 rounded-xl text-xs font-extrabold cursor-pointer transition">🎯 Maintenant</button>
+            <button type="button" data-kid-moment="all" class="kid-moment-btn min-h-[32px] px-3 rounded-xl text-xs font-extrabold cursor-pointer transition">Tout voir</button>
+            <button type="button" data-kid-moment="matin" class="kid-moment-btn min-h-[32px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition">🌅 Matin</button>
+            <button type="button" data-kid-moment="jour" class="kid-moment-btn min-h-[32px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition">☀️ Journée</button>
+            <button type="button" data-kid-moment="soir" class="kid-moment-btn min-h-[32px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition">🌙 Soir</button>
+            <button id="btn-routine" type="button" aria-label="Ma routine en images" class="min-h-[32px] px-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer" style="margin-left:auto">▶ En images</button>
+          </div>
+        </div>
+        <div id="kid-day-encouragement" class="hidden shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-3.5 py-2 text-emerald-200 font-extrabold text-xs sm:text-sm flex items-center justify-between gap-2 pop-in">
+          <span id="kid-day-encouragement-text">🎉 Bravo Hugo ! Toutes tes tâches du jour sont terminées !</span>
+          <span>🌟</span>
+        </div>
+
+        <div id="kid-missions-list" class="grid grid-cols-1 md:grid-cols-3 gap-3 overflow-y-auto custom-scroll pr-1 pb-14 flex-1 content-start auto-rows-max"></div>
+
+        <button id="kid-open-add-task-pill" type="button" aria-label="Ajouter une tâche pour Hugo" class="fixed md:absolute bottom-20 md:bottom-3.5 right-4 md:right-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-bold text-xs px-3 py-1.5 shadow-lg border border-amber-200 cursor-pointer transition">
+          <span class="w-4 h-4 rounded-full bg-slate-950 text-amber-300 flex items-center justify-center text-xs leading-none font-black">+</span>
+          <span>Ajouter une tâche</span>
+        </button>
+      </section>
+    </div>
+
+    <section id="kid-view-fun" class="kid-view-panel hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 overflow-y-auto custom-scroll">
+      <div class="lg:col-span-5 panel-card p-4 flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🦸 COMPAGNON D'HUGO</span>
+          <span id="kid-fun-total-stars-pill" class="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-500/20 text-amber-200 tabular-nums">🏆 Total : 0 ⭐</span>
+        </div>
+        <div class="rounded-2xl bg-[#182C32] border border-[#2C4A52] p-3.5 space-y-2.5">
+          <div class="flex items-center gap-3.5">
+            <div class="relative w-20 h-20 rounded-2xl bg-[#12252A] border-2 border-amber-400 flex items-center justify-center text-5xl shrink-0 mascot-float">
+              <span id="kid-fun-mascot-stage">🚀</span>
+              <span id="kid-fun-mascot-accessory" class="absolute -top-2 -right-2 text-lg bg-amber-500/20 border border-amber-400/50 rounded-full px-1.5 py-0.5 leading-none">✨</span>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div id="kid-fun-mascot-title" class="font-display text-lg sm:text-xl font-extrabold text-white truncate">Fusée d'Hugo • Niveau 1</div>
+              <div id="kid-fun-mascot-mood" class="text-xs font-extrabold text-teal-300">Humeur : Prêt pour l'aventure</div>
+              <div class="w-full h-2.5 rounded-full bg-black/40 overflow-hidden mt-1">
+                <div id="kid-fun-level-bar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+              </div>
+              <div id="kid-fun-next-rank" class="text-[13px] font-extrabold text-slate-400 tabular-nums">Prochaine évolution dans 5 ⭐</div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-[#12252A] border border-white/10 px-3 py-2 text-xs font-bold text-slate-200 flex items-center justify-between gap-2">
+            <span id="kid-fun-mascot-speech" class="leading-snug">« Cap sur les étoiles ! »</span>
+            <button id="kid-mascot-cheer-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 font-extrabold text-[13px] cursor-pointer shrink-0">💬 Motiver</button>
+          </div>
+          <div class="rounded-xl bg-[#12252A]/80 border border-white/10 px-3 py-1.5 flex items-center justify-between gap-2 text-[13px] font-bold">
+            <span class="text-slate-400 shrink-0">Accessoire du jour :</span>
+            <span id="kid-fun-unlocked-gear" class="font-extrabold text-amber-200 truncate">✨ Étincelle</span>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-400">Choisis ton compagnon :</div>
+          <div id="kid-mascot-picker" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+        <div class="rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <span class="font-extrabold text-slate-200">🔊 Effets sonores</span>
+          <span id="kid-sound-status-label" class="font-bold text-slate-400">Activés</span>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 panel-card p-4 flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-teal-300">🎡 ROUE DES DÉFIS SURPRISE</span>
+          <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300">+1 ⭐ par défi réussi</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+          <div class="md:col-span-5 flex flex-col items-center justify-center gap-2 py-1">
+            <div class="relative w-52 h-52 flex items-center justify-center">
+              <div class="absolute -top-2.5 z-10 text-2xl">🔻</div>
+              <div id="wheel-disc" class="w-48 h-48 rounded-full border-4 border-amber-400 shadow-lg flex items-center justify-center relative overflow-hidden">
+                <div id="wheel-numbers" class="absolute inset-0 pointer-events-none"></div>
+                <div class="z-10 w-14 h-14 rounded-full bg-[#111B1E] border-2 border-amber-400 flex items-center justify-center font-display font-extrabold text-xs text-amber-300 shadow">ROUE</div>
+              </div>
+            </div>
+            <div id="kid-surprise-clock" class="font-display text-2xl font-extrabold text-teal-300 tabular-nums">02:00</div>
+          </div>
+          <div class="md:col-span-7 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-extrabold uppercase tracking-wider text-slate-400">Défis de la roue :</span>
+              <span id="kid-wheel-count" class="text-[13px] font-bold text-slate-400">0 défi</span>
+            </div>
+            <form id="kid-wheel-add-form" class="flex items-center gap-1.5">
+              <input id="kid-wheel-new-input" type="text" maxlength="75" placeholder="Ajouter un défi sur la roue..." class="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+              <button type="submit" class="min-h-[44px] px-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer shrink-0">+ Ajouter</button>
+            </form>
+            <div id="kid-surprise-candidates" class="space-y-1.5 max-h-[145px] overflow-y-auto custom-scroll pr-1"></div>
+          </div>
+        </div>
+        <div id="kid-surprise-banner" class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-1 transition">
+          <div class="text-[13px] font-extrabold uppercase tracking-wider text-amber-300">Défi tiré par la roue :</div>
+          <div id="kid-surprise-title" class="font-display text-base sm:text-lg font-extrabold text-white leading-snug">Range 10 briques ou petits jouets avant la fin du chrono !</div>
+          <div id="kid-surprise-sub" class="text-xs font-semibold text-slate-400">Appuie sur « Tourner » pour tirer au sort le défi d'Hugo.</div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <button id="kid-surprise-draw" type="button" class="min-h-[44px] px-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">🎡 Tourner</button>
+          <button id="kid-surprise-start" type="button" class="min-h-[44px] px-3 rounded-xl bg-teal-700 text-white font-extrabold text-xs cursor-pointer">▶ Start</button>
+          <button id="kid-surprise-pause" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/15 text-white font-extrabold text-xs cursor-pointer">⏸ Pause</button>
+          <button id="kid-surprise-reset" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">↺ Reset</button>
+          <button id="kid-surprise-win" type="button" class="min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-extrabold text-xs cursor-pointer">+1 ⭐ Gagné !</button>
+        </div>
+      </div>
+    </section>
+
+    
+
+    <section id="kid-view-dino" class="kid-view-panel hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 overflow-y-auto lg:overflow-hidden">
+      <div class="lg:col-span-7 flex flex-col min-h-[300px] lg:min-h-0">
+        <div id="dino-stage" class="relative flex-1 min-h-[280px] rounded-2xl overflow-hidden border border-white/10 cursor-pointer select-none" role="button" tabindex="0" aria-label="Touche le dinosaure pour jouer avec lui">
+          <div id="dino-stage-art" class="absolute inset-0"></div>
+          <div id="dino-bubble" class="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-2xl bg-white text-slate-900 font-extrabold text-base shadow-lg opacity-0 transition-opacity pointer-events-none">Rooaar !</div>
+        </div>
+      </div>
+      <div class="lg:col-span-5 flex flex-col gap-2 min-h-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <input id="dino-name" type="text" maxlength="14" aria-label="Nom du dinosaure" class="flex-1 min-w-0 min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-white font-extrabold text-base" />
+          <div class="px-3 min-h-[46px] flex items-center gap-2 rounded-xl bg-amber-400/15 border border-amber-300/40 shrink-0"><span class="text-xs font-bold text-amber-200">Mes étoiles</span><span id="dino-wallet" class="font-display text-xl font-black text-amber-300 tabular-nums">0 ⭐</span></div>
+        </div>
+        <div class="text-xs text-slate-400 shrink-0">Chaque étoile gagnée va dans ton coffre <strong class="text-slate-200">et</strong> dans ta boutique : dépenser ici ne change pas ta progression du coffre. <span id="dino-fed" class="font-bold text-amber-200"></span></div>
+        <div id="dino-season" class="text-xs font-extrabold text-amber-200 shrink-0 empty:hidden"></div>
+        <div class="flex flex-wrap gap-1.5 shrink-0" id="dino-cats">
+          <button type="button" data-dino-cat="hat" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold cursor-pointer">🎩 Chapeaux</button>
+          <button type="button" data-dino-cat="eyes" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold cursor-pointer">😎 Lunettes</button>
+          <button type="button" data-dino-cat="neck" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold cursor-pointer">🧣 Cou</button>
+          <button type="button" data-dino-cat="color" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold cursor-pointer">🎨 Couleurs</button>
+          <button type="button" data-dino-cat="bg" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold cursor-pointer">🏞️ Décors</button>
+          <button type="button" data-dino-cat="food" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold cursor-pointer">🍖 Friandises</button>
+        </div>
+        <div id="dino-items" class="grid grid-cols-3 gap-2 overflow-y-auto custom-scroll min-h-[120px] flex-1 content-start pr-1"></div>
+        <div id="dino-action" class="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5 shrink-0"></div>
+      </div>
+    </section>
+
+    <section id="kid-view-progress" class="kid-view-panel hidden panel-card p-3.5 sm:p-4 flex-1 overflow-y-auto custom-scroll space-y-3">
+      <h2 class="font-display text-xl font-extrabold text-white">📈 Mes progrès</h2>
+      <div id="kid-progress-body" class="space-y-3"></div>
+    </section>
+
+    <footer id="hugo-kid-bottom-bar" class="shrink-0 rounded-2xl border border-white/10 bg-[#111B1E] px-2.5 py-2 flex items-center justify-between gap-1.5 flex-wrap">
+      <div class="flex items-center gap-1.5 flex-wrap flex-1">
+        <button type="button" data-kid-view="missions" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">🎯 Missions</button>
+        <button type="button" data-kid-view="fun" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">🎲 Fun &amp; Mascotte</button>
+
+        <button type="button" data-kid-view="dino" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">🦖 Mon dino</button>
+        <button type="button" data-kid-view="progress" class="kid-view-pill min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold cursor-pointer">📈 Mes progrès</button>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="kid-bonus-plus" type="button" class="min-h-[44px] px-3 rounded-xl bg-amber-500/20 text-amber-300 font-extrabold text-xs cursor-pointer">+1 ⭐</button>
+        <button id="kid-bonus-minus" type="button" class="min-h-[44px] px-3 rounded-xl bg-rose-950 text-rose-200 font-extrabold text-xs cursor-pointer">−1 ⭐</button>
+        <button id="btn-close-kid" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">🏠 Accueil</button>
+        <button id="kid-parent-settings-btn" type="button" aria-label="Réglages parents" class="min-w-[44px] min-h-[44px] px-3 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">⚙️</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODALE AJOUT TÂCHE D'HUGO -->
+  <div id="kid-add-task-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-lg p-5 sm:p-6 space-y-4 pop-in max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-display text-xl font-extrabold text-white">➕ Nouvelle tâche pour Hugo</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Choisis une tâche récurrente ou exceptionnelle.</p>
+        </div>
+        <button id="kid-add-task-close" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white cursor-pointer">Fermer ✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/5 border border-white/10">
+        <button id="kid-type-recurring" type="button" class="min-h-[44px] rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm cursor-pointer transition">🔁 Récurrente</button>
+        <button id="kid-type-oneoff" type="button" class="min-h-[44px] rounded-xl bg-transparent text-slate-300 font-extrabold text-xs sm:text-sm cursor-pointer transition">⚡ Exceptionnelle</button>
+      </div>
+
+      <form id="kid-quick-task-form" class="space-y-3.5">
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-3 sm:col-span-2">
+            <label for="kid-quick-icon" class="block text-xs font-bold text-slate-400 mb-1">Icône</label>
+            <select id="kid-quick-icon" class="w-full min-h-[46px] px-2 rounded-xl bg-[#182428] border border-white/10 text-base font-bold text-white"></select>
+          </div>
+          <div class="col-span-9 sm:col-span-10">
+            <label for="kid-quick-title" class="block text-xs font-bold text-slate-400 mb-1">Nom de la tâche</label>
+            <input id="kid-quick-title" type="text" maxlength="65" required placeholder="Ex. Ranger son bureau, Aider à mettre le couvert..." class="w-full min-h-[46px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="kid-quick-moment" class="block text-xs font-bold text-slate-400 mb-1">Moment de la journée</label>
+            <select id="kid-quick-moment" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs sm:text-sm font-bold text-white">
+              <option value="matin">🌅 Matin</option>
+              <option value="jour">☀️ Journée</option>
+              <option value="soir" selected>🌙 Soir</option>
+            </select>
+          </div>
+          <div>
+            <label for="kid-quick-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles gagnées</label>
+            <select id="kid-quick-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs sm:text-sm font-bold text-white">
+              <option value="1" selected>+1 ⭐</option>
+              <option value="2">+2 ⭐</option>
+              <option value="3">+3 ⭐</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="kid-quick-recurring-block" class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-400">Jours répétés :</div>
+          <div id="kid-quick-days-group" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+
+        <div id="kid-quick-oneoff-block" class="hidden space-y-1.5">
+          <label for="kid-quick-date" class="block text-xs font-bold text-slate-400">Date de la tâche exceptionnelle</label>
+          <input id="kid-quick-date" type="date" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+          <button id="kid-add-task-cancel" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
+          <button type="submit" class="min-h-[46px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer">Ajouter la tâche ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE COFFRE D'HUGO -->
+  <div id="kid-chest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-xl p-5 sm:p-6 space-y-4 pop-in max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div class="flex items-center gap-3">
+          <span id="chest-modal-icon" class="w-12 h-12 rounded-2xl bg-amber-500/20 flex items-center justify-center text-2xl chest-pop">🔓</span>
+          <div>
+            <h3 class="font-display text-2xl font-extrabold text-white leading-none">Coffre d'Hugo</h3>
+            <p id="chest-modal-subtitle" class="text-xs font-bold text-amber-300 mt-1">0 / 15 ⭐</p>
+          </div>
+        </div>
+        <button id="kid-chest-close" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Fermer ✕</button>
+      </div>
+      <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="chest-stars-big" class="font-display text-3xl font-extrabold text-amber-300 tabular-nums">0 ⭐</span>
+          <span id="chest-reward-target" class="text-xs font-extrabold text-amber-200 bg-white/5 px-3 py-1 rounded-full border border-white/10">🎁 Choix du film &amp; soirée pop-corn</span>
+        </div>
+        <div class="w-full h-3.5 rounded-full bg-white/10 overflow-hidden">
+          <div id="chest-progress-bar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-1.5">
+            <button id="chest-minus-star" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">−1 ⭐</button>
+            <button id="chest-plus-star" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">+1 ⭐</button>
+          </div>
+          <button id="kid-claim-reward-btn" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 disabled:opacity-40 text-white font-extrabold text-xs cursor-pointer">Réclamer la récompense 🎁</button>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🏅 Paliers &amp; récompenses intermédiaires</div>
+        <div id="kid-badges-shelf" class="space-y-1.5"></div>
+      </div>
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-white">📜 Historique détaillé</div>
+        <div id="kid-reward-history" class="space-y-1.5 max-h-[180px] overflow-y-auto custom-scroll pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE RÉGLAGES PARENTS HUGO -->
+  <div id="kid-parent-settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-2xl p-5 sm:p-6 space-y-4 pop-in max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-display text-xl sm:text-2xl font-extrabold text-white">⚙️ Réglages d'Hugo &amp; Routines</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Modifiez les routines d'Hugo et ses paliers.</p>
+        </div>
+        <button id="kid-parent-settings-close" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Fermer ✕</button>
+      </div>
+      <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-teal-300">⚡ Modèles de routines</div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" data-routine-preset="school_morning" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">🌅 Matin d’école</button>
+          <button type="button" data-routine-preset="wed_weekend" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">🎈 Mercredi / Week-end</button>
+          <button type="button" data-routine-preset="evening" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">🌙 Routine du soir</button>
+        </div>
+      </div>
+      <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">⭐ Réinitialisation des étoiles</div>
+          <span id="kid-cfg-star-counters-info" class="text-xs font-extrabold text-amber-200 tabular-nums">Compteur actuel : 0 ⭐ • Total cumulé : 0 ⭐</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="kid-cfg-reset-current-stars" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-white/10 text-xs font-extrabold text-amber-200 cursor-pointer">↺ Reset compteur actuel</button>
+          <button id="kid-cfg-reset-all-stars" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-rose-950 text-rose-200 text-xs font-extrabold cursor-pointer">🗑️ Reset toutes les étoiles</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div><label for="kid-cfg-step1-req" class="block text-xs font-bold text-slate-400 mb-1">Étoiles Palier 1</label><input id="kid-cfg-step1-req" type="number" min="1" max="48" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+        <div><label for="kid-cfg-step2-req" class="block text-xs font-bold text-slate-400 mb-1">Étoiles Palier 2</label><input id="kid-cfg-step2-req" type="number" min="2" max="49" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+        <div><label for="kid-cfg-goal" class="block text-xs font-bold text-slate-400 mb-1">Étoiles objectif final</label><input id="kid-cfg-goal" type="number" min="3" max="50" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div><label for="kid-cfg-step1-reward" class="block text-xs font-bold text-slate-400 mb-1">Récompense Palier 1</label><input id="kid-cfg-step1-reward" type="text" maxlength="60" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+        <div><label for="kid-cfg-step2-reward" class="block text-xs font-bold text-slate-400 mb-1">Récompense Palier 2</label><input id="kid-cfg-step2-reward" type="text" maxlength="60" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+        <div><label for="kid-cfg-reward" class="block text-xs font-bold text-slate-400 mb-1">Récompense finale</label><input id="kid-cfg-reward" type="text" maxlength="60" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div><label for="kid-cfg-mission-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles — Mission du jour</label><select id="kid-cfg-mission-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
+        <div><label for="kid-cfg-flash-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles — Défi éclair</label><select id="kid-cfg-flash-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
+      </div>
+      <details id="kid-cfg-shop" class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <summary class="cursor-pointer min-h-[44px] flex items-center text-sm font-extrabold text-white">🦖 Boutique du dino : prix, étoiles offertes, saisons</summary>
+        <div class="space-y-3 pt-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="text-sm font-bold text-slate-200">Étoiles à dépenser : <span id="shop-wallet" class="text-amber-300 font-black tabular-nums">0 ⭐</span></div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-shop-gift="1" class="min-h-[44px] min-w-[52px] px-3 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-extrabold cursor-pointer">+1</button>
+              <button type="button" data-shop-gift="5" class="min-h-[44px] min-w-[52px] px-3 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-extrabold cursor-pointer">+5</button>
+              <button type="button" data-shop-gift="10" class="min-h-[44px] min-w-[52px] px-3 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-extrabold cursor-pointer">+10</button>
+              <button type="button" data-shop-gift="-1" class="min-h-[44px] min-w-[52px] px-3 rounded-xl bg-white/10 text-slate-200 text-xs font-extrabold cursor-pointer">−1</button>
+            </div>
+            <span class="text-xs text-slate-500">N'affecte pas la progression du coffre.</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="shop-toggle-open" class="min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer bg-white/10 text-white">Boutique ouverte ✓</button>
+            <button type="button" id="shop-toggle-seasons" class="min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer bg-white/10 text-white">Saisons : selon la date</button>
+            <button type="button" id="shop-reset-prices" class="min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer bg-white/10 text-slate-200">Prix d'origine</button>
+          </div>
+          <div class="text-xs text-slate-400">Prix (0 à 99 ⭐) et affichage de chaque objet. Un objet déjà acheté reste toujours disponible pour Hugo.</div>
+          <div id="shop-prices" class="max-h-[260px] overflow-y-auto custom-scroll space-y-1 pr-1"></div>
+        </div>
+      </details>
+      <button id="kid-cfg-open-missions" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-extrabold text-xs cursor-pointer w-full sm:w-auto">⚡ Gérer et programmer les missions (page « Toutes les tâches »)</button>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+        <div><label for="kid-cfg-pin" class="block text-xs font-bold text-slate-400 mb-1">Code parent (4 chiffres, facultatif)</label><input id="kid-cfg-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Aucun" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white tracking-[0.4em]" /></div>
+        <p class="text-xs text-slate-500">Demandé pour valider un palier, ouvrir le coffre, ajuster les étoiles (+1 / −1) et ouvrir ces réglages. Ce code limite les manipulations d'un enfant, ce n'est pas une protection forte (il est enregistré dans la sauvegarde).</p>
+      </div>
+      <form id="kid-cfg-task-form" class="space-y-2">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <select id="kid-cfg-task-icon" class="min-h-[44px] px-2.5 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"></select>
+          <input id="kid-cfg-task-text" type="text" maxlength="60" placeholder="Nouvelle routine d'Hugo..." class="flex-1 min-w-[160px] min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          <select id="kid-cfg-task-moment" class="min-h-[44px] px-2.5 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="matin">Matin</option><option value="jour">Journée</option><option value="soir" selected>Soir</option></select>
+          <select id="kid-cfg-task-stars" class="min-h-[44px] px-2.5 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1" selected>+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select>
+        </div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div id="kid-cfg-days-group" class="flex items-center gap-1 flex-wrap"></div>
+          <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">+ Ajouter la routine</button>
+        </div>
+      </form>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">📋 Routines d'Hugo</span>
+        <span id="kid-cfg-routines-count" class="text-[13px] font-bold text-slate-400">0 routine</span>
+      </div>
+      <div id="kid-cfg-tasks-list" class="space-y-2 max-h-[200px] overflow-y-auto custom-scroll pr-1"></div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="kid-cfg-save-btn" type="button" class="min-h-[44px] px-5 rounded-2xl bg-teal-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer">Enregistrer les réglages</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENVELOPPE PRINCIPALE -->
+  <div id="app-shell" class="w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-between gap-4">
+    <header class="flex flex-wrap items-center justify-between gap-3 px-1">
+      <div class="flex items-center gap-3.5">
+        <div id="clock-hm" class="text-3xl sm:text-[2.6rem] font-extrabold tracking-tight text-white tabular-nums leading-none">--:--</div>
+        <div class="leading-tight">
+          <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
+          <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
+        </div>
+      </div>
+
+      <div class="hidden md:block text-center">
+        <div class="text-xs sm:text-sm font-extrabold uppercase tracking-[0.15em] text-slate-300">Tableau de la Maison</div>
+        <div class="text-xs text-slate-500">Commandes &amp; vie quotidienne</div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
+        <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
+        <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
+        <button id="btn-undo-global" type="button" disabled title="Annuler la dernière action" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer disabled:opacity-40">↶ Annuler</button>
+        <button id="btn-cycle-theme" type="button" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
+          <span id="theme-btn-label">🌙 Nuit</span>
+        </button>
+        <button id="btn-open-ss" type="button" title="Mode veille" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">💤 Veille</button>
+        <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
+          <span id="fullscreen-btn-label">⛶ Plein écran</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="tab-home" class="tab-section grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch flex-1">
+      <section class="panel-card lg:col-span-5 p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
+        <div class="flex flex-col gap-3 flex-1 min-h-0">
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 flex items-center gap-2 flex-wrap">
+                <span>✓ Tâches du jour</span>
+                <span id="home-vacation-chip" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[13px] font-extrabold normal-case">🏖 Vacances</span>
+                <span id="tasks-pct" class="text-xs sm:text-sm text-slate-400 normal-case font-semibold">(0/0 • 0%)</span>
+                <button id="home-overdue-badge" type="button" title="Voir les tâches en retard" class="hidden px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-[13px] font-extrabold normal-case cursor-pointer hover:bg-rose-500/30 transition">0 en retard</button>
+              </h2>
+              <div id="filter-pills" class="flex flex-wrap gap-1.5 text-xs font-bold">
+                <button type="button" data-filter="all" class="px-2.5 py-1 rounded-lg bg-slate-700 text-white cursor-pointer ring-2 ring-white/60">Tous</button>
+                <button type="button" data-filter="Famille" class="px-2.5 py-1 rounded-lg bg-teal-950/80 text-teal-300 hover:bg-teal-900 cursor-pointer">Famille</button>
+                <button type="button" data-filter="Papa" class="px-2.5 py-1 rounded-lg bg-blue-950/80 text-blue-300 hover:bg-blue-900 cursor-pointer">Papa</button>
+                <button type="button" data-filter="Maman" class="px-2.5 py-1 rounded-lg bg-pink-950/80 text-pink-300 hover:bg-pink-900 cursor-pointer">Maman</button>
+                <button type="button" data-filter="Hugo" class="px-2.5 py-1 rounded-lg bg-amber-950/80 text-amber-300 hover:bg-amber-900 cursor-pointer">Hugo</button>
+              </div>
+            </div>
+            <div id="moment-filter-pills" class="flex flex-wrap items-center gap-1.5 text-[13px] font-extrabold">
+              <span class="text-slate-500 mr-0.5">Moment :</span>
+              <button type="button" data-moment-filter="all" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 cursor-pointer">Tout</button>
+              <button type="button" data-moment-filter="matin" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">🌅 Matin</button>
+              <button type="button" data-moment-filter="jour" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">☀️ Jour</button>
+              <button type="button" data-moment-filter="soir" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">🌙 Soir</button>
+            </div>
+          </div>
+          <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
+            <div id="tasks-bar" class="h-full bg-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div id="tasks-container" class="divide-y divide-white/[0.06] flex-1 min-h-[120px] overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+        <div class="pt-3 border-t border-white/[0.07] shrink-0">
+          <button id="btn-open-task-modal" type="button" class="w-full min-h-[48px] rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-sm cursor-pointer">＋ Planifier une tâche</button>
+        </div>
+      </section>
+
+      <div class="lg:col-span-4 flex flex-col gap-3.5">
+        <section id="tomorrow-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(129,140,248,.45)">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-indigo-200">🌙 Demain</h2>
+            <span id="tomorrow-date" class="text-xs font-bold text-slate-400 capitalize flex-1 text-right"></span>
+            <button id="tomorrow-close" type="button" class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-xs font-bold text-slate-200 cursor-pointer shrink-0">⚡ Mission</button>
+          </div>
+          <div id="tomorrow-body" class="space-y-1 max-h-[115px] overflow-y-auto custom-scroll pr-1 text-sm text-slate-100"></div>
+        </section>
+        <section id="mission-card" class="panel-card p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-400">
+            <span class="truncate">⚡ Mission anti-bazar</span>
+            <button id="tomorrow-open" type="button" class="hidden min-h-[36px] px-2.5 rounded-lg bg-white/10 text-indigo-200 text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">🌙 Demain</button>
+            <button id="mission-next" type="button" class="min-h-[36px] px-2.5 text-slate-400 hover:text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">Changer ↷</button>
+          </div>
+          <div class="space-y-1">
+            <div id="mission-title" class="text-base sm:text-lg font-extrabold text-white leading-snug">Dégager le canapé &amp; ranger le salon</div>
+            <p id="mission-tip" class="text-xs text-slate-400 leading-snug">Panier de tri ou sa place, sans chercher la perfection.</p>
+          </div>
+          <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+            <div class="flex items-center gap-1.5 flex-1 min-w-[180px]">
+              <button id="mission-btn-start" type="button" class="flex-1 bg-amber-600/20 border border-amber-500/40 hover:bg-amber-600/30 text-amber-300 h-10 px-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap">Démarrer</button>
+              <button id="mission-btn-reset" type="button" title="Réinitialiser le chrono" class="bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 h-10 px-3 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shrink-0">↺</button>
+              <button id="mission-btn-done" type="button" class="flex-1 bg-white/5 hover:bg-white/10 text-white h-10 px-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap">Terminé ✓</button>
+            </div>
+            <div id="mission-clock" class="text-xl sm:text-2xl font-extrabold text-amber-400 tracking-tight tabular-nums shrink-0 pl-1">⏱️ 07:00</div>
+          </div>
+        </section>
+
+        <section class="panel-card p-4 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 whitespace-nowrap">🍽️ Repas du jour</h2>
+            <button type="button" data-jump-tab="meals" class="text-xs text-amber-400 hover:underline font-bold whitespace-nowrap cursor-pointer">Semaine →</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[13px] font-bold text-amber-400 uppercase tracking-wider">☀️ Midi</span>
+                <button id="btn-home-lunch-to-grocery" type="button" title="Ajouter aux courses" class="text-[13px] px-1.5 py-0.5 rounded bg-teal-600/20 hover:bg-teal-600/40 text-teal-200 cursor-pointer">🛒+</button>
+              </div>
+              <input id="meal-lunch" type="text" value="Pâtes &amp; légumes rôtis" class="w-full bg-transparent text-xs sm:text-sm text-white font-semibold outline-none pt-0.5" />
+            </div>
+            <div class="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[13px] font-bold text-amber-400 uppercase tracking-wider">🌙 Soir</span>
+                <button id="btn-home-dinner-to-grocery" type="button" title="Ajouter aux courses" class="text-[13px] px-1.5 py-0.5 rounded bg-teal-600/20 hover:bg-teal-600/40 text-teal-200 cursor-pointer">🛒+</button>
+              </div>
+              <input id="meal-dinner" type="text" value="Soupe maison &amp; tartines" class="w-full bg-transparent text-xs sm:text-sm text-white font-semibold outline-none pt-0.5" />
+            </div>
+          </div>
+          <div class="text-xs text-slate-400 flex items-center gap-2 px-1">
+            <span>💡</span>
+            <input id="meal-tip-input" type="text" maxlength="90" placeholder="Astuce ou rappel du repas..." class="flex-1 min-w-0 bg-transparent text-xs text-slate-300 outline-none focus:text-white" />
+          </div>
+        </section>
+
+        <section class="panel-card p-4 flex-1 flex flex-col justify-between gap-2.5 min-h-[150px]">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 whitespace-nowrap">🛒 Courses</h2>
+            <span id="groceries-count" class="text-xs text-slate-400">0 article</span>
+          </div>
+          <div id="groceries-list" class="space-y-1.5 max-h-[115px] overflow-y-auto custom-scroll pr-1"></div>
+          <form id="grocery-add-form" class="flex items-center gap-2 pt-1.5 border-t border-white/[0.06]">
+            <input id="grocery-add-input" type="text" placeholder="+ Ajouter aux courses..." required class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-white outline-none focus:border-amber-500/50" />
+            <button type="submit" class="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0">+</button>
+          </form>
+        </section>
+      </div>
+
+      <div class="lg:col-span-3 flex flex-col gap-3.5">
+        <section class="panel-card p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.06]">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 truncate">📅 Agenda du jour</h2>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-jump-tab="agenda" class="text-[13px] text-amber-400 hover:underline font-bold cursor-pointer whitespace-nowrap">Complet →</button>
+              <button id="btn-home-open-agenda-modal" type="button" aria-label="Ajouter un rendez-vous" title="Nouveau RDV" class="w-7 h-7 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 font-black text-sm flex items-center justify-center cursor-pointer transition">+</button>
+            </div>
+          </div>
+          <div id="agenda-container" class="space-y-1.5 max-h-[126px] overflow-y-auto custom-scroll pr-1"></div>
+        </section>
+
+        <section class="panel-card p-3.5 flex-1 flex flex-col gap-2 min-h-[105px]">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">📝 Notes</h2>
+            <div class="flex items-center gap-2">
+              <span class="text-[13px] text-slate-500">Auto-sauvegarde</span>
+              <button id="btn-clear-notes" type="button" class="text-[13px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer">Effacer</button>
+            </div>
+          </div>
+          <textarea id="notes-textarea" rows="3" placeholder="Rappels, mots pour la famille..." class="w-full flex-1 bg-white/[0.03] border border-white/[0.06] rounded-xl p-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 outline-none resize-none focus:border-amber-500/40 custom-scroll"></textarea>
+        </section>
+
+        <section class="panel-card p-3.5 flex flex-col justify-between gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 whitespace-nowrap">🐾 Balade du chien</h2>
+            <button id="btn-dog-undo" type="button" class="hidden text-[13px] font-bold text-rose-300 hover:underline cursor-pointer shrink-0">Annuler</button>
+          </div>
+          <div id="dog-time" class="text-xs text-slate-300 font-semibold truncate">Non sorti</div>
+          <div class="flex items-center gap-2">
+            <select id="dog-walker" class="bg-[#182428] border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 outline-none cursor-pointer shrink-0">
+              <option value="Papa">Papa</option>
+              <option value="Maman">Maman</option>
+              <option value="Hugo">Hugo</option>
+            </select>
+            <button id="btn-dog-walk" type="button" class="flex-1 min-w-0 bg-amber-600/20 border border-amber-500/35 text-amber-300 hover:bg-amber-600/30 h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer truncate">Noter sortie ✓</button>
+          </div>
+        </section>
+
+        <button id="btn-hugo-space" type="button" class="badge-hugo w-full px-3.5 py-3 rounded-2xl text-sm font-extrabold flex flex-col gap-2 shadow-lg shadow-amber-950/30 hover:brightness-110 active:scale-[0.99] cursor-pointer transition text-left">
+          <span class="flex items-center justify-between gap-2 w-full">
+            <span class="flex items-center gap-2 whitespace-nowrap"><span>🚀</span><span>Univers d’Hugo</span></span>
+            <span id="hugo-stars-badge" class="bg-black/30 px-2.5 py-0.5 rounded-full text-sm whitespace-nowrap tabular-nums">0 / 15 ⭐</span>
+          </span>
+          <span id="hugo-steps" class="relative block h-6 mx-3" aria-hidden="true"></span>
+          <span id="hugo-step-status" class="block text-xs font-bold truncate w-full text-white/90">Prochain palier dans 5 ⭐</span>
+        </button>
+      </div>
+    </main>
+
+    <section id="tab-tasks" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div class="panel-card lg:col-span-4 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-xl font-extrabold text-white">✓ Toutes les tâches</h2>
+          <button id="btn-tasks-page-new" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer">+ Planifier</button>
+        </div>
+        <p class="text-xs text-slate-400">Consultez, filtrez, modifiez ou supprimez les tâches présentes, en retard et futures (ponctuelles ou récurrentes).</p>
+        <div class="space-y-2 pt-2 border-t border-white/10">
+          <label for="all-tasks-filter-status" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Affichage</label>
+          <select id="all-tasks-filter-status" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+            <option value="all">Toutes (présentes, retard &amp; futures)</option>
+            <option value="overdue">En retard uniquement</option>
+            <option value="today">Aujourd’hui</option>
+            <option value="future">À venir / Futures</option>
+            <option value="recurring">Récurrentes uniquement</option>
+            <option value="done">Terminées</option>
+          </select>
+        </div>
+        <div class="space-y-2">
+          <label for="all-tasks-filter-owner" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Personne</label>
+          <select id="all-tasks-filter-owner" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+            <option value="all">Tout le monde</option>
+            <option value="Famille">Famille</option>
+            <option value="Papa">Papa</option>
+            <option value="Maman">Maman</option>
+            <option value="Hugo">Hugo</option>
+          </select>
+        </div>
+        <div class="space-y-2">
+          <label for="all-tasks-search" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Recherche</label>
+          <input id="all-tasks-search" type="text" placeholder="Rechercher une tâche..." class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white outline-none focus:border-teal-500" />
+        </div>
+        <div class="space-y-2">
+          <label for="all-tasks-sort" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Tri</label>
+          <select id="all-tasks-sort" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+            <option value="priority">Priorité (retard, actives, faites)</option>
+            <option value="moment">Moment (Matin → Jour → Soir)</option>
+            <option value="owner">Personne (A–Z)</option>
+          </select>
+        </div>
+        <div id="all-tasks-summary" class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-slate-300 space-y-1"></div>
+        <div id="all-tasks-bulk-actions" class="hidden rounded-xl bg-rose-950/35 border border-rose-400/30 p-3 space-y-2">
+          <div class="text-xs font-extrabold text-rose-200">⚡ Rattrapage tâches en retard</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-bulk-overdue-today" type="button" class="min-h-[34px] px-2.5 rounded-lg bg-amber-400 text-slate-950 text-[13px] font-extrabold cursor-pointer">→ Aujourd'hui</button>
+            <button id="btn-bulk-overdue-tomorrow" type="button" class="min-h-[34px] px-2.5 rounded-lg bg-sky-500 text-slate-950 text-[13px] font-extrabold cursor-pointer">→ Demain</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-card lg:col-span-8 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex gap-1.5" role="tablist"><button id="tpv-tasks" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">📋 Tâches</button><button id="tpv-missions" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">⚡ Missions</button></div>
+          <span id="all-tasks-count" class="text-xs font-bold text-slate-400">0 tâche</span>
+        </div>
+        <div id="all-tasks-list" class="space-y-2 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
+        <div id="missions-page" class="hidden space-y-2.5 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
+      </div>
+    </section>
+
+    <section id="tab-meals" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div class="panel-card lg:col-span-7 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="font-display text-xl font-extrabold text-white">🍽️ Planning des repas</h2>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-reset-generic-meals" type="button" class="min-h-[32px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[13px] font-extrabold text-slate-200 cursor-pointer">Nettoyer génériques</button>
+            <button id="btn-clear-week-meals" type="button" class="min-h-[32px] px-2.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-[13px] font-extrabold text-rose-200 cursor-pointer">Vider semaine</button>
+            <button type="button" data-jump-tab="home" class="text-xs font-extrabold text-amber-400 hover:underline cursor-pointer ml-1">← Aujourd'hui</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2"><button id="meal-week-0" type="button"></button><button id="meal-week-1" type="button"></button></div>
+        <div id="meals-week-grid" class="space-y-2"></div>
+      </div>
+      <div class="lg:col-span-5 space-y-3">
+      <div class="panel-card p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <h2 class="font-display text-xl font-extrabold text-white">🛒 Liste de courses</h2>
+            <span id="groceries-remaining-counter" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 tabular-nums">0 restants / 0 total</span>
+          </div>
+          <button id="btn-clear-checked-groceries" type="button" class="min-h-[34px] px-3 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-300 cursor-pointer">Nettoyer cochés</button>
+        </div>
+        <button id="btn-send-groceries" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Envoyer la liste au téléphone</button>
+        <form id="grocery-form" class="flex items-center gap-2">
+          <input id="grocery-input" type="text" maxlength="60" placeholder="Ex. Lait, pommes, pain..." class="flex-1 min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          <button type="submit" class="min-h-[46px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs cursor-pointer">+ Ajouter</button>
+        </form>
+        <div id="grocery-list" class="space-y-1.5 max-h-[260px] overflow-y-auto custom-scroll pr-1"></div>
+      </div>
+      <div class="panel-card p-4 space-y-2">
+        <h2 class="font-display text-xl font-extrabold text-white">📖 Nos plats</h2>
+        <form id="dish-form" class="space-y-2">
+          <input id="dish-name" type="text" maxlength="50" required placeholder="Nom du plat (ex. Gratin de pâtes)" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          <div class="flex gap-2"><input id="dish-ingredients" type="text" maxlength="300" placeholder="Ingrédients : pâtes, lait..." class="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          <button id="dish-submit" type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer</button></div>
+        </form>
+        <datalist id="dish-names"></datalist>
+        <div id="dish-list" class="space-y-2"></div>
+      </div>
+      </div>
+    </section>
+
+    <section id="tab-agenda" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div class="panel-card lg:col-span-5 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="agenda-form-title" class="font-display text-xl font-extrabold text-white">➕ Nouveau rendez-vous</h2>
+          <button type="button" data-jump-tab="home" class="text-xs font-extrabold text-amber-400 hover:underline cursor-pointer">← Aujourd'hui</button>
+        </div>
+        <form id="agenda-form" class="space-y-2.5">
+          <input id="agenda-edit-id" type="hidden" value="" />
+          <div>
+            <label for="agenda-title" class="block text-xs font-bold text-slate-400 mb-1">Titre</label>
+            <input id="agenda-title" type="text" maxlength="70" required placeholder="Ex. Foot Hugo, Dentiste, Réunion..." class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label for="agenda-date" class="block text-xs font-bold text-slate-400 mb-1">Date</label><input id="agenda-date" type="date" required class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+            <div><label for="agenda-time" class="block text-xs font-bold text-slate-400 mb-1">Heure</label><input id="agenda-time" type="time" value="17:30" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label for="agenda-who" class="block text-xs font-bold text-slate-400 mb-1">Concerné</label>
+              <select id="agenda-who" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+                <option value="Famille">Famille</option>
+                <option value="Hugo">Hugo</option>
+                <option value="Papa">Papa</option>
+                <option value="Maman">Maman</option>
+              </select>
+            </div>
+            <div>
+              <label for="agenda-category" class="block text-xs font-bold text-slate-400 mb-1">Catégorie</label>
+              <select id="agenda-category" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+                <option value="general" selected>📌 Général</option>
+                <option value="ecole">🎒 École</option>
+                <option value="sport">⚽ Sport</option>
+                <option value="medical">🩺 Médical</option>
+                <option value="famille">👨‍👩‍👦 Famille</option>
+              </select>
+            </div>
+            <div>
+              <label for="agenda-recurrence" class="block text-xs font-bold text-slate-400 mb-1">Récurrence</label>
+              <select id="agenda-recurrence" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+                <option value="once" selected>Une seule fois</option>
+                <option value="weekly">Toutes les semaines (même jour)</option>
+                <option value="biweekly">Toutes les 2 semaines</option>
+                <option value="monthly">Tous les mois (même date)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="agenda-submit-btn" type="submit" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer">Ajouter à l'agenda</button>
+            <button id="agenda-cancel-edit-btn" type="button" class="hidden min-h-[44px] px-3.5 rounded-xl bg-white/10 text-slate-200 font-extrabold text-xs cursor-pointer">Annuler</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel-card lg:col-span-7 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-display text-xl font-extrabold text-white">📅 Prochains rendez-vous</h2>
+          <select id="agenda-filter-who" aria-label="Filtrer par personne" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+            <option value="all">Tous</option>
+            <option value="Famille">Famille</option>
+            <option value="Hugo">Hugo</option>
+            <option value="Papa">Papa</option>
+            <option value="Maman">Maman</option>
+          </select>
+        </div>
+        <div id="agenda-all-list" class="space-y-3 max-h-[460px] overflow-y-auto custom-scroll pr-1"></div>
+      </div>
+    </section>
+
+    <section id="tab-stock" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div class="panel-card lg:col-span-4 p-4 space-y-3 lg:sticky lg:top-3 lg:self-start">
+        <h2 class="font-display text-xl font-extrabold text-white">📦 Stock</h2>
+        <div class="grid grid-cols-2 gap-2"><button id="stock-mode-in" type="button"></button><button id="stock-mode-out" type="button"></button></div>
+        <form id="stock-scan-form"><input id="stock-scan" type="text" inputmode="none" autocomplete="off" aria-label="Code-barres" placeholder="Scanne un produit (douchette)" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></form>
+        <div id="stock-last" class="text-sm font-bold text-teal-200" aria-live="polite"></div>
+        <button id="btn-stock-todo" type="button" class="hidden w-full min-h-[52px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer"></button>
+         <label class="flex items-center justify-center min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Importer la liste du téléphone<input id="stock-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label>
+        <form id="stock-manual-form" class="space-y-2 pt-2 border-t border-white/10">
+          <div class="text-xs font-bold text-slate-400">Sans code-barres (fruits, pain...)</div>
+          <input id="stock-manual-name" type="text" maxlength="60" required placeholder="Nom du produit" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          <div class="flex gap-2"><select id="stock-manual-place" class="flex-1 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select>
+          <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Ajouter</button></div>
+        </form>
+      </div>
+      <div class="panel-card lg:col-span-8 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="stock-count" class="text-sm font-bold text-slate-300"></div>
+          <div class="flex gap-2"><input id="stock-search" type="text" placeholder="Rechercher..." class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          <select id="stock-filter" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="all">Partout</option><option value="soon">À consommer vite</option><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select></div>
+        </div>
+        <div class="text-xs text-slate-400">Astuce : donne le même nom à deux marques (ex. « Eau ») pour les compter ensemble.</div>
+        <datalist id="stock-names"></datalist>
+        <div id="stock-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <section id="tab-timers" class="tab-section hidden flex-1 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-start"></section>
+
+    <section id="tab-settings" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
+      <div class="panel-card p-5 space-y-4">
+        <h2 class="font-display text-xl font-extrabold text-white">⚙️ Préférences d'affichage &amp; Écran</h2>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">Garder la tablette allumée (Wake Lock)</div><div id="wakelock-status-text" class="text-xs font-bold text-emerald-400">Actif tant que l'application est ouverte</div></div>
+          <button id="btn-toggle-wakelock" type="button" class="min-h-[44px] px-4 rounded-xl bg-emerald-500/20 text-emerald-200 text-xs font-extrabold cursor-pointer">Actif ✓</button>
+        </div>
+        <div class="py-2 border-b border-white/10 space-y-2">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <div class="text-sm font-extrabold text-white">Plage mode nuit (en mode Auto)</div>
+              <div id="night-window-summary" class="text-xs text-slate-400">Actif de 00h à 07h</div>
+              <div id="auto-mode-preview" class="text-xs font-extrabold text-teal-300 mt-0.5">Mode actif : Nuit</div>
+            </div>
+            <button id="btn-save-night-window" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Appliquer</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label for="cfg-night-start" class="block text-[13px] font-bold text-slate-400 mb-1">Début nuit (0–23h)</label><input id="cfg-night-start" type="number" min="0" max="23" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-extrabold text-white" /></div>
+            <div><label for="cfg-night-end" class="block text-[13px] font-bold text-slate-400 mb-1">Fin nuit (0–23h)</label><input id="cfg-night-end" type="number" min="0" max="23" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-extrabold text-white" /></div>
+          </div>
+        </div>
+        <div class="py-2 border-b border-white/10 space-y-3">
+          <div class="text-sm font-extrabold text-white">💤 Écran de veille</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label for="cfg-ss-delay" class="block text-[13px] font-bold text-slate-400 mb-1">Se met en veille après</label>
+              <select id="cfg-ss-delay" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">
+                <option value="0">Jamais (manuel)</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option>
+              </select></div>
+            <div><label for="cfg-ss-bright" class="block text-[13px] font-bold text-slate-400 mb-1">Luminosité de la veille</label>
+              <select id="cfg-ss-bright" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">
+                <option value="low">Très faible</option><option value="mid">Faible</option><option value="high">Normale</option>
+              </select></div>
+          </div>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div><div class="text-sm font-bold text-slate-200">Infos affichées</div><div class="text-xs text-slate-400">Tâches restantes, prochain rendez-vous, étoiles d'Hugo. Les chronos en cours s'affichent toujours.</div></div>
+            <button id="btn-toggle-ss-info" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Horloge + infos</button>
+          </div>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="text-xs text-slate-400 max-w-md">L'écran se réveille au toucher ou quand un chrono se termine. Le contenu se déplace doucement chaque minute pour ne pas marquer l'écran. La luminosité est encore réduite pendant la plage nuit.</div>
+            <button id="btn-settings-preview-ss" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-teal-300 cursor-pointer">💤 Tester la veille</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">🏖 Vacances scolaires</div><div class="text-xs text-slate-400">Masque les tâches « jours d’école seulement ». Auto : zone B jusqu’à l’été 2027.</div></div>
+          <select id="cfg-vacation" aria-label="Vacances scolaires" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+            <option value="auto">Auto (dates zone B)</option><option value="on">En vacances</option><option value="off">École normale</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">Tamis nuit douce</div><div class="text-xs text-slate-400">Assombrit automatiquement l'écran pendant la plage nuit</div></div>
+          <button id="btn-toggle-night-dim" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Basculer</button>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2">
+          <div><div class="text-sm font-extrabold text-white">Réinitialiser les tâches cochées</div><div class="text-xs text-slate-400">Remet les tâches quotidiennes à zéro</div></div>
+          <button id="btn-reset-day-tasks" type="button" class="min-h-[44px] px-4 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-extrabold cursor-pointer">Réinitialiser</button>
+        </div>
+      </div>
+      <div class="panel-card p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.84</span>
+        </div>
+        <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div><div class="text-sm font-extrabold text-white">Sauvegarde automatique (dimanche soir)</div><div id="backup-status" class="text-xs text-slate-400"></div></div>
+            <button id="btn-toggle-auto-backup" type="button" class="min-h-[44px] px-4 rounded-xl bg-emerald-500/20 text-emerald-200 text-xs font-extrabold cursor-pointer">Actif ✓</button>
+          </div>
+          <p class="text-xs text-slate-500">Chaque dimanche après 18 h, un fichier est téléchargé dans le dossier Téléchargements de la tablette. Copiez-le de temps en temps ailleurs (téléphone, cloud, ordinateur). Un rappel apparaît en haut si la dernière sauvegarde date de plus d'un mois.</p>
+        </div>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.84</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
+          <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
+          <button id="btn-import-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs cursor-pointer">Importer un JSON</button>
+          <button id="btn-factory-reset" type="button" class="min-h-[46px] px-4 rounded-xl bg-rose-950 text-rose-200 font-extrabold text-xs cursor-pointer">Réinitialiser tout</button>
+        </div>
+      </div>
+    </section>
+
+    <footer id="bottom-nav" class="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs sm:text-sm text-slate-400">
+      <button type="button" data-tab="today" class="min-h-[44px] px-2 text-white font-bold cursor-pointer">Aujourd'hui</button>
+      <span>•</span>
+      <button type="button" data-tab="tasks" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Toutes les tâches</button>
+      <span>•</span>
+      <button type="button" data-tab="meals" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Repas</button>
+      <span>•</span>
+      <button type="button" data-tab="agenda" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Agenda</button>
+      <span>•</span>
+      <button type="button" data-tab="stock" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Stock</button>
+      <span>•</span>
+      <button type="button" data-tab="timers" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Chronos</button>
+      <span>•</span>
+      <button type="button" data-tab="settings" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Réglages</button>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
