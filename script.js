@@ -340,6 +340,7 @@
       nightEndHour: 7,
       notes: '',
       noteList: [],
+      weatherPlace: { name: 'Lille', lat: 50.6292, lon: 3.0573 },
       dishes: [],
       mealsNext: [], mealsWeek: '', aisles: {},
       stock: [],
@@ -556,6 +557,13 @@
           const list = normalizeNoteList(parsed.noteList);
           if (!list.length && typeof parsed.notes === 'string' && parsed.notes.trim()) return [{ id: 'legacy-note', text: parsed.notes.trim().slice(0, 140), author: 'Famille', createdAt: '' }];
           return list;
+        })(),
+        weatherPlace: (() => {
+          const p = parsed.weatherPlace;
+          if (p && typeof p.name === 'string' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon))) {
+            return { name: p.name.slice(0, 60), lat: Number(p.lat), lon: Number(p.lon) };
+          }
+          return { ...DEFAULT_STATE.weatherPlace };
         })(),
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
         dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
@@ -5466,6 +5474,11 @@
       95: ['⛈', 'Orage', '⛈ Restez à l’intérieur si possible'], 96: ['⛈', 'Orage', '⛈'], 99: ['⛈', 'Orage violent', '⛈'],
     };
     function weatherInfo(code) { return WMO_INFO[code] || ['🌤', 'Météo', '']; }
+    function currentWeatherPlace() {
+      const p = state.weatherPlace;
+      if (p && typeof p.name === 'string' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon))) return { name: p.name, lat: Number(p.lat), lon: Number(p.lon) };
+      return { ...DEFAULT_STATE.weatherPlace };
+    }
     function applyWeather(data) {
       const chip = document.getElementById('weather-chip');
       if (!chip) return;
@@ -5474,16 +5487,18 @@
       const tempEl = document.getElementById('weather-temp');
       if (iconEl) iconEl.textContent = icon;
       if (tempEl) tempEl.textContent = `${Math.round(data.temp)}°`;
-      chip.title = `${label} à Lille • ${Math.round(data.min)}° / ${Math.round(data.max)}°${tip ? ` • ${tip}` : ''}`;
+      chip.title = `${label} à ${currentWeatherPlace().name} • ${Math.round(data.min)}° / ${Math.round(data.max)}°${tip ? ` • ${tip}` : ''}`;
       chip.classList.remove('hidden');
       chip.classList.add('flex');
     }
     async function refreshWeather(force = false) {
+      const place = currentWeatherPlace();
       let cached = null;
       try { cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null'); } catch {}
-      if (!force && cached && cached.at && Date.now() - cached.at < 3600000 && cached.data) { applyWeather(cached.data); return; }
+      const cacheValid = cached && cached.place === place.name;
+      if (!force && cacheValid && cached.at && Date.now() - cached.at < 3600000 && cached.data) { applyWeather(cached.data); return; }
       try {
-        const url = 'https://api.open-meteo.com/v1/forecast?latitude=50.6292&longitude=3.0573&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=1';
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=1`;
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 8000);
         const r = await fetch(url, { signal: ctl.signal });
@@ -5492,14 +5507,46 @@
         const j = await r.json();
         const data = { temp: j.current?.temperature_2m, code: j.current?.weather_code, max: j.daily?.temperature_2m_max?.[0], min: j.daily?.temperature_2m_min?.[0] };
         if (typeof data.temp !== 'number' || typeof data.code !== 'number') return;
-        try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch {}
+        try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ at: Date.now(), data, place: place.name })); } catch {}
         applyWeather(data);
         const tip = weatherInfo(data.code)[2];
         if (tip && force) showToast(tip);
       } catch {
-        if (cached && cached.data) applyWeather(cached.data);
+        if (cacheValid && cached.data) applyWeather(cached.data);
       }
     }
+    async function geocodePlace(query) {
+      const url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(query) + '&count=1&language=fr&format=json&countryCode=FR';
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(url, { signal: ctl.signal });
+      clearTimeout(timer);
+      if (!r.ok) return null;
+      const j = await r.json();
+      const res = (Array.isArray(j.results) ? j.results : [])[0];
+      if (!res || !Number.isFinite(Number(res.latitude)) || !Number.isFinite(Number(res.longitude))) return null;
+      return { name: [res.name, res.admin2 || res.admin1].filter(Boolean).join(', '), lat: Number(res.latitude), lon: Number(res.longitude) };
+    }
+    function renderWeatherSettings() {
+      const cur = document.getElementById('weather-place-current');
+      if (cur) cur.textContent = `Localisation actuelle : ${currentWeatherPlace().name}`;
+    }
+    document.getElementById('weather-place-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('weather-place-input');
+      const query = input ? input.value.trim() : '';
+      if (!query) { showToast('Indiquez une ville'); return; }
+      showToast('Recherche de la ville…');
+      let place = null;
+      try { place = await geocodePlace(query); } catch {}
+      if (!place) { showToast('Ville introuvable, essayez un autre nom'); return; }
+      state.weatherPlace = place;
+      if (input) input.value = '';
+      saveState();
+      renderWeatherSettings();
+      await refreshWeather(true);
+      showToast(`🌦 Météo configurée pour ${place.name} ✓`);
+    });
 
     // ---------- Agenda : calendrier mensuel et rappels ----------
     let agendaMonthOffset = 0;
@@ -5545,6 +5592,7 @@
 
     renderOwnerControls();
     renderProfilesUI();
+    renderWeatherSettings();
     renderNotes();
     renderAgendaMonth();
     refreshWeather();
