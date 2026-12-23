@@ -297,8 +297,8 @@
       lastBilanNudge: '',
       firstUseAt: todayISO(),
       lastBackupAt: '',
-      lastAutoBackupTry: '',
       autoBackup: true,
+      autoBackups: [],
       ssDelayMin: 5,
       ssBrightness: 'mid',
       ssInfo: true,
@@ -486,6 +486,10 @@
         missions: normalizeMissions(parsed),
         parentPin: /^\d{4}$/.test(String(parsed.parentPin || '')) ? String(parsed.parentPin) : undefined,
         parentPinHash: /^(sha256:[0-9a-f]{64}|fnv:[0-9a-f]{8})$/.test(String(parsed.parentPinHash || '')) ? String(parsed.parentPinHash) : '',
+        autoBackups: (Array.isArray(parsed.autoBackups) ? parsed.autoBackups : [])
+          .filter((b) => b && /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')))
+          .slice(0, 14)
+          .map((b) => ({ date: String(b.date), at: String(b.at || '') })),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
         dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
@@ -994,9 +998,11 @@
       if (chip) { chip.classList.toggle('hidden', offsiteDaysAgo() < 14); chip.title = 'Envoyer une copie de sauvegarde hors de la tablette'; }
       const st = document.getElementById('backup-status');
       if (st) {
+        const lastAuto = state.autoBackups[0];
+        const autoTxt = lastAuto ? `dernière copie auto : ${lastAuto.date.split('-').reverse().join('/')} • ${state.autoBackups.length} copie(s) conservée(s)` : 'aucune copie automatique pour le moment';
         const last = state.lastBackupAt ? new Date(state.lastBackupAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : null;
         const off = state.lastOffsiteAt ? `copie hors tablette il y a ${offsiteDaysAgo()} j` : 'aucune copie hors tablette';
-        st.textContent = last ? `Dernière sauvegarde : ${last} (il y a ${backupDaysAgo()} j) • ${off}` : `Aucune sauvegarde téléchargée pour le moment • ${off}`;
+        st.textContent = `${autoTxt}${last ? ` • dernier export : ${last}` : ''} • ${off}`;
         st.className = `text-xs font-bold ${offsiteDaysAgo() >= 14 ? 'text-amber-300' : 'text-slate-400'}`;
       }
       const b = document.getElementById('btn-toggle-auto-backup');
@@ -1004,20 +1010,66 @@
         b.textContent = state.autoBackup ? 'Actif ✓' : 'Désactivé';
         b.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.autoBackup ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
       }
+      const list = document.getElementById('auto-backup-list');
+      if (list) {
+        list.innerHTML = state.autoBackups.length ? state.autoBackups.map((entry) => {
+          const label = entry.date.split('-').reverse().join('/');
+          return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs font-bold text-slate-200">${label}</span><span class="flex gap-1.5"><button type="button" data-auto-backup-action="download" data-date="${entry.date}" class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">JSON</button><button type="button" data-auto-backup-action="restore" data-date="${entry.date}" class="min-h-[36px] px-2.5 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Restaurer</button><button type="button" data-auto-backup-action="delete" data-date="${entry.date}" class="min-h-[36px] px-2.5 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button></span></div>`;
+        }).join('') : '<p class="text-xs text-slate-500 py-1">Une copie sera créée automatiquement chaque soir après 18 h.</p>';
+      }
+    }
+    // ---------- Copies automatiques (début) ----------
+    const AUTO_BACKUP_MAX = 14;
+    function autoBackupKey(iso) { return STORAGE_KEY + '_AUTO_' + iso; }
+    function createAutoBackup() {
+      const iso = todayISO();
+      if (state.autoBackups.some((b) => b.date === iso)) return false;
+      try { localStorage.setItem(autoBackupKey(iso), JSON.stringify(state)); } catch { showToast('Stockage plein : copie automatique impossible'); return false; }
+      state.autoBackups.unshift({ date: iso, at: new Date().toISOString() });
+      while (state.autoBackups.length > AUTO_BACKUP_MAX) {
+        const old = state.autoBackups.pop();
+        try { localStorage.removeItem(autoBackupKey(old.date)); } catch {}
+      }
+      saveState(); renderBackupUI();
+      showToast(`💾 Copie automatique du ${iso.split('-').reverse().join('/')}`);
+      return true;
     }
     function maybeAutoBackup() {
       if (!state.autoBackup) return;
-      const now = new Date();
-      if (now.getHours() < 18) return;
-      const today = todayISO();
-      if (state.lastAutoBackupTry === today) return;
-      const sundayDue = now.getDay() === 0 && String(state.lastBackupAt || '').slice(0, 10) !== today;
-      const overdue = backupDaysAgo() >= 8;
-      if (!sundayDue && !overdue) return;
-      state.lastAutoBackupTry = today;
-      try { localStorage.setItem(STORAGE_KEY + '_SNAPSHOT_HEBDO', JSON.stringify(state)); } catch {}
-      if (downloadBackup('auto')) showToast('💾 Sauvegarde de la semaine téléchargée (dossier Téléchargements)');
+      if (new Date().getHours() < 18) return;
+      createAutoBackup();
     }
+    function restoreAutoBackup(iso) {
+      if (!window.confirm(`Restaurer la copie du ${iso.split('-').reverse().join('/')} ?\nLes données actuelles seront remplacées.`)) return;
+      try {
+        const raw = localStorage.getItem(autoBackupKey(iso));
+        if (!raw) { showToast('Copie introuvable'); renderBackupUI(); return; }
+        const parsed = JSON.parse(raw);
+        parsed.autoBackups = state.autoBackups;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        window.location.reload();
+      } catch { showToast('Restauration impossible'); }
+    }
+    function deleteAutoBackup(iso) {
+      if (!window.confirm(`Supprimer la copie du ${iso.split('-').reverse().join('/')} ?`)) return;
+      try { localStorage.removeItem(autoBackupKey(iso)); } catch {}
+      state.autoBackups = state.autoBackups.filter((b) => b.date !== iso);
+      saveState(); renderBackupUI(); showToast('Copie supprimée');
+    }
+    function downloadAutoBackup(iso) {
+      try {
+        const raw = localStorage.getItem(autoBackupKey(iso));
+        if (!raw) { showToast('Copie introuvable'); renderBackupUI(); return; }
+        const blob = new Blob([raw], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `tableau-famille-sauvegarde-${iso}.json`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('💾 Copie téléchargée');
+      } catch { showToast('Impossible de télécharger la copie'); }
+    }
+    // ---------- Copies automatiques (fin) ----------
 
     document.getElementById('tp-month-last').addEventListener('change', (e) => {
       document.getElementById('tp-month-day').disabled = e.target.checked;
@@ -4652,6 +4704,14 @@
     document.getElementById('btn-toggle-auto-backup').addEventListener('click', () => {
       state.autoBackup = !state.autoBackup; saveState(); renderBackupUI();
       showToast(state.autoBackup ? 'Sauvegarde automatique activée' : 'Sauvegarde automatique désactivée');
+    });
+    document.getElementById('auto-backup-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-auto-backup-action]');
+      if (!btn) return;
+      const iso = btn.dataset.date;
+      if (btn.dataset.autoBackupAction === 'restore') restoreAutoBackup(iso);
+      else if (btn.dataset.autoBackupAction === 'delete') deleteAutoBackup(iso);
+      else downloadAutoBackup(iso);
     });
     function closeJsonImportModal() {
       pendingJsonImport = null;
