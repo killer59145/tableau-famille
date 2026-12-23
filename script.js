@@ -339,6 +339,7 @@
       nightStartHour: 0,
       nightEndHour: 7,
       notes: '',
+      noteList: [],
       dishes: [],
       mealsNext: [], mealsWeek: '', aisles: {},
       stock: [],
@@ -551,6 +552,11 @@
           .map((b) => ({ date: String(b.date), at: String(b.at || '') })),
         customMembers: normalizeCustomMembers(parsed.customMembers),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
+        noteList: (() => {
+          const list = normalizeNoteList(parsed.noteList);
+          if (!list.length && typeof parsed.notes === 'string' && parsed.notes.trim()) return [{ id: 'legacy-note', text: parsed.notes.trim().slice(0, 140), author: 'Famille', createdAt: '' }];
+          return list;
+        })(),
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
         dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
         hugo: {
@@ -1758,9 +1764,7 @@
         aBox.appendChild(line);
       });
 
-      if (document.activeElement !== document.getElementById('notes-textarea')) {
-        document.getElementById('notes-textarea').value = state.notes || '';
-      }
+      renderNotes();
 
       const dogUndoBtn = document.getElementById('btn-dog-undo');
       if (!state.dog?.lastWalkAt) {
@@ -3578,6 +3582,7 @@
       renderAllTasksPage();
       renderMealsAndGroceries();
       renderAgenda();
+      renderAgendaMonth();
       renderStock();
       renderTimers();
       renderKidSpace();
@@ -4353,15 +4358,6 @@
       }
     });
 
-    document.getElementById('notes-textarea').addEventListener('input', (e) => { state.notes = e.target.value; saveState(); });
-    document.getElementById('btn-clear-notes')?.addEventListener('click', () => {
-      if (!(state.notes || '').trim()) return;
-      pushUndoSnapshot();
-      state.notes = '';
-      document.getElementById('notes-textarea').value = '';
-      saveState();
-      showToast('Notes effacées');
-    });
     document.getElementById('btn-dog-walk').addEventListener('click', () => {
       pushUndoSnapshot();
       state.dog = { lastWalkAt: new Date().toISOString(), lastBy: document.getElementById('dog-walker').value };
@@ -5326,6 +5322,7 @@
       fillSelectOptions('all-tasks-filter-owner', names, 'Tout le monde');
       fillSelectOptions('agenda-filter-who', names, 'Tous');
       fillSelectOptions('agenda-who', names);
+      fillSelectOptions('note-author', names);
       const pills = document.getElementById('tp-owner-pills');
       if (pills) {
         pills.innerHTML = names.map((n) => `<button type="button" data-tp-owner-val="${escapeHtml(n)}" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">${escapeHtml(n)}</button>`).join('');
@@ -5407,8 +5404,152 @@
       const input = e.target.closest('[data-profile-color]');
       if (input) recolorCustomMember(input.dataset.profileColor, input.value);
     });
+    // ---------- Notes partagées ----------
+    function normalizeNoteList(list) {
+      if (!Array.isArray(list)) return [];
+      const seen = new Set();
+      const out = [];
+      list.forEach((n) => {
+        if (!n || typeof n.text !== 'string') return;
+        const text = n.text.trim().slice(0, 140);
+        if (!text) return;
+        const id = typeof n.id === 'string' && n.id ? n.id : `n-${out.length}-${text.slice(0, 8)}`;
+        if (seen.has(id)) return;
+        seen.add(id);
+        out.push({ id, text, author: typeof n.author === 'string' && n.author ? n.author.slice(0, 20) : 'Famille', createdAt: typeof n.createdAt === 'string' ? n.createdAt : '' });
+      });
+      return out;
+    }
+    function noteList() { return Array.isArray(state.noteList) ? state.noteList : []; }
+    function renderNotes() {
+      const list = document.getElementById('notes-list');
+      if (!list) return;
+      const notes = noteList();
+      list.innerHTML = notes.length ? notes.map((n) => {
+        const date = n.createdAt ? new Date(n.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'numeric' }) : '';
+        return `<div class="flex items-start gap-2 rounded-xl bg-white/[0.03] border border-white/[0.06] p-2"><div class="flex-1 min-w-0"><div class="text-xs sm:text-sm text-slate-100 break-words">${escapeHtml(n.text)}</div><div class="flex items-center gap-1.5 mt-1"><span class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-bold ${badgeClass(n.author)}" style="${badgeStyle(n.author)}">${escapeHtml(n.author)}</span>${date ? `<span class="text-[11px] text-slate-500">${date}</span>` : ''}</div></div><button type="button" data-note-delete="${escapeHtml(n.id)}" aria-label="Supprimer la note" class="min-h-[32px] px-2 rounded-lg text-slate-500 hover:text-rose-300 cursor-pointer shrink-0">✕</button></div>`;
+      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune note pour le moment. Écrivez un mot pour la famille !</p>';
+    }
+    function addNote() {
+      const textEl = document.getElementById('note-text');
+      const authorEl = document.getElementById('note-author');
+      if (!textEl) return;
+      const text = textEl.value.trim().slice(0, 140);
+      if (!text) { showToast('Écrivez d’abord une note'); return; }
+      if (!Array.isArray(state.noteList)) state.noteList = [];
+      state.noteList.unshift({ id: `n-${Date.now()}-${Math.floor(Math.random() * 1e6)}`, text, author: authorEl?.value || 'Famille', createdAt: new Date().toISOString() });
+      textEl.value = '';
+      saveState(); renderNotes(); showToast('📝 Note ajoutée');
+    }
+    function deleteNote(id) {
+      pushUndoSnapshot();
+      state.noteList = noteList().filter((n) => n.id !== id);
+      saveState(); renderNotes();
+    }
+    document.getElementById('note-form')?.addEventListener('submit', (e) => { e.preventDefault(); addNote(); });
+    document.getElementById('notes-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-note-delete]');
+      if (btn) deleteNote(btn.dataset.noteDelete);
+    });
+
+    // ---------- Météo du jour (Open-Meteo, Lille) ----------
+    const WEATHER_CACHE_KEY = 'DASHBOARD_TABLETTE_FAMILLE_WEATHER';
+    const WMO_INFO = {
+      0: ['☀️', 'Dégagé', 'Belle journée ensoleillée !'],
+      1: ['🌤', 'Plutôt ensoleillé', ''], 2: ['⛅', 'Partiellement nuageux', ''], 3: ['☁️', 'Couvert', ''],
+      45: ['🌫', 'Brouillard', ''], 48: ['🌫', 'Brouillard givrant', ''],
+      51: ['🌦', 'Bruine', ''], 53: ['🌦', 'Bruine', ''], 55: ['🌦', 'Bruine dense', ''],
+      61: ['🌧', 'Pluie', '☔ Pensez aux parapluies !'], 63: ['🌧', 'Pluie', '☔ Pensez aux parapluies !'], 65: ['🌧', 'Forte pluie', '☔ Parapluie indispensable !'],
+      71: ['🌨', 'Neige', '❄️ Prévoyez des couleurs chaudes'], 73: ['🌨', 'Neige', '❄️'], 75: ['🌨', 'Forte neige', '❄️'], 77: ['🌨', 'Grains de neige', '❄️'],
+      80: ['🌦', 'Averses', '☔ Averses possibles, parapluie conseillé'], 81: ['🌦', 'Averses', '☔'], 82: ['🌧', 'Averses violentes', '☔'],
+      85: ['🌨', 'Averses de neige', '❄️'], 86: ['🌨', 'Averses de neige', '❄️'],
+      95: ['⛈', 'Orage', '⛈ Restez à l’intérieur si possible'], 96: ['⛈', 'Orage', '⛈'], 99: ['⛈', 'Orage violent', '⛈'],
+    };
+    function weatherInfo(code) { return WMO_INFO[code] || ['🌤', 'Météo', '']; }
+    function applyWeather(data) {
+      const chip = document.getElementById('weather-chip');
+      if (!chip) return;
+      const [icon, label, tip] = weatherInfo(data.code);
+      const iconEl = document.getElementById('weather-icon');
+      const tempEl = document.getElementById('weather-temp');
+      if (iconEl) iconEl.textContent = icon;
+      if (tempEl) tempEl.textContent = `${Math.round(data.temp)}°`;
+      chip.title = `${label} à Lille • ${Math.round(data.min)}° / ${Math.round(data.max)}°${tip ? ` • ${tip}` : ''}`;
+      chip.classList.remove('hidden');
+      chip.classList.add('flex');
+    }
+    async function refreshWeather(force = false) {
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null'); } catch {}
+      if (!force && cached && cached.at && Date.now() - cached.at < 3600000 && cached.data) { applyWeather(cached.data); return; }
+      try {
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=50.6292&longitude=3.0573&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=1';
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 8000);
+        const r = await fetch(url, { signal: ctl.signal });
+        clearTimeout(timer);
+        if (!r.ok) return;
+        const j = await r.json();
+        const data = { temp: j.current?.temperature_2m, code: j.current?.weather_code, max: j.daily?.temperature_2m_max?.[0], min: j.daily?.temperature_2m_min?.[0] };
+        if (typeof data.temp !== 'number' || typeof data.code !== 'number') return;
+        try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch {}
+        applyWeather(data);
+        const tip = weatherInfo(data.code)[2];
+        if (tip && force) showToast(tip);
+      } catch {
+        if (cached && cached.data) applyWeather(cached.data);
+      }
+    }
+
+    // ---------- Agenda : calendrier mensuel et rappels ----------
+    let agendaMonthOffset = 0;
+    function renderAgendaMonth() {
+      const grid = document.getElementById('agenda-month-grid');
+      if (!grid) return;
+      const label = document.getElementById('agenda-month-label');
+      const base = parseISODateLocal(todayISO());
+      const first = new Date(base.getFullYear(), base.getMonth() + agendaMonthOffset, 1);
+      if (label) label.textContent = first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      const startIdx = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      const today = todayISO();
+      const cells = [];
+      for (let i = 0; i < startIdx; i++) cells.push('<div></div>');
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = isoFromDate(new Date(first.getFullYear(), first.getMonth(), d));
+        const evs = (Array.isArray(state.agenda) ? state.agenda : []).filter((ev) => matchesAgendaOnDate(ev, iso));
+        const isToday = iso === today;
+        const dots = evs.slice(0, 2).map((ev) => `<div class="truncate text-[10px] font-bold ${isToday ? 'text-amber-200' : 'text-slate-300'}">${escapeHtml(ev.time || '')} ${escapeHtml(ev.title)}</div>`).join('');
+        const more = evs.length > 2 ? `<div class="text-[10px] text-slate-500">+${evs.length - 2} autre(s)</div>` : '';
+        cells.push(`<div class="min-h-[52px] rounded-lg p-1 ${isToday ? 'bg-amber-500/15 border border-amber-400/40' : 'bg-white/[0.02]'}"><div class="text-[11px] font-bold ${isToday ? 'text-amber-300' : 'text-slate-400'}">${d}</div>${dots}${more}</div>`);
+      }
+      grid.innerHTML = cells.join('');
+    }
+    document.getElementById('agenda-month-prev')?.addEventListener('click', () => { agendaMonthOffset -= 1; renderAgendaMonth(); });
+    document.getElementById('agenda-month-next')?.addEventListener('click', () => { agendaMonthOffset += 1; renderAgendaMonth(); });
+    const agendaReminded = new Set();
+    function checkAgendaReminders(now = new Date()) {
+      const iso = todayISO();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      (Array.isArray(state.agenda) ? state.agenda : []).forEach((ev) => {
+        if (!ev.time || !matchesAgendaOnDate(ev, iso)) return;
+        const evMin = Number(ev.time.slice(0, 2)) * 60 + Number(ev.time.slice(3, 5));
+        const mins = evMin - nowMin;
+        if (mins <= 0 || mins > 60) return;
+        const key = `${ev.id}|${iso}`;
+        if (agendaReminded.has(key)) return;
+        agendaReminded.add(key);
+        showToast(`⏰ ${ev.title} dans ${mins} min${ev.who ? ` • ${ev.who}` : ''}`);
+      });
+    }
+
     renderOwnerControls();
     renderProfilesUI();
+    renderNotes();
+    renderAgendaMonth();
+    refreshWeather();
+    checkAgendaReminders();
+    setInterval(checkAgendaReminders, 60000);
 
     ensureDino();
     missionSec = (getCurrentMission().min || 7) * 60;
