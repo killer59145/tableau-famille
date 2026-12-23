@@ -5240,6 +5240,32 @@
     setInterval(checkNetwork, 60000);
     checkNetwork();
 
+    // ---------- PWA : installation et hors-ligne (début) ----------
+    let deferredInstallPrompt = null;
+    function renderPWAUI() {
+      const b = document.getElementById('btn-install-pwa');
+      if (b) b.classList.toggle('hidden', !deferredInstallPrompt);
+      const st = document.getElementById('pwa-status');
+      if (st) {
+        if (!('serviceWorker' in navigator)) st.textContent = 'Installation non disponible sur ce navigateur.';
+        else st.textContent = navigator.serviceWorker.controller ? 'Application disponible hors ligne ✓' : 'La mise en cache hors ligne sera active après le premier chargement.';
+      }
+    }
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; renderPWAUI(); });
+    window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; renderPWAUI(); showToast('Application installée ✓'); });
+    document.getElementById('btn-install-pwa')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      renderPWAUI();
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').then(renderPWAUI).catch(() => {}); });
+    }
+    renderPWAUI();
+    // ---------- PWA : installation et hors-ligne (fin) ----------
+
     ensureDino();
     missionSec = (getCurrentMission().min || 7) * 60;
     renderAll();
