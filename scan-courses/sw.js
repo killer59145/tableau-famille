@@ -1,4 +1,4 @@
-const CACHE = 'scan-courses-v3';
+const CACHE = 'scan-courses-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
