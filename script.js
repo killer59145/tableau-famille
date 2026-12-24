@@ -63,6 +63,8 @@
     const FIXED_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
     const AUTO_BACKUP_MAX = 7;
     const OFFSITE_REMINDER_DAYS = 7;
+    const RECOVERY_KEY = STORAGE_KEY + '_RECOVERY';
+    const SESSION_PW_KEY = 'DASHBOARD_SESSION_BACKUP_PW';
     // ---------- API vacances scolaires (début) ----------
     function parisLocalISO(value) {
       return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
@@ -615,7 +617,7 @@
       try {
         return normalizeImportedState(JSON.parse(raw));
       } catch {
-        try { localStorage.setItem(STORAGE_KEY + '_RECOVERY', raw); } catch {}
+        try { localStorage.setItem(RECOVERY_KEY, raw); } catch {}
         return structuredClone(DEFAULT_STATE);
       }
     }
@@ -1180,8 +1182,27 @@
     let pendingBackupExport = null;
     let pendingEncryptedImport = null;
     let pendingImportFileName = '';
+    function recoveryRaw() { try { return localStorage.getItem(RECOVERY_KEY); } catch { return null; } }
+    function restoreRecovery() {
+      const raw = recoveryRaw();
+      if (!raw) { showToast('Aucune copie de secours disponible'); return; }
+      let parsed;
+      try { parsed = normalizeImportedState(JSON.parse(raw)); } catch { showToast('Copie de secours illisible ou incompatible avec cette version'); return; }
+      if (!window.confirm('Restaurer la copie de secours ? Les données actuelles seront remplacées.')) return;
+      pushUndoSnapshot();
+      state = parsed;
+      try { localStorage.removeItem(RECOVERY_KEY); } catch {}
+      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll(); renderBackupUI();
+      showToast('Copie de secours restaurée ✓');
+    }
     function exportBackup(rawText, run) {
       if (!state.backupEncryption) { run(rawText); return; }
+      let sessionPw = null;
+      try { sessionPw = sessionStorage.getItem(SESSION_PW_KEY); } catch {}
+      if (sessionPw) {
+        encryptBackupText(rawText, sessionPw).then((encrypted) => run(encrypted)).catch(() => showToast('Chiffrement impossible'));
+        return;
+      }
       pendingBackupExport = { rawText, run };
       openBackupPasswordModal('export');
     }
@@ -1193,6 +1214,10 @@
       if (input) input.value = '';
       if (confirm) confirm.value = '';
       if (err) err.textContent = '';
+      const rem = document.getElementById('backup-password-remember');
+      if (rem) rem.checked = false;
+      const remWrap = document.getElementById('backup-password-remember-wrap');
+      if (remWrap) remWrap.classList.toggle('hidden', mode !== 'export');
       const title = document.getElementById('backup-password-title');
       if (title) title.textContent = mode === 'export' ? '🔐 Chiffrer la sauvegarde' : '🔐 Déchiffrer la sauvegarde';
       const help = document.getElementById('backup-password-help');
@@ -1221,6 +1246,8 @@
       if (backupPasswordMode === 'export') {
         if (pw.length < 4) { fail('Choisis un mot de passe d’au moins 4 caractères'); return; }
         if (pw !== (confirm ? confirm.value : '')) { fail('Les deux mots de passe ne correspondent pas'); return; }
+        const remCheck = document.getElementById('backup-password-remember');
+        if (remCheck && remCheck.checked) { try { sessionStorage.setItem(SESSION_PW_KEY, pw); } catch {} }
         const pending = pendingBackupExport;
         closeBackupPasswordModal();
         if (!pending) return;
@@ -1244,6 +1271,33 @@
       if (!b) return;
       b.textContent = state.backupEncryption ? 'Actif ✓' : 'Désactivé';
       b.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.backupEncryption ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
+    }
+    function syncSessionPwUI() {
+      const st = document.getElementById('session-pw-status');
+      if (!st) return;
+      let pw = null;
+      try { pw = sessionStorage.getItem(SESSION_PW_KEY); } catch {}
+      st.textContent = pw ? 'Mémorisé pour cette session (effacé à la fermeture)' : 'Non mémorisé';
+      const b = document.getElementById('btn-forget-session-pw');
+      if (b) b.classList.toggle('hidden', !pw);
+    }
+    let storageWarned = false;
+    async function updateStorageIndicator() {
+      const el = document.getElementById('storage-usage');
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+          const pct = quota ? Math.min(100, Math.round((usage / quota) * 100)) : 0;
+          if (el) {
+            el.textContent = `Stockage utilisé : ${pct} %${quota ? ` (${Math.round(usage / 1048576)} Mo / ${Math.round(quota / 1048576)} Mo)` : ''}`;
+            el.className = `text-xs font-bold py-1 ${pct >= 80 ? 'text-rose-300' : 'text-slate-400'}`;
+          }
+          if (pct >= 80 && !storageWarned) { storageWarned = true; showToast('⚠️ Stockage presque plein : fais une sauvegarde et libère de la place'); }
+          return pct;
+        }
+      } catch {}
+      if (el) el.textContent = '';
+      return null;
     }
     function downloadBackup() {
       exportBackup(JSON.stringify(state, null, 2), (text) => {
@@ -1306,6 +1360,12 @@
         }).join('') : '<p class="text-xs text-slate-500 py-1">Une copie sera créée automatiquement chaque soir après 18 h.</p>';
       }
       syncBackupEncryptionUI();
+      syncSessionPwUI();
+      const rs = document.getElementById('recovery-status');
+      if (rs) rs.textContent = recoveryRaw() ? 'Copie disponible ✓' : 'Aucune copie pour le moment';
+      const rb = document.getElementById('btn-restore-recovery');
+      if (rb) rb.classList.toggle('hidden', !recoveryRaw());
+      updateStorageIndicator();
     }
     // ---------- Copies automatiques (début) ----------
     function autoBackupKey(iso) { return STORAGE_KEY + '_AUTO_' + iso; }
@@ -4991,6 +5051,11 @@
       state.backupEncryption = !state.backupEncryption; saveState(); syncBackupEncryptionUI();
       showToast(state.backupEncryption ? 'Sauvegardes chiffrées activées 🔐' : 'Sauvegardes chiffrées désactivées');
     });
+    document.getElementById('btn-restore-recovery')?.addEventListener('click', restoreRecovery);
+    document.getElementById('btn-forget-session-pw')?.addEventListener('click', () => {
+      try { sessionStorage.removeItem(SESSION_PW_KEY); } catch {}
+      syncSessionPwUI(); showToast('Mot de passe oublié pour cette session');
+    });
     document.getElementById('backup-password-close')?.addEventListener('click', closeBackupPasswordModal);
     document.getElementById('backup-password-cancel')?.addEventListener('click', closeBackupPasswordModal);
     document.getElementById('backup-password-ok')?.addEventListener('click', () => confirmBackupPassword());
@@ -5969,6 +6034,8 @@
     renderAgendaMonth();
     refreshWeather();
     checkAgendaReminders();
+    const todayEventsCount = (Array.isArray(state.agenda) ? state.agenda : []).filter((ev) => matchesAgendaOnDate(ev, todayISO())).length;
+    if (todayEventsCount) setTimeout(() => showToast(`📅 ${todayEventsCount} rendez-vous aujourd'hui — les rappels s'affichent quand l'appli est ouverte`), 1500);
     setInterval(checkAgendaReminders, 60000);
 
     ensureDino();
