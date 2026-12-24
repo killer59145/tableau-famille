@@ -66,15 +66,21 @@ function createSandbox({ storedState } = {}) {
 
   const store = {};
   if (storedState) store['DASHBOARD_TABLETTE_FAMILLE'] = JSON.stringify(storedState);
+  const sessionStore = {};
   const localStorage = {
     getItem: (k) => (k in store ? store[k] : null),
     setItem: (k, v) => { store[k] = String(v); },
     removeItem: (k) => { delete store[k]; },
   };
+  const sessionStorage = {
+    getItem: (k) => (k in sessionStore ? sessionStore[k] : null),
+    setItem: (k, v) => { sessionStore[k] = String(v); },
+    removeItem: (k) => { delete sessionStore[k]; },
+  };
 
   const sandbox = {
     localStorage,
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage,
     document: documentMock,
     window: windowMock,
     navigator: universal(),
@@ -91,7 +97,7 @@ function createSandbox({ storedState } = {}) {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
 
-  return { sandbox, store, docEl, docElClasses, localStorage };
+  return { sandbox, store, sessionStore, docEl, docElClasses, localStorage, sessionStorage };
 }
 
 function runApp(sandbox, testCode) {
