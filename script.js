@@ -60,6 +60,7 @@
     ];
     const SCHOOL_BREAKS_CACHE_KEY = 'DASHBOARD_TABLETTE_FAMILLE_SCHOOL_BREAKS';
     let schoolBreaks = SCHOOL_BREAKS_FALLBACK;
+    const FIXED_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
     // ---------- API vacances scolaires (début) ----------
     function parisLocalISO(value) {
       return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
@@ -596,11 +597,13 @@
     }
 
     function loadState() {
+      let raw = null;
+      try { raw = readStoredStateRaw().raw; } catch {}
+      if (!raw) return structuredClone(DEFAULT_STATE);
       try {
-        const { raw } = readStoredStateRaw();
-        if (!raw) return structuredClone(DEFAULT_STATE);
         return normalizeImportedState(JSON.parse(raw));
       } catch {
+        try { localStorage.setItem(STORAGE_KEY + '_RECOVERY', raw); } catch {}
         return structuredClone(DEFAULT_STATE);
       }
     }
@@ -672,7 +675,15 @@
       } catch {}
     }
 
-    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return true;
+      } catch {
+        try { showToast('⚠️ Sauvegarde impossible : stockage du navigateur plein. Exportez une sauvegarde JSON dans les Réglages.'); } catch {}
+        return false;
+      }
+    }
     function pushUndoSnapshot() {
       try { undoStack.push(JSON.stringify(state)); if (undoStack.length > 25) undoStack.shift(); syncUndoButton(); } catch {}
     }
@@ -778,7 +789,6 @@
 
     const badgeClasses = { Hugo: 'badge-hugo', Papa: 'badge-papa', Maman: 'badge-maman', Famille: 'badge-famille' };
     // ---------- Profils famille (début) ----------
-    const FIXED_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
     function customMembers() { return Array.isArray(state.customMembers) ? state.customMembers : []; }
     function customNames() { return customMembers().map((m) => m.name); }
     function isCustomMember(name) { return customMembers().some((m) => m.name === name); }
@@ -1141,7 +1151,7 @@
       }
     }
     // ---------- Copies automatiques (début) ----------
-    const AUTO_BACKUP_MAX = 14;
+    const AUTO_BACKUP_MAX = 7;
     function autoBackupKey(iso) { return STORAGE_KEY + '_AUTO_' + iso; }
     function createAutoBackup() {
       const iso = todayISO();
