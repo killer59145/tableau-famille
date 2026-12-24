@@ -2585,6 +2585,9 @@
       const iso = todayISO();
       const isFreeDay = dayIdx === 2 || dayIdx === 5 || dayIdx === 6 || isSchoolBreak(iso) || isPublicHoliday(iso); // Mercredi, week-end, vacances, fériés
       const hour = now.getHours();
+      if (hour < 6 || hour >= 22) {
+        return { key: 'soir', label: 'Soir', hint: 'La nuit : pyjama, brossage des dents et dodo 🛌' };
+      }
       if (!isFreeDay && hour < 10) {
         return { key: 'matin', label: 'Matin', hint: 'Avant l’école : routines du matin en priorité' };
       }
@@ -5670,6 +5673,11 @@
       const tempEl = document.getElementById('weather-temp');
       if (iconEl) iconEl.textContent = icon;
       if (tempEl) tempEl.textContent = `${Math.round(data.temp)}°`;
+      const placeEl = document.getElementById('weather-place');
+      if (placeEl) {
+        placeEl.textContent = currentWeatherPlace().name.split(',')[0].trim();
+        placeEl.classList.remove('hidden');
+      }
       chip.title = `${label} à ${currentWeatherPlace().name} • ${Math.round(data.min)}° / ${Math.round(data.max)}°${tip ? ` • ${tip}` : ''}`;
       chip.classList.remove('hidden');
       chip.classList.add('flex');
