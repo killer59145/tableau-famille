@@ -44,6 +44,12 @@ assert(/id="history-modal"/.test(html) && /archiveHistory/.test(inline[1]), 'His
 assert(/<datalist id="name-suggestions"/.test(html), 'Suggestions de noms au scan manuel');
 assert(/beep\(\)/.test(inline[1]) && /data\.settings\.sound/.test(inline[1]), 'Son de scan configurable');
 
+// v5 : catalogue hors ligne et nomination des produits inconnus.
+assert(/CATALOG_KEY/.test(inline[1]) && /saveCatalog/.test(inline[1]), 'Catalogue produits hors ligne present');
+assert(/catalog\[item\.code\]/.test(inline[1]), 'Le catalogue est consulte au scan');
+assert(/id="name-modal"/.test(html) && /askName/.test(inline[1]), 'Proposition de nom pour produit inconnu');
+assert(/catalog-count/.test(html), 'Compteur du catalogue dans les reglages');
+
 // Compatibilite des formats d'echange avec l'appli tablette (les deux cotes).
 assert(/type:\s*'scan-courses'/.test(inline[1]), 'Le telephone envoie bien le type scan-courses');
 assert(/checked:/.test(inline[1]) && /items:data\.items/.test(inline[1]), 'Le telephone envoie items + checked');
