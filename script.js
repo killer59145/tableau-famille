@@ -362,6 +362,7 @@
       lastBackupAt: '',
       autoBackup: true,
       autoBackups: [],
+      backupEncryption: false,
       soundEnabled: true,
       textSize: 'normal',
       highContrast: false,
@@ -559,6 +560,7 @@
           .slice(0, AUTO_BACKUP_MAX)
           .map((b) => ({ date: String(b.date), at: String(b.at || '') })),
         soundEnabled: parsed.soundEnabled !== false,
+        backupEncryption: Boolean(parsed.backupEncryption),
         textSize: ['normal', 'large', 'xlarge'].includes(parsed.textSize) ? parsed.textSize : 'normal',
         highContrast: Boolean(parsed.highContrast),
         accentColor: ['teal', 'rose', 'amber'].includes(parsed.accentColor) ? parsed.accentColor : 'teal',
@@ -1152,18 +1154,110 @@
       return String(state.lastBackupAt || '').slice(0, 10) || state.firstUseAt || todayISO();
     }
     function backupDaysAgo() { return diffDaysISO(todayISO(), backupReferenceDate()); }
+    // ---------- Sauvegarde chiffrée (AES-GCM + PBKDF2, mot de passe jamais stocké) ----------
+    const ENCRYPTED_FORMAT = 'tableau-famille-chiffre';
+    function isEncryptedBackup(obj) { return !!obj && typeof obj === 'object' && obj.format === ENCRYPTED_FORMAT; }
+    function b64FromBytes(bytes) { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); }
+    function bytesFromB64(b64) { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+    async function deriveBackupKey(password, saltB64) {
+      const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytesFromB64(saltB64), iterations: 100000, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }
+    async function encryptBackupText(plaintext, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveBackupKey(password, b64FromBytes(salt));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plaintext));
+      return JSON.stringify({ format: ENCRYPTED_FORMAT, version: 1, salt: b64FromBytes(salt), iv: b64FromBytes(iv), data: b64FromBytes(new Uint8Array(data)) });
+    }
+    async function decryptBackupText(envelope, password) {
+      const key = await deriveBackupKey(password, envelope.salt);
+      const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytesFromB64(envelope.iv) }, key, bytesFromB64(envelope.data));
+      return new TextDecoder().decode(data);
+    }
+    let backupPasswordMode = null;
+    let pendingBackupExport = null;
+    let pendingEncryptedImport = null;
+    let pendingImportFileName = '';
+    function exportBackup(rawText, run) {
+      if (!state.backupEncryption) { run(rawText); return; }
+      pendingBackupExport = { rawText, run };
+      openBackupPasswordModal('export');
+    }
+    function openBackupPasswordModal(mode) {
+      backupPasswordMode = mode;
+      const input = document.getElementById('backup-password-input');
+      const confirm = document.getElementById('backup-password-confirm');
+      const err = document.getElementById('backup-password-error');
+      if (input) input.value = '';
+      if (confirm) confirm.value = '';
+      if (err) err.textContent = '';
+      const title = document.getElementById('backup-password-title');
+      if (title) title.textContent = mode === 'export' ? '🔐 Chiffrer la sauvegarde' : '🔐 Déchiffrer la sauvegarde';
+      const help = document.getElementById('backup-password-help');
+      if (help) help.textContent = mode === 'export'
+        ? 'Choisis un mot de passe (4 caractères minimum). Il sera nécessaire pour importer cette sauvegarde : note-le dans un endroit sûr, sans lui le fichier reste illisible !'
+        : 'Cette sauvegarde est chiffrée. Saisis son mot de passe pour la déchiffrer.';
+      const confirmWrap = document.getElementById('backup-password-confirm-wrap');
+      if (confirmWrap) confirmWrap.classList.toggle('hidden', mode !== 'export');
+      const m = document.getElementById('backup-password-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+      if (input) setTimeout(() => input.focus(), 50);
+    }
+    function closeBackupPasswordModal() {
+      backupPasswordMode = null;
+      pendingBackupExport = null;
+      pendingEncryptedImport = null;
+      const m = document.getElementById('backup-password-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
+    async function confirmBackupPassword() {
+      const input = document.getElementById('backup-password-input');
+      const confirm = document.getElementById('backup-password-confirm');
+      const err = document.getElementById('backup-password-error');
+      const pw = input ? input.value : '';
+      const fail = (msg) => { if (err) err.textContent = msg; };
+      if (backupPasswordMode === 'export') {
+        if (pw.length < 4) { fail('Choisis un mot de passe d’au moins 4 caractères'); return; }
+        if (pw !== (confirm ? confirm.value : '')) { fail('Les deux mots de passe ne correspondent pas'); return; }
+        const pending = pendingBackupExport;
+        closeBackupPasswordModal();
+        if (!pending) return;
+        try {
+          const encrypted = await encryptBackupText(pending.rawText, pw);
+          Promise.resolve(pending.run(encrypted)).catch(() => showToast('Opération impossible'));
+        } catch { showToast('Chiffrement impossible'); }
+      } else if (backupPasswordMode === 'import') {
+        const env = pendingEncryptedImport;
+        if (!env) return;
+        try {
+          const rawObj = JSON.parse(await decryptBackupText(env, pw));
+          const fileName = pendingImportFileName;
+          closeBackupPasswordModal();
+          showImportSummary(rawObj, fileName);
+        } catch { fail('Mot de passe incorrect ou fichier illisible'); }
+      }
+    }
+    function syncBackupEncryptionUI() {
+      const b = document.getElementById('btn-toggle-backup-encryption');
+      if (!b) return;
+      b.textContent = state.backupEncryption ? 'Actif ✓' : 'Désactivé';
+      b.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.backupEncryption ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
+    }
     function downloadBackup() {
-      try {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `tableau-famille-sauvegarde-${todayISO()}.json`;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        state.lastBackupAt = new Date().toISOString();
-        saveState(); renderBackupUI();
-        return true;
-      } catch (e) { showToast('Impossible de télécharger la sauvegarde'); return false; }
+      exportBackup(JSON.stringify(state, null, 2), (text) => {
+        try {
+          const blob = new Blob([text], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = `tableau-famille-sauvegarde-${todayISO()}.json`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          state.lastBackupAt = new Date().toISOString();
+          saveState(); renderBackupUI();
+          showToast('💾 Sauvegarde téléchargée');
+        } catch (e) { showToast('Impossible de télécharger la sauvegarde'); }
+      });
     }
     function offsiteDaysAgo() { return diffDaysISO(todayISO(), String(state.lastOffsiteAt || '').slice(0, 10) || state.firstUseAt || todayISO()); }
     // Partage Android (Drive, e-mail, Quick Share) ; sinon téléchargement, à copier soi-même
@@ -1178,11 +1272,13 @@
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       return 'downloaded';
     }
-    async function shareBackup() {
-      const res = await shareTextFile(`tableau-famille-sauvegarde-${todayISO()}.txt`, JSON.stringify(state));
-      if (res === 'cancel') return;
-      if (res === 'downloaded' && !window.confirm('Le fichier est dans Téléchargements. L’as-tu copié ailleurs que sur la tablette ?')) return;
-      state.lastOffsiteAt = new Date().toISOString(); saveState(); renderBackupUI(); showToast('Copie hors tablette notée ✓');
+    function shareBackup() {
+      exportBackup(JSON.stringify(state), async (text) => {
+        const res = await shareTextFile(`tableau-famille-sauvegarde-${todayISO()}.txt`, text);
+        if (res === 'cancel') return;
+        if (res === 'downloaded' && !window.confirm('Le fichier est dans Téléchargements. L’as-tu copié ailleurs que sur la tablette ?')) return;
+        state.lastOffsiteAt = new Date().toISOString(); saveState(); renderBackupUI(); showToast('Copie hors tablette notée ✓');
+      });
     }
     function renderBackupUI() {
       const chip = document.getElementById('btn-backup-reminder');
@@ -1208,6 +1304,7 @@
           return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs font-bold text-slate-200">${label}</span><span class="flex gap-1.5"><button type="button" data-auto-backup-action="download" data-date="${entry.date}" class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">JSON</button><button type="button" data-auto-backup-action="restore" data-date="${entry.date}" class="min-h-[36px] px-2.5 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Restaurer</button><button type="button" data-auto-backup-action="delete" data-date="${entry.date}" class="min-h-[36px] px-2.5 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button></span></div>`;
         }).join('') : '<p class="text-xs text-slate-500 py-1">Une copie sera créée automatiquement chaque soir après 18 h.</p>';
       }
+      syncBackupEncryptionUI();
     }
     // ---------- Copies automatiques (début) ----------
     function autoBackupKey(iso) { return STORAGE_KEY + '_AUTO_' + iso; }
@@ -1247,17 +1344,19 @@
       saveState(); renderBackupUI(); showToast('Copie supprimée');
     }
     function downloadAutoBackup(iso) {
-      try {
-        const raw = localStorage.getItem(autoBackupKey(iso));
-        if (!raw) { showToast('Copie introuvable'); renderBackupUI(); return; }
-        const blob = new Blob([raw], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `tableau-famille-sauvegarde-${iso}.json`;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        showToast('💾 Copie téléchargée');
-      } catch { showToast('Impossible de télécharger la copie'); }
+      const raw = localStorage.getItem(autoBackupKey(iso));
+      if (!raw) { showToast('Copie introuvable'); renderBackupUI(); return; }
+      exportBackup(raw, (text) => {
+        try {
+          const blob = new Blob([text], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = `tableau-famille-sauvegarde-${iso}.json`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showToast('💾 Copie téléchargée');
+        } catch { showToast('Impossible de télécharger la copie'); }
+      });
     }
     // ---------- Copies automatiques (fin) ----------
 
@@ -4877,9 +4976,7 @@
     document.getElementById('btn-toggle-contrast').addEventListener('click', () => { state.highContrast = !state.highContrast; saveState(); applyComfortPrefs(); });
     document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
-    document.getElementById('btn-export-json').addEventListener('click', () => {
-      if (downloadBackup('manual')) showToast('💾 Sauvegarde téléchargée');
-    });
+    document.getElementById('btn-export-json').addEventListener('click', () => downloadBackup());
     document.getElementById('btn-share-backup').addEventListener('click', shareBackup);
     navigator.storage?.persist?.().catch(() => {}); // demande au navigateur de ne pas effacer les données
     document.getElementById('btn-backup-reminder').addEventListener('click', () => {
@@ -4889,6 +4986,15 @@
       state.autoBackup = !state.autoBackup; saveState(); renderBackupUI();
       showToast(state.autoBackup ? 'Sauvegarde automatique activée' : 'Sauvegarde automatique désactivée');
     });
+    document.getElementById('btn-toggle-backup-encryption')?.addEventListener('click', () => {
+      state.backupEncryption = !state.backupEncryption; saveState(); syncBackupEncryptionUI();
+      showToast(state.backupEncryption ? 'Sauvegardes chiffrées activées 🔐' : 'Sauvegardes chiffrées désactivées');
+    });
+    document.getElementById('backup-password-close')?.addEventListener('click', closeBackupPasswordModal);
+    document.getElementById('backup-password-cancel')?.addEventListener('click', closeBackupPasswordModal);
+    document.getElementById('backup-password-ok')?.addEventListener('click', () => confirmBackupPassword());
+    document.getElementById('backup-password-confirm')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmBackupPassword(); });
+    document.getElementById('backup-password-input')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && backupPasswordMode === 'import') confirmBackupPassword(); });
     document.getElementById('auto-backup-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-auto-backup-action]');
       if (!btn) return;
@@ -4906,6 +5012,25 @@
       const inp = document.getElementById('import-json-input');
       if (inp) { inp.value = ''; inp.click(); }
     });
+    function showImportSummary(rawObj, fileName) {
+      if (!rawObj || typeof rawObj !== 'object' || (!Array.isArray(rawObj.tasks) && !rawObj.hugo && !rawObj.agenda)) {
+        showToast('Fichier JSON non reconnu pour le tableau familial');
+        return;
+      }
+      const normalized = normalizeImportedState(rawObj);
+      pendingJsonImport = normalized;
+      const sumEl = document.getElementById('json-import-summary');
+      if (sumEl) {
+        sumEl.innerHTML = `
+              <div><strong>Fichier :</strong> ${escapeHtml(fileName)}</div>
+              <div><strong>Tâches :</strong> ${normalized.tasks.length} • <strong>RDV :</strong> ${normalized.agenda.length} • <strong>Courses :</strong> ${normalized.groceries.length}</div>
+              <div><strong>Stock :</strong> ${(normalized.stock || []).length} ligne(s) • <strong>Plats :</strong> ${(normalized.dishes || []).length}</div>
+              <div><strong>Univers d’Hugo :</strong> ${normalized.hugo.stars}/${normalized.hugo.goal} ⭐ • ${normalized.hugo.routines.length} routine(s)</div>
+            `;
+      }
+      const m = document.getElementById('json-import-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
     document.getElementById('import-json-input').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -4913,23 +5038,13 @@
       reader.onload = () => {
         try {
           const rawObj = JSON.parse(String(reader.result || ''));
-          if (!rawObj || typeof rawObj !== 'object' || (!Array.isArray(rawObj.tasks) && !rawObj.hugo && !rawObj.agenda)) {
-            showToast('Fichier JSON non reconnu pour le tableau familial');
+          if (isEncryptedBackup(rawObj)) {
+            pendingEncryptedImport = rawObj;
+            pendingImportFileName = file.name;
+            openBackupPasswordModal('import');
             return;
           }
-          const normalized = normalizeImportedState(rawObj);
-          pendingJsonImport = normalized;
-          const sumEl = document.getElementById('json-import-summary');
-          if (sumEl) {
-            sumEl.innerHTML = `
-              <div><strong>Fichier :</strong> ${escapeHtml(file.name)}</div>
-              <div><strong>Tâches :</strong> ${normalized.tasks.length} • <strong>RDV :</strong> ${normalized.agenda.length} • <strong>Courses :</strong> ${normalized.groceries.length}</div>
-              <div><strong>Stock :</strong> ${(normalized.stock || []).length} ligne(s) • <strong>Plats :</strong> ${(normalized.dishes || []).length}</div>
-              <div><strong>Univers d’Hugo :</strong> ${normalized.hugo.stars}/${normalized.hugo.goal} ⭐ • ${normalized.hugo.routines.length} routine(s)</div>
-            `;
-          }
-          const m = document.getElementById('json-import-modal');
-          if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+          showImportSummary(rawObj, file.name);
         } catch {
           showToast('JSON invalide ou illisible');
         }

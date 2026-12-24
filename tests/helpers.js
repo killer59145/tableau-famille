@@ -85,7 +85,7 @@ function createSandbox({ storedState } = {}) {
     setTimeout, clearTimeout, setInterval, clearInterval,
     requestAnimationFrame: (cb) => setTimeout(cb, 0),
     console,
-    URL, TextEncoder, TextDecoder,
+    URL, TextEncoder, TextDecoder, atob, btoa,
     __getAudioCount: () => audioCount,
   };
   sandbox.globalThis = sandbox;
