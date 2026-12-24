@@ -68,7 +68,7 @@ body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
 </style>
 </head>
 <body>
-<h1>🛒 Scan courses <small>v4</small><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
+<h1>🛒 Scan courses <small>v5</small><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
 <video id="video" playsinline muted hidden></video>
 <div class="row">
   <button id="cam" class="main">📷 Scanner avec la caméra</button>
@@ -115,6 +115,7 @@ body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
     <div class="setting-row"><span>📳 Vibration</span><button id="set-vibration"></button></div>
     <div class="setting-row"><span>👀 Gros affichage du dernier produit</span><button id="set-big"></button></div>
     <div class="setting-row"><span>🕘 Archivage de l'historique</span><button id="set-history"></button></div>
+    <div class="setting-row"><span>📚 Catalogue hors ligne</span><span id="catalog-count" style="font-size:13px;color:#94a3b8"></span></div>
     <div class="setting-row"><span>☀️ Thème clair</span><button id="set-theme"></button></div>
     <div class="row"><button id="settings-close" class="main">Fermer</button></div>
   </div>
@@ -125,6 +126,19 @@ body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
     <h2 style="margin-top:0;color:inherit">🕘 Historique des courses</h2>
     <div id="history-list"></div>
     <div class="row"><button id="history-close" class="main">Fermer</button></div>
+  </div>
+</div>
+
+<div id="name-modal" class="modal" hidden>
+  <div class="modal-box" id="name-box">
+    <h2 style="margin-top:0;color:inherit">🏷️ Produit non reconnu</h2>
+    <p id="name-item-code" style="font-size:13px"></p>
+    <p>Ce produit n'a pas de nom. Donne-lui un nom pour le retrouver plus tard :</p>
+    <input id="name-input" placeholder="Nom du produit" autocomplete="off">
+    <div class="row">
+      <button id="name-later" style="flex:1">Plus tard</button>
+      <button id="name-ok" class="main" style="flex:1">Enregistrer ✓</button>
+    </div>
   </div>
 </div>
 
@@ -144,6 +158,12 @@ try{
     data.shop.forEach(x=>{if(!x.qty)x.qty=1});
   }
 }catch{}
+const CATALOG_KEY='SCAN_COURSES_CATALOG';
+let catalog={};
+try{catalog=JSON.parse(localStorage.getItem(CATALOG_KEY))||{}}catch{}
+function saveCatalog(){try{localStorage.setItem(CATALOG_KEY,JSON.stringify(catalog))}catch{}}
+// Enrichir le catalogue avec les produits déjà nommés
+data.items.forEach(x=>{if(x.code&&x.name)catalog[x.code]=x.name});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{say('Attention : la liste ne peut pas être enregistrée.')}}
 function say(t){$('msg').textContent=t}
 
@@ -224,7 +244,7 @@ function render(){
   data.items.forEach((it,i)=>{
     const li=document.createElement('li');li.className='row';
     const name=document.createElement('input');name.value=it.name;name.placeholder=it.code||'Nom';name.setAttribute('aria-label','Nom');
-    name.onchange=()=>{it.name=name.value.trim();save();render()};
+    name.onchange=()=>{it.name=name.value.trim();if(it.code&&it.name){catalog[it.code]=it.name;saveCatalog()}save();render()};
     const b=(t,label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.setAttribute('aria-label',label);x.onclick=()=>{fn();save();render()};return x};
     const q=document.createElement('b');q.textContent=it.qty;
     li.append(name,b('−','Un de moins',()=>{if(--it.qty<1)data.items.splice(i,1)}),q,b('+','Un de plus',()=>it.qty++),b('🗑','Supprimer',()=>data.items.splice(i,1)));
@@ -237,24 +257,41 @@ function render(){
 }
 
 async function lookup(item){
+  if(item.code&&catalog[item.code]&&!item.name){item.name=catalog[item.code];save();render();return true}
   try{
     const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+item.code+'.json?fields=product_name_fr,product_name,brands',{signal:AbortSignal.timeout(6000)});
     const p=(await r.json()).product||{};
     const name=String(p.product_name_fr||p.product_name||'').trim();
-    if(name&&!item.name){item.name=[name,String(p.brands||'').split(',')[0].trim()].filter(Boolean).join(' · ').slice(0,60);save();render()}
+    if(name&&!item.name){
+      item.name=[name,String(p.brands||'').split(',')[0].trim()].filter(Boolean).join(' · ').slice(0,60);
+      if(item.code){catalog[item.code]=item.name;saveCatalog()}
+      save();render();return true
+    }
   }catch{}
+  return false
 }
 
 function add(value){
   const v=value.trim();if(!v)return;
   const code=/^\d{8,14}$/.test(v)?v:'';
   let item=data.items.find(x=>code?x.code===code:!x.code&&x.name.toLowerCase()===v.toLowerCase());
-  if(item)item.qty++;else{item={code,name:code?'':v.slice(0,60),qty:1};data.items.unshift(item);if(code)lookup(item)}
+  if(item)item.qty++;else{item={code,name:code?'':v.slice(0,60),qty:1};data.items.unshift(item);if(code)lookup(item).then(ok=>{if(!ok&&!item.name)askName(item)})}
   data.last=item;
   save();render();beep();buzz();
   say('✓ '+(item.name||item.code)+' ('+item.qty+')');
 }
 $('manual').onsubmit=e=>{e.preventDefault();add($('text').value);$('text').value=''};
+
+function askName(item){
+  const m=$('name-modal');m.hidden=false;
+  $('name-input').value=item.name||'';
+  $('name-item-code').textContent=item.code?('Code : '+item.code):'';
+  const done=ok=>{m.hidden=true;$('name-ok').onclick=null;$('name-later').onclick=null;if(ok){const v=$('name-input').value.trim();if(v){item.name=v.slice(0,60);if(item.code){catalog[item.code]=item.name;saveCatalog()}save();render();say('✓ '+item.name)}}};
+  $('name-ok').onclick=()=>done(true);
+  $('name-later').onclick=()=>done(false);
+  setTimeout(()=>$('name-input').focus(),50);
+}
+$('name-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('name-modal').hidden)$('name-ok').click()});
 
 /* ---------- Caméra & torche ---------- */
 let stream=null,last='',seenAt=0,track=null,torchOn=false;
@@ -338,6 +375,7 @@ function syncSettingsUI(){
   set('set-big',data.settings.bigDisplay);
   set('set-history',data.settings.history);
   $('set-theme').textContent=data.settings.theme==='light'?'Activé ✓':'Désactivé';
+  const cc=$('catalog-count');if(cc)cc.textContent=Object.keys(catalog).length+' produit(s)';
 }
 $('btn-settings').onclick=()=>{syncSettingsUI();$('settings-modal').hidden=false};
 $('settings-close').onclick=()=>{$('settings-modal').hidden=true};
