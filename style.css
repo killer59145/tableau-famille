@@ -53,7 +53,7 @@
     .badge-hugo { background: #D97706; color: #FFFFFF; font-weight: 700; }
     .badge-papa { background: #2563EB; color: #FFFFFF; font-weight: 700; }
     .badge-maman { background: #DB2777; color: #FFFFFF; font-weight: 700; }
-    .badge-famille { background: #0D9488; color: #FFFFFF; font-weight: 700; }
+    .badge-famille { background: var(--color-teal-500); color: #FFFFFF; font-weight: 700; }
 
     html[data-theme="dark"], html[data-theme="dark"] body { background-color: #0C1316; color: #E2E8EA; }
     html[data-theme="dark"] .card-surface, html[data-theme="dark"] .panel-card { background-color: #111B1E; border-color: rgba(255, 255, 255, 0.08); }
@@ -2620,3 +2620,58 @@
   }
 
 
+
+    /* ---------- Thèmes de couleur d'accent (v4.96) ---------- */
+    html[data-accent="rose"] {
+      --color-teal-200: var(--color-rose-200);
+      --color-teal-300: var(--color-rose-300);
+      --color-teal-400: var(--color-rose-400);
+      --color-teal-500: var(--color-rose-500);
+      --color-teal-600: var(--color-rose-600);
+      --color-teal-700: var(--color-rose-700);
+      --color-teal-900: var(--color-rose-900);
+      --color-teal-950: var(--color-rose-950);
+    }
+    html[data-accent="rose"] .border-teal-400\/30 { border-color: color-mix(in srgb, var(--color-rose-400) 30%, transparent); }
+    html[data-accent="rose"] .border-teal-400\/35 { border-color: color-mix(in srgb, var(--color-rose-400) 35%, transparent); }
+    html[data-accent="rose"] .border-teal-400\/40 { border-color: color-mix(in srgb, var(--color-rose-400) 40%, transparent); }
+    html[data-accent="rose"] .border-teal-500\/30 { border-color: color-mix(in srgb, var(--color-rose-500) 30%, transparent); }
+    html[data-accent="rose"] .bg-teal-500\/10 { background-color: color-mix(in srgb, var(--color-rose-500) 10%, transparent); }
+    html[data-accent="rose"] .bg-teal-500\/15 { background-color: color-mix(in srgb, var(--color-rose-500) 15%, transparent); }
+    html[data-accent="rose"] .bg-teal-500\/20 { background-color: color-mix(in srgb, var(--color-rose-500) 20%, transparent); }
+    html[data-accent="rose"] .bg-teal-500\/25 { background-color: color-mix(in srgb, var(--color-rose-500) 25%, transparent); }
+    html[data-accent="rose"] .bg-teal-600\/20 { background-color: color-mix(in srgb, var(--color-rose-600) 20%, transparent); }
+    html[data-accent="rose"] .bg-teal-600\/25 { background-color: color-mix(in srgb, var(--color-rose-600) 25%, transparent); }
+    html[data-accent="rose"] .bg-teal-950\/40 { background-color: color-mix(in srgb, var(--color-rose-950) 40%, transparent); }
+    html[data-accent="rose"] .bg-teal-950\/80 { background-color: color-mix(in srgb, var(--color-rose-950) 80%, transparent); }
+    html[data-accent="rose"] .hover\:bg-teal-600\/40:hover { background-color: color-mix(in srgb, var(--color-rose-600) 40%, transparent); }
+    html[data-accent="amber"] {
+      --color-teal-200: var(--color-amber-200);
+      --color-teal-300: var(--color-amber-300);
+      --color-teal-400: var(--color-amber-400);
+      --color-teal-500: var(--color-amber-500);
+      --color-teal-600: var(--color-amber-600);
+      --color-teal-700: var(--color-amber-700);
+      --color-teal-900: var(--color-amber-900);
+      --color-teal-950: var(--color-amber-950);
+    }
+    html[data-accent="amber"] .border-teal-400\/30 { border-color: color-mix(in srgb, var(--color-amber-400) 30%, transparent); }
+    html[data-accent="amber"] .border-teal-400\/35 { border-color: color-mix(in srgb, var(--color-amber-400) 35%, transparent); }
+    html[data-accent="amber"] .border-teal-400\/40 { border-color: color-mix(in srgb, var(--color-amber-400) 40%, transparent); }
+    html[data-accent="amber"] .border-teal-500\/30 { border-color: color-mix(in srgb, var(--color-amber-500) 30%, transparent); }
+    html[data-accent="amber"] .bg-teal-500\/10 { background-color: color-mix(in srgb, var(--color-amber-500) 10%, transparent); }
+    html[data-accent="amber"] .bg-teal-500\/15 { background-color: color-mix(in srgb, var(--color-amber-500) 15%, transparent); }
+    html[data-accent="amber"] .bg-teal-500\/20 { background-color: color-mix(in srgb, var(--color-amber-500) 20%, transparent); }
+    html[data-accent="amber"] .bg-teal-500\/25 { background-color: color-mix(in srgb, var(--color-amber-500) 25%, transparent); }
+    html[data-accent="amber"] .bg-teal-600\/20 { background-color: color-mix(in srgb, var(--color-amber-600) 20%, transparent); }
+    html[data-accent="amber"] .bg-teal-600\/25 { background-color: color-mix(in srgb, var(--color-amber-600) 25%, transparent); }
+    html[data-accent="amber"] .bg-teal-950\/40 { background-color: color-mix(in srgb, var(--color-amber-950) 40%, transparent); }
+    html[data-accent="amber"] .bg-teal-950\/80 { background-color: color-mix(in srgb, var(--color-amber-950) 80%, transparent); }
+    html[data-accent="amber"] .hover\:bg-teal-600\/40:hover { background-color: color-mix(in srgb, var(--color-amber-600) 40%, transparent); }
+
+    /* ---------- Contraste renforcé (v4.96) ---------- */
+    html.high-contrast .text-slate-400 { color: #CBD5E1; }
+    html.high-contrast .text-slate-500 { color: #94A3B8; }
+    html.high-contrast[data-theme="light"] .text-slate-300,
+    html.high-contrast[data-theme="light"] .text-slate-400,
+    html.high-contrast[data-theme="light"] .text-slate-500 { color: #1E293B; }
