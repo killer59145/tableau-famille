@@ -62,6 +62,7 @@
     let schoolBreaks = SCHOOL_BREAKS_FALLBACK;
     const FIXED_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
     const AUTO_BACKUP_MAX = 7;
+    const OFFSITE_REMINDER_DAYS = 7;
     // ---------- API vacances scolaires (début) ----------
     function parisLocalISO(value) {
       return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
@@ -1282,7 +1283,7 @@
     }
     function renderBackupUI() {
       const chip = document.getElementById('btn-backup-reminder');
-      if (chip) { chip.classList.toggle('hidden', offsiteDaysAgo() < 14); chip.title = 'Envoyer une copie de sauvegarde hors de la tablette'; }
+      if (chip) { chip.classList.toggle('hidden', offsiteDaysAgo() < OFFSITE_REMINDER_DAYS); chip.title = 'Envoyer une copie de sauvegarde hors de la tablette'; }
       const st = document.getElementById('backup-status');
       if (st) {
         const lastAuto = state.autoBackups[0];
@@ -1290,7 +1291,7 @@
         const last = state.lastBackupAt ? new Date(state.lastBackupAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : null;
         const off = state.lastOffsiteAt ? `copie hors tablette il y a ${offsiteDaysAgo()} j` : 'aucune copie hors tablette';
         st.textContent = `${autoTxt}${last ? ` • dernier export : ${last}` : ''} • ${off}`;
-        st.className = `text-xs font-bold ${offsiteDaysAgo() >= 14 ? 'text-amber-300' : 'text-slate-400'}`;
+        st.className = `text-xs font-bold ${offsiteDaysAgo() >= OFFSITE_REMINDER_DAYS ? 'text-amber-300' : 'text-slate-400'}`;
       }
       const b = document.getElementById('btn-toggle-auto-backup');
       if (b) {
