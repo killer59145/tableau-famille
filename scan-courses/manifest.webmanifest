@@ -1,0 +1,16 @@
+{
+  "name": "Scan courses",
+  "short_name": "Scan Courses",
+  "description": "Scan de codes-barres pour les courses, en lien avec le dashboard familial",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C1316",
+  "theme_color": "#0C1316",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
