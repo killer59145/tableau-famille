@@ -1,6 +1,6 @@
 // Tests du projet annexe « Scan courses » (scan-courses/) :
-// syntaxe, PWA (manifest + service worker + icônes), et surtout
-// compatibilite des formats d'echange avec l'appli tablette (script.js).
+// syntaxe, PWA (manifest + service worker + icones), fonctions v4,
+// et compatibilite des formats d'echange avec l'appli tablette (script.js).
 
 const { ROOT, fs, path, assert } = require('./helpers');
 const vm = require('vm');
@@ -15,26 +15,39 @@ assert(inline, 'Script inline present dans scan-courses/index.html');
 new vm.Script(inline[1], { filename: 'scan-courses-inline.js' });
 new vm.Script(fs.readFileSync(path.join(dir, 'sw.js'), 'utf8'), { filename: 'sw.js' });
 
-// Manifest PWA valide et icônes presentes.
+// Manifest PWA valide et icones presentes.
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.webmanifest'), 'utf8'));
 assert(manifest.name && manifest.short_name, 'Manifest : nom present');
 assert(manifest.display === 'standalone', 'Manifest : mode standalone (installation)');
 for (const icon of manifest.icons) {
-  assert(fs.existsSync(path.join(dir, icon.src)), 'Icône manquante : ' + icon.src);
+  assert(fs.existsSync(path.join(dir, icon.src)), 'Icone manquante : ' + icon.src);
 }
-assert(/<link rel="manifest"/.test(html), 'index.html référence le manifest');
-assert(/serviceWorker\.register\('sw\.js'\)/.test(html), 'Service worker enregistré');
-assert(/beforeinstallprompt/.test(html), 'Bouton install PWA présent');
+assert(/<link rel="manifest"/.test(html), 'index.html reference le manifest');
+assert(/serviceWorker\.register\('sw\.js'\)/.test(html), 'Service worker enregistre');
+assert(/beforeinstallprompt/.test(html), 'Bouton install PWA present');
 
-// Les 4 amélioratons demands.
-assert(/confirm-modal/.test(html) && /confirm-recap/.test(html), 'Confirmation avant envoi avec récapitulatif');
-assert(/Supprimer/.test(inline[1]), 'Bouton supprimer sur les articles scannés');
-assert(/#0C1316/.test(html) && /#00bba7/.test(html), 'Couleurs harmonisées avec le dashboard');
+// Fonctionnalites v3.
+assert(/confirm-modal/.test(html) && /confirm-recap/.test(html), 'Confirmation avant envoi avec recapitulatif');
+assert(/Supprimer/.test(inline[1]), 'Bouton supprimer sur les articles scannes');
+assert(/#0C1316/.test(html) && /#00bba7/.test(html), 'Couleurs harmonisees avec le dashboard');
 
-// Compatibilité des formats d'échange avec l'appli tablette (les deux côtés).
-assert(/type:\s*'scan-courses'/.test(inline[1]), 'Le téléphone envoie bien le type scan-courses');
-assert(/checked:/.test(inline[1]) && /items:data\.items/.test(inline[1]), 'Le téléphone envoie items + checked');
-assert(/d\.type!=='courses-liste'/.test(inline[1]), 'Le téléphone attend bien le type courses-liste');
+// v4 : menu reglages et nouvelles fonctions.
+assert(/id="settings-modal"/.test(html), 'Menu reglages present');
+for (const id of ['set-sound', 'set-vibration', 'set-big', 'set-history', 'set-theme']) {
+  assert(html.includes('id="' + id + '"'), 'Reglage manquant : ' + id);
+}
+assert(/applyConstraints\(\{advanced:\[\{torch:/.test(inline[1]), 'Torche (flash) implementee');
+assert(/id="last-scan"/.test(html) && /showLast/.test(inline[1]), 'Gros affichage du dernier produit');
+assert(/id="shop-progress"/.test(html) && /renderProgress/.test(inline[1]), 'Progression de la liste de courses');
+assert(/body\.light/.test(html) && /data\.settings\.theme/.test(inline[1]), 'Theme clair avec reglage');
+assert(/id="history-modal"/.test(html) && /archiveHistory/.test(inline[1]), 'Historique des courses');
+assert(/<datalist id="name-suggestions"/.test(html), 'Suggestions de noms au scan manuel');
+assert(/beep\(\)/.test(inline[1]) && /data\.settings\.sound/.test(inline[1]), 'Son de scan configurable');
+
+// Compatibilite des formats d'echange avec l'appli tablette (les deux cotes).
+assert(/type:\s*'scan-courses'/.test(inline[1]), 'Le telephone envoie bien le type scan-courses');
+assert(/checked:/.test(inline[1]) && /items:data\.items/.test(inline[1]), 'Le telephone envoie items + checked');
+assert(/d\.type!=='courses-liste'/.test(inline[1]), 'Le telephone attend bien le type courses-liste');
 assert(/data\?\.type !== 'scan-courses'/.test(tablet), 'La tablette attend bien le type scan-courses (import stock)');
 assert(/type: 'courses-liste'/.test(tablet), 'La tablette produit bien le type courses-liste (export liste)');
-assert(/data\.checked/.test(tablet) || /done\.has\(g\.id\)/.test(tablet), 'La tablette coche les articles à partir de checked');
+assert(/data\.checked/.test(tablet) || /done\.has\(g\.id\)/.test(tablet), 'La tablette coche les articles a partir de checked');

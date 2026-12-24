@@ -11,7 +11,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0C1316;color:#E2E8EA;font:16px system-ui,sans-serif;padding:12px 16px 32px;max-width:560px;margin-inline:auto}
-h1{font-size:20px;margin:4px 0 12px}
+h1{font-size:20px;margin:4px 0 12px;display:flex;align-items:center;gap:8px}
+h1 small{font-size:12px;color:#94a3b8}
 button,input{font:inherit;border-radius:12px;border:1px solid #ffffff22;min-height:48px;padding:0 14px}
 button{background:#1f2d31;color:#fff;font-weight:700;cursor:pointer}
 input{background:#182428;color:#fff;width:100%;min-width:0}
@@ -29,28 +30,75 @@ h3{font-size:13px;text-transform:uppercase;color:#fcd34d;margin:12px 0 0}
 #shop button.done{text-decoration:line-through;color:#64748b}
 li button{min-height:40px;min-width:40px;padding:0}
 li b{min-width:28px;text-align:center}
-#confirm-modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px}
-#confirm-box{background:#111B1E;border:1px solid #ffffff22;border-radius:18px;padding:20px;width:100%;max-width:420px}
-#confirm-box p{color:#E2E8EA}
+#last-scan{background:#111B1E;border:1px solid #00bba7;border-radius:16px;padding:14px;margin:8px 0}
+#last-scan .label{font-size:12px;color:#94a3b8;text-transform:uppercase}
+#last-name{font-size:22px;font-weight:800;margin:4px 0}
+#last-qty{font-size:18px;font-weight:800;color:#5eead4}
+#shop-progress{margin:8px 0}
+#shop-progress-text{font-size:13px;font-weight:700;color:#94a3b8}
+.progress{height:10px;background:#1f2d31;border-radius:6px;margin-top:4px;overflow:hidden}
+#shop-progress-bar{height:100%;background:#00bba7;width:0;transition:width .3s}
+.shop-item{display:flex;gap:6px;align-items:center;margin-top:6px}
+.shop-item .toggle{flex:1;text-align:left}
+.shop-item .toggle.done{text-decoration:line-through;color:#64748b}
+.shop-item .qty{display:flex;gap:4px;align-items:center}
+.shop-item .qty button{min-height:40px;min-width:40px;padding:0}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:#111B1E;border:1px solid #ffffff22;border-radius:18px;padding:20px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto}
+.modal-box p{color:#E2E8EA}
 #confirm-recap{background:#182428;border-radius:12px;padding:12px;margin:12px 0;font-weight:700;color:#5eead4}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #ffffff14}
+.setting-row button{min-height:44px;padding:0 12px;font-size:13px}
+#history-list .h-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff14}
+#history-list .h-item button{min-height:40px;font-size:13px}
+/* Thème clair */
+body.light{background:#f1f5f9;color:#0f172a}
+body.light h1 small,body.light h2,body.light h3,body.light #msg,body.light #shop-progress-text,body.light #last-scan .label{color:#475569}
+body.light #msg{color:#0f766e}
+body.light button{background:#e2e8f0;color:#0f172a;border-color:#cbd5e1}
+body.light input{background:#fff;color:#0f172a;border-color:#cbd5e1}
+body.light .main{background:#00bba7;color:#04211d}
+body.light .load{background:#e2e8f0;color:#0f172a}
+body.light li,body.light .modal-box,body.light #last-scan{background:#fff;border-color:#cbd5e1}
+body.light #last-name{color:#0f172a}
+body.light #last-qty,body.light #confirm-recap{color:#0f766e}
+body.light .progress{background:#e2e8f0}
+body.light #confirm-recap{background:#f0fdfa}
+body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
 </style>
 </head>
 <body>
-<h1>🛒 Scan courses <small style="font-size:12px;color:#94a3b8">v3</small></h1>
+<h1>🛒 Scan courses <small>v4</small><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
 <video id="video" playsinline muted hidden></video>
-<button id="cam" class="main">📷 Scanner avec la caméra</button>
+<div class="row">
+  <button id="cam" class="main">📷 Scanner avec la caméra</button>
+  <button id="torch" hidden aria-label="Torche">🔦</button>
+</div>
 <button id="install" class="main" hidden>⬇ Installer l'application</button>
+<div id="last-scan" hidden>
+  <div class="label">Dernier produit scanné</div>
+  <div id="last-name"></div>
+  <div id="last-qty"></div>
+</div>
 <div id="msg" role="status"></div>
 <label class="load">📥 Charger la liste de la tablette<input id="load" type="file" accept=".txt,.json,text/plain,application/json" hidden></label>
+<div id="shop-progress" hidden>
+  <div id="shop-progress-text"></div>
+  <div class="progress"><div id="shop-progress-bar"></div></div>
+</div>
 <div id="shop"></div>
 <h2>Articles scannés</h2>
-<form id="manual" class="row"><input id="text" placeholder="Code ou nom du produit" autocomplete="off"><button>Ajouter</button></form>
+<form id="manual" class="row"><input id="text" list="name-suggestions" placeholder="Code ou nom du produit" autocomplete="off"><datalist id="name-suggestions"></datalist><button>Ajouter</button></form>
 <ul id="list"></ul>
 <button id="send" class="main">📤 Envoyer à la tablette</button>
-<div class="row"><button id="clear" style="width:100%">Vider la liste</button></div>
-<div id="confirm-modal" hidden>
-  <div id="confirm-box">
-    <h2 style="margin-top:0;color:#E2E8EA">📤 Envoyer à la tablette ?</h2>
+<div class="row">
+  <button id="clear" style="flex:1">Vider la liste</button>
+  <button id="btn-history" style="flex:1">🕘 Historique</button>
+</div>
+
+<div id="confirm-modal" class="modal" hidden>
+  <div class="modal-box" id="confirm-box">
+    <h2 style="margin-top:0;color:inherit">📤 Envoyer à la tablette ?</h2>
     <p>Vérifie le récapitulatif avant l'envoi :</p>
     <div id="confirm-recap"></div>
     <div class="row">
@@ -59,37 +107,124 @@ li b{min-width:28px;text-align:center}
     </div>
   </div>
 </div>
+
+<div id="settings-modal" class="modal" hidden>
+  <div class="modal-box" id="settings-box">
+    <h2 style="margin-top:0;color:inherit">⚙️ Réglages</h2>
+    <div class="setting-row"><span>🔔 Son de scan</span><button id="set-sound"></button></div>
+    <div class="setting-row"><span>📳 Vibration</span><button id="set-vibration"></button></div>
+    <div class="setting-row"><span>👀 Gros affichage du dernier produit</span><button id="set-big"></button></div>
+    <div class="setting-row"><span>🕘 Archivage de l'historique</span><button id="set-history"></button></div>
+    <div class="setting-row"><span>☀️ Thème clair</span><button id="set-theme"></button></div>
+    <div class="row"><button id="settings-close" class="main">Fermer</button></div>
+  </div>
+</div>
+
+<div id="history-modal" class="modal" hidden>
+  <div class="modal-box" id="history-box">
+    <h2 style="margin-top:0;color:inherit">🕘 Historique des courses</h2>
+    <div id="history-list"></div>
+    <div class="row"><button id="history-close" class="main">Fermer</button></div>
+  </div>
+</div>
+
 <script>
 const KEY='SCAN_COURSES';
 const $=id=>document.getElementById(id);
-const newList=()=>({id:'l'+Date.now(),items:[]});
+const DEFAULT_SETTINGS={sound:true,vibration:true,bigDisplay:true,history:true,theme:'dark'};
+const newList=()=>({id:'l'+Date.now(),items:[],shop:[],settings:{...DEFAULT_SETTINGS},history:[],last:null});
 let data=newList();
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.items))data=d}catch{}
+try{
+  const d=JSON.parse(localStorage.getItem(KEY));
+  if(d&&Array.isArray(d.items)){
+    data=d;
+    data.settings=Object.assign({...DEFAULT_SETTINGS},d.settings||{});
+    if(!Array.isArray(data.history))data.history=[];
+    if(!Array.isArray(data.shop))data.shop=[];
+    data.shop.forEach(x=>{if(!x.qty)x.qty=1});
+  }
+}catch{}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{say('Attention : la liste ne peut pas être enregistrée.')}}
 function say(t){$('msg').textContent=t}
-function renderShop(){
-  const box=$('shop');box.textContent='';let aisle='';
-  (data.shop||[]).forEach(it=>{
-    if(it.aisle!==aisle){aisle=it.aisle;const h=document.createElement('h3');h.textContent=aisle;box.append(h)}
-    const b=document.createElement('button');b.type='button';b.textContent=(it.done?'✓ ':'○ ')+it.text;b.className=it.done?'done':'';b.setAttribute('aria-pressed',String(!!it.done));
-    b.onclick=()=>{it.done=!it.done;save();render()};box.append(b);
-  });
+
+/* ---------- Thème ---------- */
+function applyTheme(){document.body.classList.toggle('light',data.settings.theme==='light')}
+
+/* ---------- Son & vibration ---------- */
+let audioCtx=null;
+function beep(){
+  if(!data.settings.sound)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='sine';o.frequency.value=880;
+    g.gain.setValueAtTime(0.08,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.12);
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start();o.stop(audioCtx.currentTime+0.13);
+  }catch{}
 }
+function buzz(){if(data.settings.vibration&&navigator.vibrate)navigator.vibrate(80)}
+
+/* ---------- Dernier produit scanné ---------- */
+function showLast(item){
+  const box=$('last-scan');
+  if(!data.settings.bigDisplay||!item){box.hidden=true;return}
+  box.hidden=false;
+  $('last-name').textContent=item.name||item.code||'Produit';
+  $('last-qty').textContent='× '+item.qty;
+}
+
+/* ---------- Liste de courses (chargement tablette) ---------- */
 $('load').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let d=null;try{d=JSON.parse(await f.text())}catch{}
   if(!d||d.type!=='courses-liste'||!Array.isArray(d.items))return say('Ce fichier n’est pas une liste de courses.');
   const done=new Set((data.shop||[]).filter(x=>x.done).map(x=>x.id));
-  data.shop=d.items.slice(0,500).map(x=>({id:String(x.id),text:String(x.text),aisle:String(x.aisle),done:done.has(String(x.id))}));
+  data.shop=d.items.slice(0,500).map(x=>({id:String(x.id),text:String(x.text),aisle:String(x.aisle),qty:1,done:done.has(String(x.id))}));
   save();render();say('✓ '+data.shop.length+' article(s) à acheter');
 };
+
+function renderShop(){
+  const box=$('shop');box.textContent='';let aisle='';
+  (data.shop||[]).forEach(it=>{
+    if(it.aisle!==aisle){aisle=it.aisle;const h=document.createElement('h3');h.textContent=aisle;box.append(h)}
+    const row=document.createElement('div');row.className='shop-item';
+    const b=document.createElement('button');b.type='button';b.className='toggle'+(it.done?' done':'');
+    b.textContent=(it.done?'✓ ':'○ ')+it.text+(it.qty>1?' ×'+it.qty:'');
+    b.setAttribute('aria-pressed',String(!!it.done));
+    b.onclick=()=>{it.done=!it.done;save();render()};
+    const qty=document.createElement('div');qty.className='qty';
+    const mk=(t,label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.setAttribute('aria-label',label);x.onclick=()=>{fn();save();render()};return x};
+    qty.append(mk('−','Moins',()=>{it.qty=Math.max(1,it.qty-1)}),mk('+','Plus',()=>{it.qty=Math.min(99,it.qty+1)}));
+    row.append(b,qty);box.append(row);
+  });
+}
+
+function renderProgress(){
+  const shop=data.shop||[],total=shop.length,done=shop.filter(x=>x.done).length;
+  const box=$('shop-progress');
+  if(!total){box.hidden=true;return}
+  box.hidden=false;
+  $('shop-progress-text').textContent=done+' / '+total+' cochés';
+  $('shop-progress-bar').style.width=Math.round(done/total*100)+'%';
+}
+
+function renderSuggestions(){
+  const names=[...new Set(data.items.map(x=>x.name).filter(Boolean))].slice(0,20);
+  $('name-suggestions').innerHTML=names.map(n=>'<option value="'+n.replace(/["<>]/g,'')+'">').join('');
+}
+
 function render(){
   renderShop();
+  renderProgress();
+  renderSuggestions();
+  applyTheme();
   const ul=$('list');ul.textContent='';
   data.items.forEach((it,i)=>{
     const li=document.createElement('li');li.className='row';
     const name=document.createElement('input');name.value=it.name;name.placeholder=it.code||'Nom';name.setAttribute('aria-label','Nom');
-    name.onchange=()=>{it.name=name.value.trim();save()};
+    name.onchange=()=>{it.name=name.value.trim();save();render()};
     const b=(t,label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.setAttribute('aria-label',label);x.onclick=()=>{fn();save();render()};return x};
     const q=document.createElement('b');q.textContent=it.qty;
     li.append(name,b('−','Un de moins',()=>{if(--it.qty<1)data.items.splice(i,1)}),q,b('+','Un de plus',()=>it.qty++),b('🗑','Supprimer',()=>data.items.splice(i,1)));
@@ -98,7 +233,9 @@ function render(){
   const n=data.items.reduce((a,x)=>a+x.qty,0);
   const c=(data.shop||[]).filter(x=>x.done).length;
   $('send').textContent='📤 Envoyer à la tablette ('+n+' scannés, '+c+' cochés)';$('send').disabled=!n&&!c;
+  showLast(data.last);
 }
+
 async function lookup(item){
   try{
     const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+item.code+'.json?fields=product_name_fr,product_name,brands',{signal:AbortSignal.timeout(6000)});
@@ -107,23 +244,35 @@ async function lookup(item){
     if(name&&!item.name){item.name=[name,String(p.brands||'').split(',')[0].trim()].filter(Boolean).join(' · ').slice(0,60);save();render()}
   }catch{}
 }
+
 function add(value){
   const v=value.trim();if(!v)return;
   const code=/^\d{8,14}$/.test(v)?v:'';
   let item=data.items.find(x=>code?x.code===code:!x.code&&x.name.toLowerCase()===v.toLowerCase());
   if(item)item.qty++;else{item={code,name:code?'':v.slice(0,60),qty:1};data.items.unshift(item);if(code)lookup(item)}
-  save();render();say('✓ '+(item.name||item.code)+' ('+item.qty+')');
+  data.last=item;
+  save();render();beep();buzz();
+  say('✓ '+(item.name||item.code)+' ('+item.qty+')');
 }
 $('manual').onsubmit=e=>{e.preventDefault();add($('text').value);$('text').value=''};
-let stream=null,last='',seenAt=0;
-function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').hidden=true;$('cam').textContent='📷 Scanner avec la caméra'}
+
+/* ---------- Caméra & torche ---------- */
+let stream=null,last='',seenAt=0,track=null,torchOn=false;
+function stop(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;track=null;torchOn=false;
+  $('video').hidden=true;$('torch').hidden=true;
+  $('cam').textContent='📷 Scanner avec la caméra';
+}
 $('cam').onclick=async()=>{
   if(stream)return stop();
   if(!('BarcodeDetector' in window))return say('Ce navigateur ne lit pas les codes-barres : ouvre la page dans Chrome.');
   try{
     const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    track=stream.getVideoTracks()[0]||null;
     const v=$('video');v.srcObject=stream;v.hidden=false;await v.play();$('cam').textContent='⏹ Arrêter la caméra';
+    if(track&&track.getCapabilities&&track.getCapabilities().torch)$('torch').hidden=false;
     const mine=stream;
     (async function loop(){
       if(stream!==mine)return;
@@ -131,7 +280,7 @@ $('cam').onclick=async()=>{
         const found=await detector.detect(v);
         if(found.length&&stream===mine){
           const code=found[0].rawValue,now=Date.now();
-          if(code!==last||now-seenAt>1500){add(code);navigator.vibrate&&navigator.vibrate(80)}
+          if(code!==last||now-seenAt>1500){add(code)}
           last=code;seenAt=now;
         }
       }catch{}
@@ -139,7 +288,15 @@ $('cam').onclick=async()=>{
     })();
   }catch{stop();say('Caméra indisponible : autorise la caméra pour cette page.')}
 };
+$('torch').onclick=async()=>{
+  if(!track)return;
+  torchOn=!torchOn;
+  try{await track.applyConstraints({advanced:[{torch:torchOn}]});$('torch').textContent=torchOn?'🔦 Éteindre':'🔦 Torche'}
+  catch{say('Torche non disponible sur ce téléphone')}
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+
+/* ---------- Confirmation avant envoi ---------- */
 function confirmSend(n,c){
   return new Promise(resolve=>{
     const m=$('confirm-modal');
@@ -150,11 +307,20 @@ function confirmSend(n,c){
     $('confirm-cancel').onclick=()=>done(false);
   });
 }
+
+function archiveHistory(){
+  if(!data.settings.history)return;
+  data.history.unshift({date:new Date().toISOString(),items:data.items.map(x=>({...x})),shop:(data.shop||[]).map(x=>({...x}))});
+  data.history=data.history.slice(0,10);
+  save();
+}
+
 $('send').onclick=async()=>{
   const n=data.items.reduce((a,x)=>a+x.qty,0);
   const c=(data.shop||[]).filter(x=>x.done).length;
   if(!n&&!c)return;
   if(!await confirmSend(n,c))return;
+  archiveHistory();
   const file=new File([JSON.stringify({type:'scan-courses',id:data.id,items:data.items,checked:(data.shop||[]).filter(x=>x.done).map(x=>x.id)})],'courses-scan.txt',{type:'text/plain'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:'Liste de courses'});say('Envoyée. Vide la liste une fois importée.')}
@@ -162,11 +328,49 @@ $('send').onclick=async()=>{
   }else download(file);
 };
 function download(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('Fichier enregistré dans les téléchargements.')}
-$('clear').onclick=()=>{if(confirm('Vider toute la liste ?')){data=newList();save();render();say('')}};
+$('clear').onclick=()=>{if(confirm('Vider toute la liste ?')){const settings=data.settings,history=data.history;data=newList();data.settings=settings;data.history=history;save();render();say('')}};
+
+/* ---------- Réglages ---------- */
+function syncSettingsUI(){
+  const set=(id,on)=> {const b=$(id);b.textContent=on?'Actif ✓':'Désactivé';b.className=on?'':'off';};
+  set('set-sound',data.settings.sound);
+  set('set-vibration',data.settings.vibration);
+  set('set-big',data.settings.bigDisplay);
+  set('set-history',data.settings.history);
+  $('set-theme').textContent=data.settings.theme==='light'?'Activé ✓':'Désactivé';
+}
+$('btn-settings').onclick=()=>{syncSettingsUI();$('settings-modal').hidden=false};
+$('settings-close').onclick=()=>{$('settings-modal').hidden=true};
+$('set-sound').onclick=()=>{data.settings.sound=!data.settings.sound;save();syncSettingsUI();if(data.settings.sound)beep()};
+$('set-vibration').onclick=()=>{data.settings.vibration=!data.settings.vibration;save();syncSettingsUI();buzz()};
+$('set-big').onclick=()=>{data.settings.bigDisplay=!data.settings.bigDisplay;save();syncSettingsUI();render()};
+$('set-history').onclick=()=>{data.settings.history=!data.settings.history;save();syncSettingsUI()};
+$('set-theme').onclick=()=>{data.settings.theme=data.settings.theme==='light'?'dark':'light';save();syncSettingsUI();applyTheme()};
+
+/* ---------- Historique ---------- */
+function renderHistory(){
+  const box=$('history-list');box.textContent='';
+  if(!data.history.length){box.innerHTML='<p>Aucune course archivée pour le moment.</p>';return}
+  data.history.forEach((h,i)=>{
+    const row=document.createElement('div');row.className='h-item';
+    const label=document.createElement('span');
+    label.textContent=new Date(h.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' • '+h.items.reduce((a,x)=>a+x.qty,0)+' article(s)';
+    const load=document.createElement('button');load.textContent='Recharger';
+    load.onclick=()=>{data.items=h.items.map(x=>({...x}));data.shop=(h.shop||[]).map(x=>({...x}));data.last=null;save();render();$('history-modal').hidden=true;say('Liste rechargée')};
+    const del=document.createElement('button');del.textContent='Suppr.';
+    del.onclick=()=>{data.history.splice(i,1);save();renderHistory()};
+    row.append(label,load,del);box.append(row);
+  });
+}
+$('btn-history').onclick=()=>{renderHistory();$('history-modal').hidden=false};
+$('history-close').onclick=()=>{$('history-modal').hidden=true};
+
+/* ---------- PWA ---------- */
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('install').hidden=false});
 $('install').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('install').hidden=true};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
 data.items.forEach(x=>{if(x.code&&!x.name)lookup(x)});
 render();
 </script>
