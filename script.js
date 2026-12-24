@@ -61,6 +61,7 @@
     const SCHOOL_BREAKS_CACHE_KEY = 'DASHBOARD_TABLETTE_FAMILLE_SCHOOL_BREAKS';
     let schoolBreaks = SCHOOL_BREAKS_FALLBACK;
     const FIXED_OWNERS = ['Papa', 'Maman', 'Hugo', 'Famille'];
+    const AUTO_BACKUP_MAX = 7;
     // ---------- API vacances scolaires (début) ----------
     function parisLocalISO(value) {
       return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
@@ -361,6 +362,10 @@
       lastBackupAt: '',
       autoBackup: true,
       autoBackups: [],
+      soundEnabled: true,
+      textSize: 'normal',
+      highContrast: false,
+      accentColor: 'teal',
       ssDelayMin: 5,
       ssBrightness: 'mid',
       ssInfo: true,
@@ -551,8 +556,12 @@
         parentPinHash: /^(sha256:[0-9a-f]{64}|fnv:[0-9a-f]{8})$/.test(String(parsed.parentPinHash || '')) ? String(parsed.parentPinHash) : '',
         autoBackups: (Array.isArray(parsed.autoBackups) ? parsed.autoBackups : [])
           .filter((b) => b && /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')))
-          .slice(0, 14)
+          .slice(0, AUTO_BACKUP_MAX)
           .map((b) => ({ date: String(b.date), at: String(b.at || '') })),
+        soundEnabled: parsed.soundEnabled !== false,
+        textSize: ['normal', 'large', 'xlarge'].includes(parsed.textSize) ? parsed.textSize : 'normal',
+        highContrast: Boolean(parsed.highContrast),
+        accentColor: ['teal', 'rose', 'amber'].includes(parsed.accentColor) ? parsed.accentColor : 'teal',
         customMembers: normalizeCustomMembers(parsed.customMembers),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
         noteList: (() => {
@@ -673,6 +682,56 @@
           osc.stop(now + i * 0.14 + 0.36);
         });
       } catch {}
+    }
+
+    function playReminderChime(force = false) {
+      if (!force && !state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [659.25, 987.77].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.12, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.36);
+        });
+      } catch {}
+    }
+
+    function applyComfortPrefs() {
+      const root = document.documentElement;
+      root.style.fontSize = state.textSize === 'xlarge' ? '20px' : state.textSize === 'large' ? '18px' : '';
+      root.classList.toggle('high-contrast', Boolean(state.highContrast));
+      root.setAttribute('data-accent', state.accentColor || 'teal');
+      syncComfortSettingsUI();
+    }
+
+    function syncComfortSettingsUI() {
+      const sndBtn = document.getElementById('btn-toggle-reminder-sound');
+      if (sndBtn) {
+        sndBtn.textContent = state.soundEnabled ? 'Actif ✓' : 'Désactivé';
+        sndBtn.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.soundEnabled ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
+      }
+      const ts = document.getElementById('cfg-text-size');
+      if (ts) ts.value = state.textSize || 'normal';
+      const hcBtn = document.getElementById('btn-toggle-contrast');
+      if (hcBtn) {
+        hcBtn.textContent = state.highContrast ? 'Actif ✓' : 'Désactivé';
+        hcBtn.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.highContrast ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
+      }
+      document.querySelectorAll('[data-accent-choice]').forEach((btn) => {
+        const active = btn.getAttribute('data-accent-choice') === (state.accentColor || 'teal');
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-white', active);
+      });
     }
 
     function saveState() {
@@ -1151,7 +1210,6 @@
       }
     }
     // ---------- Copies automatiques (début) ----------
-    const AUTO_BACKUP_MAX = 7;
     function autoBackupKey(iso) { return STORAGE_KEY + '_AUTO_' + iso; }
     function createAutoBackup() {
       const iso = todayISO();
@@ -3602,6 +3660,7 @@
       schoolMode = state.vacationMode || 'auto';
       syncHugoTasksBidirectional('both');
       applyThemeAndPrefs();
+      applyComfortPrefs();
       renderNavigation();
       renderDashboard();
       renderAllTasksPage();
@@ -4812,6 +4871,11 @@
     }
     document.getElementById('cfg-vacation').addEventListener('change', (e) => { state.vacationMode = e.target.value; saveState(); renderAll(); showToast('Réglage vacances enregistré ✓'); });
     document.getElementById('btn-toggle-night-dim').addEventListener('click', () => { state.nightDim = !state.nightDim; saveState(); applyThemeAndPrefs(); });
+    document.getElementById('btn-toggle-reminder-sound').addEventListener('click', () => { state.soundEnabled = !state.soundEnabled; saveState(); applyComfortPrefs(); if (state.soundEnabled) playReminderChime(true); });
+    document.getElementById('btn-test-reminder-sound').addEventListener('click', () => playReminderChime(true));
+    document.getElementById('cfg-text-size').addEventListener('change', (e) => { state.textSize = e.target.value; saveState(); applyComfortPrefs(); });
+    document.getElementById('btn-toggle-contrast').addEventListener('click', () => { state.highContrast = !state.highContrast; saveState(); applyComfortPrefs(); });
+    document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
     document.getElementById('btn-export-json').addEventListener('click', () => {
       if (downloadBackup('manual')) showToast('💾 Sauvegarde téléchargée');
@@ -5777,6 +5841,7 @@
         if (agendaReminded.has(key)) return;
         agendaReminded.add(key);
         showToast(`⏰ ${ev.title} dans ${mins} min${ev.who ? ` • ${ev.who}` : ''}`);
+        playReminderChime();
       });
     }
 

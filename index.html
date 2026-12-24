@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v4-95)</title>
+  <title>Tableau de la Maison — Édition Nuit (v4-96)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1332,6 +1332,35 @@
           <button id="btn-reset-day-tasks" type="button" class="min-h-[44px] px-4 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-extrabold cursor-pointer">Réinitialiser</button>
         </div>
       </div>
+      <div class="panel-card p-5 space-y-4">
+        <h2 class="font-display text-xl font-extrabold text-white">🎨 Sons, texte &amp; couleurs</h2>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">🔔 Son des rappels d'agenda</div><div class="text-xs text-slate-400">Un discret signal sonore quand un rendez-vous approche (60 min avant)</div></div>
+          <div class="flex gap-2">
+            <button id="btn-test-reminder-sound" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">▶ Tester</button>
+            <button id="btn-toggle-reminder-sound" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Actif ✓</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">🔤 Taille du texte</div><div class="text-xs text-slate-400">Agrandit tout l'affichage (pratique sur tablette)</div></div>
+          <select id="cfg-text-size" aria-label="Taille du texte" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+            <option value="normal">Normal</option><option value="large">Grand</option><option value="xlarge">Très grand</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">🖌 Contraste renforcé</div><div class="text-xs text-slate-400">Texte secondaire plus lisible</div></div>
+          <button id="btn-toggle-contrast" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Désactivé</button>
+        </div>
+        <div class="py-2">
+          <div class="text-sm font-extrabold text-white">🎨 Couleur d'accent</div>
+          <div class="text-xs text-slate-400 mb-2">Change la couleur des boutons et éléments accentués. Le thème Nuit/Jour reste indépendant (bouton en haut de l'appli).</div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-accent-choice="teal" class="min-h-[44px] px-4 rounded-xl bg-white/5 border border-white/10 text-xs font-extrabold text-white cursor-pointer"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background:#00bba7"></span>Turquoise</button>
+            <button type="button" data-accent-choice="rose" class="min-h-[44px] px-4 rounded-xl bg-white/5 border border-white/10 text-xs font-extrabold text-white cursor-pointer"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background:#ff2056"></span>Rose</button>
+            <button type="button" data-accent-choice="amber" class="min-h-[44px] px-4 rounded-xl bg-white/5 border border-white/10 text-xs font-extrabold text-white cursor-pointer"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background:#fe9a00"></span>Ambre</button>
+          </div>
+        </div>
+      </div>
       <div class="panel-card p-5 space-y-3">
         <h2 class="font-display text-xl font-extrabold text-white">👥 Profils famille</h2>
         <p class="text-xs text-slate-400">Papa, Maman, Hugo et Famille sont fixes. Ajoutez d'autres membres (grand-parents, etc.) avec leur couleur : ils apparaîtront dans les responsables de tâches, la rotation et l'agenda.</p>
@@ -1376,17 +1405,17 @@
       <div class="panel-card p-5 space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.95</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.96</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
             <div><div class="text-sm font-extrabold text-white">Copies de sauvegarde automatiques (chaque soir)</div><div id="backup-status" class="text-xs text-slate-400"></div></div>
             <button id="btn-toggle-auto-backup" type="button" class="min-h-[44px] px-4 rounded-xl bg-emerald-500/20 text-emerald-200 text-xs font-extrabold cursor-pointer">Actif ✓</button>
           </div>
-          <p class="text-xs text-slate-500">Chaque soir après 18 h, une copie est enregistrée automatiquement dans le navigateur (14 copies conservées). Restaurez-la, téléchargez-la en JSON ou envoyez-la hors tablette quand vous voulez. Pensez à copier une sauvegarde ailleurs (téléphone, cloud, ordinateur) de temps en temps : un rappel apparaît en haut si ce n'est pas fait depuis plus de 2 semaines.</p>
+          <p class="text-xs text-slate-500">Chaque soir après 18 h, une copie est enregistrée automatiquement dans le navigateur (7 copies conservées). Restaurez-la, téléchargez-la en JSON ou envoyez-la hors tablette quand vous voulez. Pensez à copier une sauvegarde ailleurs (téléphone, cloud, ordinateur) de temps en temps : un rappel apparaît en haut si ce n'est pas fait depuis plus de 2 semaines.</p>
           <div id="auto-backup-list" class="mt-1"></div>
         </div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.95</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.96</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
