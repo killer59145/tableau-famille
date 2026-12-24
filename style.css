@@ -2675,3 +2675,34 @@
     html.high-contrast[data-theme="light"] .text-slate-300,
     html.high-contrast[data-theme="light"] .text-slate-400,
     html.high-contrast[data-theme="light"] .text-slate-500 { color: #1E293B; }
+
+    /* ---------- Correctif v4.97 : utilitaires manquants ---------- */
+    .text-\[10px\] { font-size: 10px; }
+    .text-\[11px\] { font-size: 11px; }
+    .w-3 { width: calc(var(--spacing) * 3); }
+    .ml-auto { margin-left: auto; }
+    .break-words { overflow-wrap: break-word; }
+    .cursor-default { cursor: default; }
+    .min-h-\[88px\] { min-height: 88px; }
+    .max-w-\[80px\] { max-width: 80px; }
+    .last\:border-0:last-child { border-width: 0; }
+    @media (min-width: 64rem) {
+      .lg\:col-span-12 { grid-column: span 12 / span 12; }
+    }
+    /* ---------- Réglages : sections repliables ---------- */
+    details.settings-disclosure > summary.settings-summary {
+      list-style: none;
+      padding: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    details.settings-disclosure > summary.settings-summary::-webkit-details-marker { display: none; }
+    details.settings-disclosure > summary.settings-summary::after {
+      content: '＋';
+      color: var(--color-teal-300);
+      flex-shrink: 0;
+    }
+    details.settings-disclosure[open] > summary.settings-summary::after { content: '−'; }
+    details.settings-disclosure > .settings-body { padding: 0 1.25rem 1.25rem; }
