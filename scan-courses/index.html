@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0C1316">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Scan courses</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0C1316;color:#E2E8EA;font:16px system-ui,sans-serif;padding:12px 16px 32px;max-width:560px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 12px}
+button,input{font:inherit;border-radius:12px;border:1px solid #ffffff22;min-height:48px;padding:0 14px}
+button{background:#1f2d31;color:#fff;font-weight:700;cursor:pointer}
+input{background:#182428;color:#fff;width:100%;min-width:0}
+.main{background:#00bba7;color:#04211d;width:100%}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}
+video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:#000;margin-bottom:8px}
+[hidden]{display:none!important}
+#msg{min-height:24px;color:#5eead4;font-weight:700;margin:8px 0}
+li{list-style:none;background:#111B1E;border-radius:14px;padding:8px;margin-top:8px}
+ul{padding:0}
+h2{font-size:15px;color:#94a3b8;margin:18px 0 0}
+h3{font-size:13px;text-transform:uppercase;color:#fcd34d;margin:12px 0 0}
+.load{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#1f2d31;font-weight:700;cursor:pointer}
+#shop button{display:block;width:100%;text-align:left;margin-top:6px}
+#shop button.done{text-decoration:line-through;color:#64748b}
+li button{min-height:40px;min-width:40px;padding:0}
+li b{min-width:28px;text-align:center}
+#confirm-modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px}
+#confirm-box{background:#111B1E;border:1px solid #ffffff22;border-radius:18px;padding:20px;width:100%;max-width:420px}
+#confirm-box p{color:#E2E8EA}
+#confirm-recap{background:#182428;border-radius:12px;padding:12px;margin:12px 0;font-weight:700;color:#5eead4}
+</style>
+</head>
+<body>
+<h1>🛒 Scan courses <small style="font-size:12px;color:#94a3b8">v3</small></h1>
+<video id="video" playsinline muted hidden></video>
+<button id="cam" class="main">📷 Scanner avec la caméra</button>
+<button id="install" class="main" hidden>⬇ Installer l'application</button>
+<div id="msg" role="status"></div>
+<label class="load">📥 Charger la liste de la tablette<input id="load" type="file" accept=".txt,.json,text/plain,application/json" hidden></label>
+<div id="shop"></div>
+<h2>Articles scannés</h2>
+<form id="manual" class="row"><input id="text" placeholder="Code ou nom du produit" autocomplete="off"><button>Ajouter</button></form>
+<ul id="list"></ul>
+<button id="send" class="main">📤 Envoyer à la tablette</button>
+<div class="row"><button id="clear" style="width:100%">Vider la liste</button></div>
+<div id="confirm-modal" hidden>
+  <div id="confirm-box">
+    <h2 style="margin-top:0;color:#E2E8EA">📤 Envoyer à la tablette ?</h2>
+    <p>Vérifie le récapitulatif avant l'envoi :</p>
+    <div id="confirm-recap"></div>
+    <div class="row">
+      <button id="confirm-cancel" style="flex:1">Annuler</button>
+      <button id="confirm-ok" class="main" style="flex:1">Envoyer ✓</button>
+    </div>
+  </div>
+</div>
+<script>
+const KEY='SCAN_COURSES';
+const $=id=>document.getElementById(id);
+const newList=()=>({id:'l'+Date.now(),items:[]});
+let data=newList();
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.items))data=d}catch{}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{say('Attention : la liste ne peut pas être enregistrée.')}}
+function say(t){$('msg').textContent=t}
+function renderShop(){
+  const box=$('shop');box.textContent='';let aisle='';
+  (data.shop||[]).forEach(it=>{
+    if(it.aisle!==aisle){aisle=it.aisle;const h=document.createElement('h3');h.textContent=aisle;box.append(h)}
+    const b=document.createElement('button');b.type='button';b.textContent=(it.done?'✓ ':'○ ')+it.text;b.className=it.done?'done':'';b.setAttribute('aria-pressed',String(!!it.done));
+    b.onclick=()=>{it.done=!it.done;save();render()};box.append(b);
+  });
+}
+$('load').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d=null;try{d=JSON.parse(await f.text())}catch{}
+  if(!d||d.type!=='courses-liste'||!Array.isArray(d.items))return say('Ce fichier n’est pas une liste de courses.');
+  const done=new Set((data.shop||[]).filter(x=>x.done).map(x=>x.id));
+  data.shop=d.items.slice(0,500).map(x=>({id:String(x.id),text:String(x.text),aisle:String(x.aisle),done:done.has(String(x.id))}));
+  save();render();say('✓ '+data.shop.length+' article(s) à acheter');
+};
+function render(){
+  renderShop();
+  const ul=$('list');ul.textContent='';
+  data.items.forEach((it,i)=>{
+    const li=document.createElement('li');li.className='row';
+    const name=document.createElement('input');name.value=it.name;name.placeholder=it.code||'Nom';name.setAttribute('aria-label','Nom');
+    name.onchange=()=>{it.name=name.value.trim();save()};
+    const b=(t,label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.setAttribute('aria-label',label);x.onclick=()=>{fn();save();render()};return x};
+    const q=document.createElement('b');q.textContent=it.qty;
+    li.append(name,b('−','Un de moins',()=>{if(--it.qty<1)data.items.splice(i,1)}),q,b('+','Un de plus',()=>it.qty++),b('🗑','Supprimer',()=>data.items.splice(i,1)));
+    ul.append(li);
+  });
+  const n=data.items.reduce((a,x)=>a+x.qty,0);
+  const c=(data.shop||[]).filter(x=>x.done).length;
+  $('send').textContent='📤 Envoyer à la tablette ('+n+' scannés, '+c+' cochés)';$('send').disabled=!n&&!c;
+}
+async function lookup(item){
+  try{
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+item.code+'.json?fields=product_name_fr,product_name,brands',{signal:AbortSignal.timeout(6000)});
+    const p=(await r.json()).product||{};
+    const name=String(p.product_name_fr||p.product_name||'').trim();
+    if(name&&!item.name){item.name=[name,String(p.brands||'').split(',')[0].trim()].filter(Boolean).join(' · ').slice(0,60);save();render()}
+  }catch{}
+}
+function add(value){
+  const v=value.trim();if(!v)return;
+  const code=/^\d{8,14}$/.test(v)?v:'';
+  let item=data.items.find(x=>code?x.code===code:!x.code&&x.name.toLowerCase()===v.toLowerCase());
+  if(item)item.qty++;else{item={code,name:code?'':v.slice(0,60),qty:1};data.items.unshift(item);if(code)lookup(item)}
+  save();render();say('✓ '+(item.name||item.code)+' ('+item.qty+')');
+}
+$('manual').onsubmit=e=>{e.preventDefault();add($('text').value);$('text').value=''};
+let stream=null,last='',seenAt=0;
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').hidden=true;$('cam').textContent='📷 Scanner avec la caméra'}
+$('cam').onclick=async()=>{
+  if(stream)return stop();
+  if(!('BarcodeDetector' in window))return say('Ce navigateur ne lit pas les codes-barres : ouvre la page dans Chrome.');
+  try{
+    const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const v=$('video');v.srcObject=stream;v.hidden=false;await v.play();$('cam').textContent='⏹ Arrêter la caméra';
+    const mine=stream;
+    (async function loop(){
+      if(stream!==mine)return;
+      try{
+        const found=await detector.detect(v);
+        if(found.length&&stream===mine){
+          const code=found[0].rawValue,now=Date.now();
+          if(code!==last||now-seenAt>1500){add(code);navigator.vibrate&&navigator.vibrate(80)}
+          last=code;seenAt=now;
+        }
+      }catch{}
+      setTimeout(loop,200);
+    })();
+  }catch{stop();say('Caméra indisponible : autorise la caméra pour cette page.')}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+function confirmSend(n,c){
+  return new Promise(resolve=>{
+    const m=$('confirm-modal');
+    $('confirm-recap').textContent=n+' article(s) scanné(s) • '+c+' coché(s) dans la liste';
+    m.hidden=false;
+    const done=v=>{m.hidden=true;$('confirm-ok').onclick=null;$('confirm-cancel').onclick=null;resolve(v)};
+    $('confirm-ok').onclick=()=>done(true);
+    $('confirm-cancel').onclick=()=>done(false);
+  });
+}
+$('send').onclick=async()=>{
+  const n=data.items.reduce((a,x)=>a+x.qty,0);
+  const c=(data.shop||[]).filter(x=>x.done).length;
+  if(!n&&!c)return;
+  if(!await confirmSend(n,c))return;
+  const file=new File([JSON.stringify({type:'scan-courses',id:data.id,items:data.items,checked:(data.shop||[]).filter(x=>x.done).map(x=>x.id)})],'courses-scan.txt',{type:'text/plain'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'Liste de courses'});say('Envoyée. Vide la liste une fois importée.')}
+    catch(e){if(e.name!=='AbortError')download(file)}
+  }else download(file);
+};
+function download(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('Fichier enregistré dans les téléchargements.')}
+$('clear').onclick=()=>{if(confirm('Vider toute la liste ?')){data=newList();save();render();say('')}};
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('install').hidden=true};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+data.items.forEach(x=>{if(x.code&&!x.name)lookup(x)});
+render();
+</script>
+</body>
+</html>
