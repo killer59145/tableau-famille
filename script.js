@@ -2581,26 +2581,15 @@
     }
 
     function getSuggestedKidMoment(now = new Date()) {
-      const dayIdx = now.getDay() === 0 ? 6 : now.getDay() - 1; // 0=Lun .. 6=Dim
-      const iso = todayISO();
-      const isFreeDay = dayIdx === 2 || dayIdx === 5 || dayIdx === 6 || isSchoolBreak(iso) || isPublicHoliday(iso); // Mercredi, week-end, vacances, fériés
-      const hour = now.getHours();
-      if (hour < 6 || hour >= 22) {
-        return { key: 'soir', label: 'Soir', hint: 'La nuit : pyjama, brossage des dents et dodo 🛌' };
+      // Zones horaires : 00h01–11h30 → matin ; 11h31–17h59 → journée ; 18h–00h00 → soir
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      if (minutes === 0 || minutes >= 18 * 60) {
+        return { key: 'soir', label: 'Soir', hint: 'Soirée : rangement & routine du soir' };
       }
-      if (!isFreeDay && hour < 10) {
-        return { key: 'matin', label: 'Matin', hint: 'Avant l’école : routines du matin en priorité' };
-      }
-      if (isFreeDay && hour < 18) {
-        return { key: 'jour', label: 'Journée', hint: 'Jour sans école : missions & activités de la journée' };
-      }
-      if (hour < 12) {
-        return { key: 'matin', label: 'Matin', hint: 'Début de journée : routines du matin' };
-      }
-      if (hour < 18) {
+      if (minutes >= 11 * 60 + 31) {
         return { key: 'jour', label: 'Journée', hint: 'Après-midi : missions de la journée' };
       }
-      return { key: 'soir', label: 'Soir', hint: 'Avant le coucher : rangement & routine du soir' };
+      return { key: 'matin', label: 'Matin', hint: 'Matinée : routines du matin en priorité' };
     }
 
     function isRoutineScheduledToday(r, dayIdx, isoToday) {
