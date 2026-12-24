@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v4-96)</title>
+  <title>Tableau de la Maison — Édition Nuit (v4-97)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1276,8 +1276,9 @@
     <section id="tab-timers" class="tab-section hidden flex-1 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-start"></section>
 
     <section id="tab-settings" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
-      <div class="panel-card p-5 space-y-4">
-        <h2 class="font-display text-xl font-extrabold text-white">⚙️ Préférences d'affichage &amp; Écran</h2>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">⚙️ Préférences d'affichage &amp; Écran</summary>
+        <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
           <div><div class="text-sm font-extrabold text-white">Garder la tablette allumée (Wake Lock)</div><div id="wakelock-status-text" class="text-xs font-bold text-emerald-400">Actif tant que l'application est ouverte</div></div>
           <button id="btn-toggle-wakelock" type="button" class="min-h-[44px] px-4 rounded-xl bg-emerald-500/20 text-emerald-200 text-xs font-extrabold cursor-pointer">Actif ✓</button>
@@ -1331,9 +1332,11 @@
           <div><div class="text-sm font-extrabold text-white">Réinitialiser les tâches cochées</div><div class="text-xs text-slate-400">Remet les tâches quotidiennes à zéro</div></div>
           <button id="btn-reset-day-tasks" type="button" class="min-h-[44px] px-4 rounded-xl bg-amber-500/20 text-amber-200 text-xs font-extrabold cursor-pointer">Réinitialiser</button>
         </div>
-      </div>
-      <div class="panel-card p-5 space-y-4">
-        <h2 class="font-display text-xl font-extrabold text-white">🎨 Sons, texte &amp; couleurs</h2>
+        </div>
+      </details>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">🎨 Sons, texte &amp; couleurs</summary>
+        <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
           <div><div class="text-sm font-extrabold text-white">🔔 Son des rappels d'agenda</div><div class="text-xs text-slate-400">Un discret signal sonore quand un rendez-vous approche (60 min avant)</div></div>
           <div class="flex gap-2">
@@ -1360,9 +1363,11 @@
             <button type="button" data-accent-choice="amber" class="min-h-[44px] px-4 rounded-xl bg-white/5 border border-white/10 text-xs font-extrabold text-white cursor-pointer"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background:#fe9a00"></span>Ambre</button>
           </div>
         </div>
-      </div>
-      <div class="panel-card p-5 space-y-3">
-        <h2 class="font-display text-xl font-extrabold text-white">👥 Profils famille</h2>
+        </div>
+      </details>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">👥 Profils famille</summary>
+        <div class="settings-body space-y-3">
         <p class="text-xs text-slate-400">Papa, Maman, Hugo et Famille sont fixes. Ajoutez d'autres membres (grand-parents, etc.) avec leur couleur : ils apparaîtront dans les responsables de tâches, la rotation et l'agenda.</p>
         <div id="profiles-fixed" class="flex flex-wrap gap-1.5"></div>
         <div id="profiles-custom" class="space-y-2"></div>
@@ -1371,9 +1376,11 @@
           <div><label for="profile-new-color" class="block text-xs font-bold text-slate-400 mb-1">Couleur</label><input id="profile-new-color" type="color" value="#0D9488" class="w-14 h-11 bg-white/5 border border-white/10 rounded-xl cursor-pointer" /></div>
           <button id="btn-add-profile" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">＋ Ajouter</button>
         </div>
-      </div>
-      <div class="panel-card p-5 space-y-3">
-        <h2 class="font-display text-xl font-extrabold text-white">🎯 Défi en famille</h2>
+        </div>
+      </details>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">🎯 Défi en famille</summary>
+        <div class="settings-body space-y-3">
         <p class="text-xs text-slate-400">Un défi commun : toute la famille fait avancer la jauge en cochant des tâches. Quand la jauge est pleine, la famille a réussi ensemble !</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div><label for="fc-title" class="block text-xs font-bold text-slate-400 mb-1">Titre du défi</label><input id="fc-title" type="text" maxlength="60" placeholder="Ex. Mission salon en famille" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
@@ -1386,26 +1393,33 @@
           <button id="btn-fc-reset" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-slate-300 font-extrabold text-xs cursor-pointer">Remise à zéro</button>
         </div>
         <div id="fc-status" class="text-xs text-slate-400"></div>
-      </div>
-      <div class="panel-card p-5 space-y-3">
-        <h2 class="font-display text-xl font-extrabold text-white">🌦 Météo</h2>
+        </div>
+      </details>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">🌦 Météo</summary>
+        <div class="settings-body space-y-3">
         <p class="text-xs text-slate-400">Choisissez la ville pour la météo affichée en haut de l’accueil. La localisation est retrouvée automatiquement.</p>
         <div id="weather-place-current" class="text-sm font-bold text-slate-200"></div>
         <form id="weather-place-form" class="flex items-end gap-2">
           <div class="flex-1 min-w-[140px]"><label for="weather-place-input" class="block text-xs font-bold text-slate-400 mb-1">Ville</label><input id="weather-place-input" type="text" maxlength="60" placeholder="Ex. Leval, Lille…" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
           <button id="btn-weather-place" type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Enregistrer</button>
         </form>
-      </div>
-      <div class="panel-card p-5 space-y-3">
-        <h2 class="font-display text-xl font-extrabold text-white">📱 Application tablette</h2>
+        </div>
+      </details>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">📱 Application tablette</summary>
+        <div class="settings-body space-y-3">
         <p class="text-xs text-slate-400">Installez le dashboard comme une application (icône sur l’écran d’accueil, plein écran) et utilisez-le hors ligne. Sur Android, vous pouvez aussi passer par le menu ⋮ du navigateur → « Installer l’application ».</p>
         <button id="btn-install-pwa" type="button" class="hidden min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">⬇ Installer l’application</button>
         <p id="pwa-status" class="text-xs text-slate-500"></p>
-      </div>
-      <div class="panel-card p-5 space-y-4">
+        </div>
+      </details>
+      <details class="panel-card settings-disclosure">
+        <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">💾 Export, Import &amp; Réinitialisation</summary>
+        <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.96</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v4.97</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1415,14 +1429,15 @@
           <p class="text-xs text-slate-500">Chaque soir après 18 h, une copie est enregistrée automatiquement dans le navigateur (7 copies conservées). Restaurez-la, téléchargez-la en JSON ou envoyez-la hors tablette quand vous voulez. Pensez à copier une sauvegarde ailleurs (téléphone, cloud, ordinateur) de temps en temps : un rappel apparaît en haut si ce n'est pas fait depuis plus de 2 semaines.</p>
           <div id="auto-backup-list" class="mt-1"></div>
         </div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.96</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v4.97</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
           <button id="btn-import-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs cursor-pointer">Importer un JSON</button>
           <button id="btn-factory-reset" type="button" class="min-h-[46px] px-4 rounded-xl bg-rose-950 text-rose-200 font-extrabold text-xs cursor-pointer">Réinitialiser tout</button>
         </div>
-      </div>
+        </div>
+      </details>
     </section>
 
     <footer id="bottom-nav" class="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs sm:text-sm text-slate-400">
