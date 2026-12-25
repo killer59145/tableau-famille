@@ -279,6 +279,7 @@
           const iso = isoFromDate(d);
           (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
             if (!isTaskRecurring(t)) return;
+            if (t.recurrence === 'daily') return;
             if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
             if (!matchesRecurrenceOnDate(t, iso)) return;
             rows.push({ t, iso });
@@ -304,7 +305,7 @@
             status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" class="min-h-[36px] px-3 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Faire</button>`;
           }
           return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
-        }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente cette semaine.</p>';
+        }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente à faire en avance cette semaine (les tâches quotidiennes sont exclues).</p>';
       }
       return rows;
     }
@@ -5180,16 +5181,17 @@
     document.getElementById('btn-toggle-season')?.addEventListener('click', () => { state.seasonDecor = !state.seasonDecor; saveState(); applyComfortPrefs(); showToast(state.seasonDecor ? 'Ambiance saisonnière activée 🎨' : 'Ambiance saisonnière désactivée'); });
     document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
+    function closeWeekOccurrences() {
+      const m = document.getElementById('week-occurrences-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
     document.getElementById('btn-week-occurrence')?.addEventListener('click', () => {
-      const p = document.getElementById('week-occurrences-panel');
-      if (!p) return;
-      const showing = !p.classList.contains('hidden');
-      p.classList.toggle('hidden', showing);
-      if (!showing) {
-        renderWeekOccurrences();
-        if (p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      renderWeekOccurrences();
+      const m = document.getElementById('week-occurrences-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
     });
+    document.getElementById('week-occurrences-close')?.addEventListener('click', closeWeekOccurrences);
+    document.getElementById('week-occurrences-cancel')?.addEventListener('click', closeWeekOccurrences);
     document.getElementById('week-occurrences-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-occ-task]');
       if (!btn) return;

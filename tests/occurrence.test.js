@@ -121,14 +121,16 @@ const weeklyTask = {
         titles: rows.map((x) => x.t.title),
         noHugo: rows.every((x) => x.t.owner !== 'Hugo'),
         noOnce: rows.every((x) => x.t.recurrence !== 'once'),
+        noDaily: rows.every((x) => x.t.recurrence !== 'daily'),
       };
     })()
   `);
   assert(r.count > 0, 'La vue semaine doit contenir des taches');
   assert(r.noHugo, 'Les taches Hugo doivent etre exclues');
   assert(r.noOnce, 'Les taches ponctuelles doivent etre exclues');
+  assert(r.noDaily, 'Les taches quotidiennes doivent etre exclues');
   assert(r.titles.includes('Tache hebdo Papa'), 'La tache hebdo doit apparaitre');
-  assert(r.titles.includes('Tache quotidienne Maman'), 'La tache quotidienne doit apparaitre');
+  assert(!r.titles.includes('Tache quotidienne Maman'), 'La tache quotidienne doit etre exclue');
 }
 
 // Sans tache recurrente eligible, la vue est vide (etat vide).
