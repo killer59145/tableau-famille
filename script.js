@@ -270,36 +270,43 @@
     }
     function renderWeekOccurrences() {
       const listEl = document.getElementById('week-occurrences-list');
-      if (!listEl) return;
-      const isoToday = todayISO();
-      const base = parseISODateLocal(isoToday);
       const rows = [];
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-        const iso = isoFromDate(d);
-        (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
-          if (!isTaskRecurring(t)) return;
-          if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
-          if (!matchesRecurrenceOnDate(t, iso)) return;
-          rows.push({ t, iso });
-        });
-      }
-      rows.sort((a, b) => a.iso.localeCompare(b.iso));
-      listEl.innerHTML = rows.length ? rows.map(({ t, iso }) => {
-        const c = getTaskCompletions(t)[iso];
-        const adv = getAdvanceCompletion(t, iso);
-        const dateLabel = iso.split('-').reverse().join('/');
-        let status;
-        if (c) {
-          const when = adv ? ` <span class="text-[11px] text-slate-400">(en avance, fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))})</span>` : '';
-          status = `<span class="text-xs font-bold text-emerald-300">✓ ${escapeHtml(c.by)}${when}</span>`;
-        } else if (iso === isoToday && t.done) {
-          status = '<span class="text-xs font-bold text-emerald-300">✓ fait</span>';
-        } else {
-          status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" class="min-h-[36px] px-3 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Faire</button>`;
+      const isoToday = todayISO();
+      try {
+        const base = parseISODateLocal(isoToday);
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+          const iso = isoFromDate(d);
+          (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
+            if (!isTaskRecurring(t)) return;
+            if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
+            if (!matchesRecurrenceOnDate(t, iso)) return;
+            rows.push({ t, iso });
+          });
         }
-        return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
-      }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente cette semaine.</p>';
+        rows.sort((a, b) => a.iso.localeCompare(b.iso));
+      } catch (e) {
+        if (listEl) listEl.innerHTML = '<p class="text-xs text-rose-300">Impossible d\'afficher la semaine.</p>';
+        return rows;
+      }
+      if (listEl) {
+        listEl.innerHTML = rows.length ? rows.map(({ t, iso }) => {
+          const c = getTaskCompletions(t)[iso];
+          const adv = getAdvanceCompletion(t, iso);
+          const dateLabel = iso.split('-').reverse().join('/');
+          let status;
+          if (c) {
+            const when = adv ? ` <span class="text-[11px] text-slate-400">(en avance, fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))})</span>` : '';
+            status = `<span class="text-xs font-bold text-emerald-300">✓ ${escapeHtml(c.by)}${when}</span>`;
+          } else if (iso === isoToday && t.done) {
+            status = '<span class="text-xs font-bold text-emerald-300">✓ fait</span>';
+          } else {
+            status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" class="min-h-[36px] px-3 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Faire</button>`;
+          }
+          return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
+        }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente cette semaine.</p>';
+      }
+      return rows;
     }
     let pendingOccurrence = null;
     function openOccurrenceOwnerPicker(taskId, occurrenceIso) {
@@ -5178,7 +5185,10 @@
       if (!p) return;
       const showing = !p.classList.contains('hidden');
       p.classList.toggle('hidden', showing);
-      if (!showing) renderWeekOccurrences();
+      if (!showing) {
+        renderWeekOccurrences();
+        if (p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
     document.getElementById('week-occurrences-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-occ-task]');

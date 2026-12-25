@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v5-2)</title>
+  <title>Tableau de la Maison — Édition Nuit (v5-3)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1089,6 +1089,11 @@
     </main>
 
     <section id="tab-tasks" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div id="week-occurrences-panel" class="panel-card lg:col-span-12 p-4 sm:p-5 space-y-3 hidden">
+        <h2 class="font-display text-xl font-extrabold text-white">📅 Cette semaine</h2>
+        <p class="text-xs text-slate-400">Les tâches récurrentes des 7 prochains jours. Clique sur « Faire » pour la réaliser en avance : tu choisis qui l'a fait, et la récurrence continue normalement les semaines suivantes.</p>
+        <div id="week-occurrences-list" class="space-y-1"></div>
+      </div>
       <div class="panel-card lg:col-span-4 p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="font-display text-xl font-extrabold text-white">✓ Toutes les tâches</h2>
@@ -1145,11 +1150,6 @@
         </div>
         <div id="all-tasks-list" class="space-y-2 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
         <div id="missions-page" class="hidden space-y-2.5 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
-      </div>
-      <div id="week-occurrences-panel" class="panel-card lg:col-span-12 p-4 sm:p-5 space-y-3 hidden">
-        <h2 class="font-display text-xl font-extrabold text-white">📅 Cette semaine</h2>
-        <p class="text-xs text-slate-400">Les tâches récurrentes des 7 prochains jours. Clique sur « Faire » pour la réaliser en avance : tu choisis qui l'a fait, et la récurrence continue normalement les semaines suivantes.</p>
-        <div id="week-occurrences-list" class="space-y-1"></div>
       </div>
     </section>
 
@@ -1457,7 +1457,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v5.2</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v5.3</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1480,7 +1480,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v5.2</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v5.3</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
