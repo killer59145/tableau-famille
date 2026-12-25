@@ -651,11 +651,19 @@
       const plafonds = {};
       Object.entries(plafondsSrc).forEach(([k, v]) => { plafonds[String(k).slice(0, 30)] = num(v); });
       return {
-        abonnements: (Array.isArray(src.abonnements) ? src.abonnements : []).slice(0, 100).map((s, i) => ({
-          id: String((s && s.id) || `sub-${i}`),
-          nom: String((s && s.nom) || '').slice(0, 60),
-          montant: num(s && s.montant),
-        })),
+        abonnements: (Array.isArray(src.abonnements) ? src.abonnements : []).slice(0, 100).map((s, i) => {
+          const qui = String((s && s.qui) || 'Famille').slice(0, 40);
+          const type = s && s.type === 'personnelle' ? 'personnelle'
+            : s && s.type === 'familiale' ? 'familiale'
+            : (qui === 'Famille' ? 'familiale' : 'personnelle');
+          return {
+            id: String((s && s.id) || `sub-${i}`),
+            nom: String((s && s.nom) || '').slice(0, 60),
+            montant: num(s && s.montant),
+            qui,
+            type,
+          };
+        }),
         depenses: (Array.isArray(src.depenses) ? src.depenses : []).slice(0, 500).map((d, i) => {
           const qui = String((d && d.qui) || 'Famille').slice(0, 40);
           const type = d && d.type === 'personnelle' ? 'personnelle'
@@ -1949,9 +1957,15 @@
     function budgetSpentByPerson(budget, who, monthKey) {
       return budgetMonthDepenses(budget, monthKey).filter((d) => d.qui === who && (d.type || 'personnelle') === 'personnelle').reduce((a, d) => a + (Number(d.montant) || 0), 0);
     }
+    function budgetAbonnementsPersonnels(budget, who) {
+      return (budget.abonnements || []).filter((s) => s.qui === who && (s.type || 'familiale') === 'personnelle').reduce((a, s) => a + (Number(s.montant) || 0), 0);
+    }
+    function budgetPersonnelTotal(budget, who, monthKey) {
+      return budgetSpentByPerson(budget, who, monthKey) + budgetAbonnementsPersonnels(budget, who);
+    }
     function budgetPersonalOverspend(budget, who, monthKey) {
       const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
-      return plafond > 0 && budgetSpentByPerson(budget, who, monthKey) > plafond;
+      return plafond > 0 && budgetPersonnelTotal(budget, who, monthKey) > plafond;
     }
     // ---------- Analyses financières ----------
     function budgetShare(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
@@ -2010,7 +2024,7 @@
       const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
       persons.forEach((who) => {
         const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
-        check(`perso:${who}`, budgetAlertLevelFor(plafond, budgetSpentByPerson(budget, who, monthKey)), who, budgetSpentByPerson(budget, who, monthKey), plafond);
+        check(`perso:${who}`, budgetAlertLevelFor(plafond, budgetPersonnelTotal(budget, who, monthKey)), who, budgetPersonnelTotal(budget, who, monthKey), plafond);
       });
     }
     // ---------- Budget v2 : individualisation, filtres, mois, CSV ----------
@@ -2116,7 +2130,7 @@
         return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(c.label)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
       const personRows = owners.map((who) => {
-        const spent = budgetSpentByPerson(budget, who, monthKey);
+        const spent = budgetPersonnelTotal(budget, who, monthKey);
         const pct = budgetShare(spent, variables);
         return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
@@ -2140,7 +2154,7 @@
       }).join('');
       const personsHtml = owners.map((who) => {
         const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
-        const spent = budgetSpentByPerson(budget, who, monthKey);
+        const spent = budgetPersonnelTotal(budget, who, monthKey);
         const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
         const over = budgetPersonalOverspend(budget, who, monthKey);
         return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
@@ -2155,11 +2169,14 @@
           </div>
         </div>`;
       }).join('');
-      const subsHtml = (budget.abonnements || []).length ? budget.abonnements.map((s) => `
+      const subsHtml = (budget.abonnements || []).length ? budget.abonnements.map((s) => {
+        const typeLabel = s.type === 'personnelle' ? '👤 perso' : '🏠 famille';
+        return `
         <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
-          <span class="text-sm text-slate-200">${escapeHtml(s.nom)} <span class="text-slate-400">· ${fmtEUR(s.montant)}/mois</span></span>
+          <span class="text-sm text-slate-200">${escapeHtml(s.nom)} <span class="text-slate-400">· ${fmtEUR(s.montant)}/mois · ${typeLabel} · ${escapeHtml(s.qui || 'Famille')}</span></span>
           <button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-        </div>`).join('') : '<p class="text-xs text-slate-500 py-1">Aucun abonnement pour le moment.</p>';
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucun abonnement pour le moment.</p>';
       const expHtml = monthExp.length ? monthExp.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((d) => {
         const catLabel = budgetCatLabel(budget, d.categorie);
         const typeLabel = d.type === 'personnelle' ? '👤 perso' : '🏠 famille';
@@ -2246,10 +2263,17 @@
         </div>
         <div class="panel-card p-4 sm:p-5 space-y-3">
           <h3 class="font-display text-lg font-extrabold text-white">📌 Abonnements</h3>
-          <form id="budget-sub-form" class="space-y-2">
+          <form id="budget-sub-form" class="flex flex-col gap-2">
             <input id="budget-sub-name" placeholder="Nom (ex. Internet)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-            <div class="flex gap-2">
-              <input id="budget-sub-amount" type="number" min="0" step="0.01" placeholder="Montant €/mois" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="budget-sub-amount" type="number" min="0" step="0.01" placeholder="Montant €/mois" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+              <select id="budget-sub-type" aria-label="Type d'abonnement" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">
+                <option value="familiale">🏠 Familiale</option>
+                <option value="personnelle">👤 Personnelle</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="budget-sub-who" aria-label="Qui" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${['Famille', ...owners].map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}</select>
               <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
             </div>
           </form>
@@ -2307,7 +2331,11 @@
           const nom = String(document.getElementById('budget-sub-name').value || '').trim();
           const montant = Number(document.getElementById('budget-sub-amount').value) || 0;
           if (!nom || montant <= 0) { showToast('Nom et montant requis'); return; }
-          budget.abonnements.push({ id: `sub-${Date.now()}`, nom: nom.slice(0, 60), montant });
+          budget.abonnements.push({
+            id: `sub-${Date.now()}`, nom: nom.slice(0, 60), montant,
+            type: document.getElementById('budget-sub-type').value === 'personnelle' ? 'personnelle' : 'familiale',
+            qui: document.getElementById('budget-sub-who').value || 'Famille',
+          });
           saveState(); renderBudget(); showToast('✓ Abonnement ajouté');
         } else if (e.target.id === 'budget-expense-form') {
           const montant = Number(document.getElementById('budget-ex-amount').value) || 0;

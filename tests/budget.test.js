@@ -285,3 +285,52 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.c, 'familiale', 'Type explicite conservé');
   assertEqual(r.mamanPerso, 0, 'Dépense familiale exclue du budget personnel');
 }
+
+// Individualisation des abonnements : migration, totaux personnels, alertes.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const b = normalizeBudget({
+        abonnements: [
+          { id: 's1', nom: 'Internet', montant: 35 },
+          { id: 's2', nom: 'Mobile Maman', montant: 20, qui: 'Maman' },
+          { id: 's3', nom: 'Sport Papa', montant: 30, qui: 'Papa', type: 'personnelle' },
+          { id: 's4', nom: 'Stream famille', montant: 15, qui: 'Famille', type: 'familiale' },
+        ],
+        depenses: [
+          { id: 'e1', montant: 50, categorie: 'courses', date: mk + '-05', qui: 'Maman', type: 'personnelle' },
+          { id: 'e2', montant: 40, categorie: 'courses', date: mk + '-06', qui: 'Maman', type: 'familiale' },
+        ],
+        plafondsPersonnels: { Maman: 60, Papa: 25 },
+      }, '2026-01-15');
+      return {
+        t1: b.abonnements[0].type,
+        q1: b.abonnements[0].qui,
+        t2: b.abonnements[1].type,
+        t3: b.abonnements[2].type,
+        t4: b.abonnements[3].type,
+        abosMaman: budgetAbonnementsPersonnels(b, 'Maman'),
+        abosPapa: budgetAbonnementsPersonnels(b, 'Papa'),
+        totalMaman: budgetPersonnelTotal(b, 'Maman', mk),
+        totalPapa: budgetPersonnelTotal(b, 'Papa', mk),
+        overMaman: budgetPersonalOverspend(b, 'Maman', mk),
+        overPapa: budgetPersonalOverspend(b, 'Papa', mk),
+        fixes: budgetFixesTotal(b),
+      };
+    })()
+  `);
+  assertEqual(r.t1, 'familiale', 'Abonnement sans type ni qui -> familiale');
+  assertEqual(r.q1, 'Famille', 'Abonnement sans qui -> Famille');
+  assertEqual(r.t2, 'personnelle', 'Abonnement sans type mais qui Maman -> personnelle');
+  assertEqual(r.t3, 'personnelle', 'Type explicite personnelle conservé');
+  assertEqual(r.t4, 'familiale', 'Type explicite familiale conservé');
+  assertEqual(r.abosMaman, 20, 'Abos personnels Maman = 20 €');
+  assertEqual(r.abosPapa, 30, 'Abos personnels Papa = 30 €');
+  assertEqual(r.totalMaman, 70, 'Total personnel Maman = 50 € dépenses + 20 € abo');
+  assertEqual(r.totalPapa, 30, 'Total personnel Papa = 30 € abo (pas de dépenses)');
+  assert(r.overMaman === true, 'Maman 70/60 : dépassement détecté');
+  assert(r.overPapa === true, 'Papa 30/25 : dépassement détecté via abo personnel');
+  assertEqual(r.fixes, 100, 'Total charges fixes inchangé = 100 € (tous abos)');
+}
