@@ -2039,13 +2039,20 @@
       const base = total > 0
         ? `<circle cx="21" cy="21" r="${R}" fill="none" stroke="#1A2740" stroke-width="5"></circle>`
         : `<circle cx="21" cy="21" r="${R}" fill="none" stroke="#22314B" stroke-width="5"></circle>`;
-      return `<svg viewBox="0 0 42 42" width="180" role="img" aria-label="Repartition par categorie">${base}${segments}`
+      return `<svg viewBox="0 0 42 42" width="150" role="img" aria-label="Repartition par categorie">${base}${segments}`
         + `<text x="21" y="20.5" text-anchor="middle" font-size="4.2" font-weight="700" fill="#F8FAFC">${escapeHtml(centerLabel || fmtEUR(total))}</text>`
         + `<text x="21" y="25.5" text-anchor="middle" font-size="2.8" fill="#8CA0B8">Total</text></svg>`;
     }
     function budgetStatusBadge(level, label) {
       const cls = level === 'over' ? 'fin-badge-over' : level === 'warn' ? 'fin-badge-warn' : 'fin-badge-ok';
       return `<span class="fin-badge ${cls}">${escapeHtml(label)}</span>`;
+    }
+    function budgetPaginate(items, page, perPage) {
+      const list = Array.isArray(items) ? items : [];
+      const size = perPage > 0 ? perPage : 8;
+      const pages = Math.max(1, Math.ceil(list.length / size));
+      const current = Math.min(Math.max(0, Number(page) || 0), pages - 1);
+      return { items: list.slice(current * size, current * size + size), page: current, pages, total: list.length };
     }
     function budgetSavingsTotals(budget) {
       const objectifs = budget.objectifs || [];
@@ -2082,6 +2089,7 @@
     let budgetFilterQui = 'all';
     let budgetFilterCat = 'all';
     let budgetPage = 'overview';
+    const budgetPager = { depenses: 0, abonnements: 0, epargne: 0, plafonds: 0 };
     let budgetEditingId = null;
     const budgetAlerted = new Set();
     function budgetCategories(budget) {
@@ -2179,7 +2187,19 @@
       const alerts = budgetAlerts(budget, monthKey, owners);
       const byDateDesc = (a, b) => String(b.date).localeCompare(String(a.date));
       const sortedExp = monthExp.slice().sort(byDateDesc);
-      const recentExp = monthExpAll.slice().sort(byDateDesc).slice(0, 5);
+      const expPage = budgetPaginate(sortedExp, budgetPager.depenses, 8);
+      budgetPager.depenses = expPage.page;
+      const subsPage = budgetPaginate(budget.abonnements || [], budgetPager.abonnements, 8);
+      budgetPager.abonnements = subsPage.page;
+      const catsPage = budgetPaginate(cats, budgetPager.plafonds, 6);
+      budgetPager.plafonds = catsPage.page;
+      const objPage = budgetPaginate(budget.objectifs || [], budgetPager.epargne, 5);
+      budgetPager.epargne = objPage.page;
+      const pagerControls = (key, p) => p.pages <= 1 ? '' : `<div class="flex items-center justify-between gap-2" style="margin-top:8px">
+        <button type="button" data-budget-shift="${key}" data-delta="-1" aria-label="Page précédente" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
+        <span class="fin-muted text-xs">Page ${p.page + 1} / ${p.pages} · ${p.total} élément(s)</span>
+        <button type="button" data-budget-shift="${key}" data-delta="1" aria-label="Page suivante" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
+      </div>`;
       const catOptions = (selected) => cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
       const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
       const typeBadge = (t) => t === 'personnelle' ? budgetStatusBadge('warn', '👤 perso') : budgetStatusBadge('ok', '🏠 famille');
@@ -2195,7 +2215,7 @@
               <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
             </span></td>` : ''}
           </tr>`).join('')}</tbody></table>` : '<p class="fin-muted text-sm">Aucune dépense pour ce mois/filtre.</p>';
-      const subsTable = (budget.abonnements || []).length ? `<table class="fin-table"><thead><tr><th>Nom</th><th>Montant</th><th>Type</th><th>Qui</th><th></th></tr></thead><tbody>${budget.abonnements.map((s) => `<tr>
+      const subsTable = subsPage.total > 0 ? `<table class="fin-table"><thead><tr><th>Nom</th><th>Montant</th><th>Type</th><th>Qui</th><th></th></tr></thead><tbody>${subsPage.items.map((s) => `<tr>
             <td>${escapeHtml(s.nom)}</td>
             <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(s.montant)}/mois</td>
             <td>${typeBadge(s.type)}</td>
@@ -2212,7 +2232,7 @@
         const pct = budgetShare(spent, variables);
         return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
-      const plafondsHtml = cats.map((c) => {
+      const plafondsHtml = catsPage.items.map((c) => {
         const plafond = Number((budget.plafonds || {})[c.id]) || 0;
         const spent = budgetCategorySpent(budget, c.id, monthKey);
         const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
@@ -2246,7 +2266,7 @@
           </div>
         </div>`;
       }).join('');
-      const objectifsHtml = (budget.objectifs || []).length ? budget.objectifs.map((o) => {
+      const objectifsHtml = objPage.total > 0 ? objPage.items.map((o) => {
         const pct = o.cible > 0 ? Math.min(100, Math.round((o.epargne / o.cible) * 100)) : 0;
         const done = o.cible > 0 && o.epargne >= o.cible;
         return `<div class="py-2 border-b border-white/[0.06] last:border-0 space-y-1">
@@ -2304,30 +2324,30 @@
             </div>
           </form>`;
       const overviewPage = `
-        ${alertsCard}
-        <div class="grid grid-cols-2 gap-2">
-          ${kpiCard('Total du mois', fmtEUR(fixes + variables), true)}
-          ${kpiCard('Charges fixes', fmtEUR(fixes), false)}
-          ${kpiCard('Variables du mois', fmtEUR(variables), false)}
-          ${kpiCard('Épargne globale', `${savings.pct} %`, false)}
-        </div>
-        <div class="fin-card">
-          <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
-            <span class="fin-card-title">📈 Performance des dépenses (6 mois)</span>
-            ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
+        <div class="fin-overview">
+          <div class="fin-root">
+            <div class="grid grid-cols-2 gap-2">
+              ${kpiCard('Total du mois', fmtEUR(fixes + variables), true)}
+              ${kpiCard('Charges fixes', fmtEUR(fixes), false)}
+              ${kpiCard('Variables', fmtEUR(variables), false)}
+              ${kpiCard('Épargne', `${savings.pct} %`, false)}
+            </div>
+            ${alertsCard}
+            <div class="fin-card">${savingsBar}</div>
           </div>
-          ${budgetPerformanceSvg(months)}
-        </div>
-        <div class="fin-card">
-          <div class="fin-card-title" style="margin-bottom:8px">🍩 Répartition par catégorie · ${monthLabel}</div>
-          <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
-          <div style="margin-top:8px">${donutLegend}</div>
-        </div>
-        <div class="fin-card">
-          <div class="fin-card-title" style="margin-bottom:8px">🕒 Dernières dépenses · ${monthLabel}</div>
-          ${expTable(recentExp, false)}
-        </div>
-        <div class="fin-card">${savingsBar}</div>`;
+          <div class="fin-card">
+            <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
+              <span class="fin-card-title">📈 Performance (6 mois)</span>
+              ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
+            </div>
+            ${budgetPerformanceSvg(months)}
+          </div>
+          <div class="fin-card">
+            <div class="fin-card-title" style="margin-bottom:8px">🍩 Par catégorie · ${monthLabel}</div>
+            <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
+            <div style="margin-top:8px">${donutLegend}</div>
+          </div>
+        </div>`;
       const depensesPage = `
         <div class="fin-card">
           <div class="fin-card-title" style="margin-bottom:8px">➕ Nouvelle dépense</div>
@@ -2345,7 +2365,8 @@
             </select>
           </div>
           <div class="fin-card-title" style="margin-bottom:8px">🧾 Dépenses · ${monthLabel} (${sortedExp.length})</div>
-          ${expTable(sortedExp, true)}
+          ${expTable(expPage.items, true)}
+          ${pagerControls('depenses', expPage)}
         </div>`;
       const abonnementsPage = `
         <div class="fin-card">
@@ -2353,13 +2374,15 @@
           ${subFormHtml}
         </div>
         <div class="fin-card">
-          <div class="fin-card-title" style="margin-bottom:8px">🏠 Charges fixes · <span class="fin-gold">${fmtEUR(fixes)}/mois</span></div>
+          <div class="fin-card-title" style="margin-bottom:8px">🏠 Charges fixes · <span class="fin-gold">${fmtEUR(fixes)}/mois</span> (${subsPage.total})</div>
           ${subsTable}
+          ${pagerControls('abonnements', subsPage)}
         </div>`;
       const plafondsPage = `
         <div class="fin-card">
           <div class="fin-card-title" style="margin-bottom:8px">🎯 Plafonds par catégorie</div>
           ${plafondsHtml}
+          ${pagerControls('plafonds', catsPage)}
           <form id="budget-cat-form" class="flex gap-2 pt-2">
             <input id="budget-cat-name" placeholder="Nouvelle catégorie" class="w-full min-h-[40px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
             <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer">+</button>
@@ -2382,28 +2405,35 @@
         <div class="fin-card">
           <div class="fin-card-title" style="margin-bottom:8px">Objectifs d’épargne</div>
           ${objectifsHtml}
+          ${pagerControls('epargne', objPage)}
         </div>`;
       const analysesPage = `
-        <div class="fin-card">
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div><div class="fin-kpi-label">Mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(variables)}</div></div>
-            <div><div class="fin-kpi-label">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
-            <div><div class="fin-kpi-label">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
+        <div class="fin-cols-2">
+          <div class="fin-root">
+            <div class="fin-card">
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div><div class="fin-kpi-label">Mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(variables)}</div></div>
+                <div><div class="fin-kpi-label">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
+                <div><div class="fin-kpi-label">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
+              </div>
+            </div>
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">📈 Tendances (6 mois, dépenses variables)</div>
+              ${budgetTrendSvg(months)}
+            </div>
           </div>
-        </div>
-        <div class="fin-card">
-          <div class="fin-card-title" style="margin-bottom:8px">📈 Tendances (6 mois, dépenses variables)</div>
-          ${budgetTrendSvg(months)}
-        </div>
-        <div class="fin-card">
-          <div class="fin-card-title" style="margin-bottom:8px">Par catégorie · ${monthLabel}</div>
-          ${catRows}
-        </div>
-        <div class="fin-card">
-          <div class="fin-card-title" style="margin-bottom:8px">Par personne · ${monthLabel}</div>
-          ${personRows}
-        </div>
-        <div class="fin-card">${savingsBar}</div>`;
+          <div class="fin-root">
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">Par catégorie · ${monthLabel}</div>
+              ${catRows}
+            </div>
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">Par personne · ${monthLabel}</div>
+              ${personRows}
+            </div>
+            <div class="fin-card">${savingsBar}</div>
+          </div>
+        </div>`;
       const PAGES = [
         ['overview', '📊 Vue d’ensemble'],
         ['depenses', '🧾 Dépenses'],
@@ -2419,16 +2449,15 @@
           <div class="fin-hero">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <div class="fin-kpi-label">Centre financier</div>
-                <div class="fin-kpi-value fin-gold" style="font-size:20px">${monthLabel}</div>
-                <div class="fin-muted text-xs" style="margin-top:2px">${alerts.length ? `⚠️ ${alerts.length} alerte(s) ce mois-ci` : '✅ Aucune alerte ce mois-ci'}</div>
+                <div class="fin-kpi-label">Centre financier · ${monthLabel}</div>
+                <div class="fin-kpi-value fin-gold">${fmtEUR(fixes + variables)}</div>
               </div>
-              <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
-            </div>
-            <div class="flex items-center justify-between gap-2" style="margin-top:12px">
-              <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
-              <p class="fin-muted text-xs">Variables : ${fmtEUR(variables)}</p>
-              <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
+              <div class="flex items-center gap-2">
+                ${alerts.length ? budgetStatusBadge('over', `${alerts.length} alerte(s)`) : budgetStatusBadge('ok', '✅ OK')}
+                <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
+                <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
+                <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
+              </div>
             </div>
           </div>
           <div class="fin-nav">${PAGES.map(([id, label]) => `<button type="button" data-budget-page="${id}" class="fin-nav-btn${budgetPage === id ? ' fin-active' : ''}">${label}</button>`).join('')}</div>
@@ -2483,6 +2512,12 @@
       budgetSectionEl.addEventListener('click', (e) => {
         const pageBtn = e.target.closest('button[data-budget-page]');
         if (pageBtn) { budgetPage = pageBtn.dataset.budgetPage; renderBudget(); return; }
+        const shiftBtn = e.target.closest('button[data-budget-shift]');
+        if (shiftBtn) {
+          const key = shiftBtn.dataset.budgetShift;
+          if (key in budgetPager) budgetPager[key] = (budgetPager[key] || 0) + (Number(shiftBtn.dataset.delta) || 0);
+          renderBudget(); return;
+        }
         if (e.target.closest('button[data-budget-export]')) { downloadBudgetCSV(); return; }
         const monthBtn = e.target.closest('button[data-budget-month]');
         if (monthBtn) { budgetViewKey = budgetShiftMonth(budgetViewKey, Number(monthBtn.dataset.budgetMonth) || 0); renderBudget(); return; }
