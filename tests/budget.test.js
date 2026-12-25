@@ -534,3 +534,52 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.huge, 100, 'Tres grand depassement borne a 100 %');
   assertEqual(r.shareOver, 5000, 'budgetShare reste non borne pour les infos');
 }
+
+// v6.14 : rapport mensuel et analyses avec abonnements inclus.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const b = normalizeBudget({
+        abonnements: [{ id: 's1', nom: 'Internet', montant: 35 }],
+        depenses: [{ id: 'e1', montant: 80, categorie: 'courses', date: mk + '-01', qui: 'Papa' }],
+        plafonds: { courses: 50 },
+        objectifs: [{ id: 'o1', nom: 'Voyage', cible: 500, epargne: 100 }],
+      }, '2026-01-15');
+      const months = [{ key: mk, label: 'test', total: 0 }];
+      const text = buildMonthlyReportText(b, mk, 'decembre 2026');
+      const fileName = monthlyReportFileName(mk);
+      return {
+        withFixes: budgetMonthlyTotals(b, months, true)[0].total,
+        withoutFixes: budgetMonthlyTotals(b, months, false)[0].total,
+        fileOk: fileName.startsWith('tableau-famille-rapport-') && fileName.endsWith('.txt'),
+        hasTitle: text.includes('RAPPORT MENSUEL'),
+        hasLabel: text.includes('decembre 2026'),
+        hasTotal: text.includes('Total du mois'),
+        hasFixes: text.includes('Charges fixes'),
+        hasCat: text.includes('Courses'),
+        hasPerson: text.includes('Papa'),
+        hasSub: text.includes('Internet'),
+        hasAlert: text.includes('Alertes : 1'),
+        hasEpargne: text.includes('Épargne globale'),
+        hasProjection: text.includes('Fin de mois estimé'),
+        lines: text.split('\\n').length,
+      };
+    })()
+  `);
+  assertEqual(r.withFixes, 115, 'Avec abonnements : 80 + 35 = 115 €');
+  assertEqual(r.withoutFixes, 80, 'Sans abonnements : 80 €');
+  assert(r.fileOk === true, 'Nom de fichier du rapport correct');
+  assert(r.hasTitle === true, 'Rapport : titre present');
+  assert(r.hasLabel === true, 'Rapport : mois present');
+  assert(r.hasTotal === true, 'Rapport : total du mois');
+  assert(r.hasFixes === true, 'Rapport : charges fixes');
+  assert(r.hasCat === true, 'Rapport : categorie Courses');
+  assert(r.hasPerson === true, 'Rapport : personne Papa');
+  assert(r.hasSub === true, 'Rapport : abonnement Internet');
+  assert(r.hasAlert === true, 'Rapport : alerte plafond remontée');
+  assert(r.hasEpargne === true, 'Rapport : épargne globale');
+  assert(r.hasProjection === true, 'Rapport : projection de fin de mois');
+  assert(r.lines > 10, 'Rapport : plusieurs lignes de detail');
+}
