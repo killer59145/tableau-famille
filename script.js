@@ -270,36 +270,45 @@
     }
     function renderWeekOccurrences() {
       const listEl = document.getElementById('week-occurrences-list');
-      if (!listEl) return;
-      const isoToday = todayISO();
-      const base = parseISODateLocal(isoToday);
       const rows = [];
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-        const iso = isoFromDate(d);
-        (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
-          if (!isTaskRecurring(t)) return;
-          if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
-          if (!matchesRecurrenceOnDate(t, iso)) return;
-          rows.push({ t, iso });
-        });
-      }
-      rows.sort((a, b) => a.iso.localeCompare(b.iso));
-      listEl.innerHTML = rows.length ? rows.map(({ t, iso }) => {
-        const c = getTaskCompletions(t)[iso];
-        const adv = getAdvanceCompletion(t, iso);
-        const dateLabel = iso.split('-').reverse().join('/');
-        let status;
-        if (c) {
-          const when = adv ? ` <span class="text-[11px] text-slate-400">(en avance, fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))})</span>` : '';
-          status = `<span class="text-xs font-bold text-emerald-300">✓ ${escapeHtml(c.by)}${when}</span>`;
-        } else if (iso === isoToday && t.done) {
-          status = '<span class="text-xs font-bold text-emerald-300">✓ fait</span>';
-        } else {
-          status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" class="min-h-[36px] px-3 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Faire</button>`;
+      const isoToday = todayISO();
+      try {
+        const base = parseISODateLocal(isoToday);
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+          const iso = isoFromDate(d);
+          (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
+            if (!isTaskRecurring(t)) return;
+            if (t.recurrence === 'daily') return;
+            if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
+            if (!matchesRecurrenceOnDate(t, iso)) return;
+            rows.push({ t, iso });
+          });
         }
-        return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
-      }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente cette semaine.</p>';
+        rows.sort((a, b) => a.iso.localeCompare(b.iso));
+      } catch (e) {
+        if (listEl) listEl.innerHTML = '<p class="text-xs text-rose-300">Impossible d\'afficher la semaine.</p>';
+        return rows;
+      }
+      if (listEl) {
+        listEl.innerHTML = rows.length ? rows.map(({ t, iso }) => {
+          const c = getTaskCompletions(t)[iso];
+          const adv = getAdvanceCompletion(t, iso);
+          const dateLabel = iso.split('-').reverse().join('/');
+          let status;
+          const checkCircle = (on) => `<span class="w-9 h-9 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold ${on ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/30 text-transparent'}">✓</span>`;
+          if (c) {
+            const when = adv ? ' <span class="text-[11px] text-slate-400">(en avance)</span>' : '';
+            status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">${escapeHtml(c.by)} · fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))}${when}</span></span>`;
+          } else if (iso === isoToday && t.done) {
+            status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">fait</span></span>`;
+          } else {
+            status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" aria-label="Marquer comme fait" class="w-9 h-9 rounded-full border-2 border-white/30 shrink-0 flex items-center justify-center text-transparent hover:border-white/50 cursor-pointer">✓</button>`;
+          }
+          return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
+        }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente à faire en avance cette semaine (les tâches quotidiennes sont exclues).</p>';
+      }
+      return rows;
     }
     let pendingOccurrence = null;
     function openOccurrenceOwnerPicker(taskId, occurrenceIso) {
@@ -5173,13 +5182,17 @@
     document.getElementById('btn-toggle-season')?.addEventListener('click', () => { state.seasonDecor = !state.seasonDecor; saveState(); applyComfortPrefs(); showToast(state.seasonDecor ? 'Ambiance saisonnière activée 🎨' : 'Ambiance saisonnière désactivée'); });
     document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
+    function closeWeekOccurrences() {
+      const m = document.getElementById('week-occurrences-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
     document.getElementById('btn-week-occurrence')?.addEventListener('click', () => {
-      const p = document.getElementById('week-occurrences-panel');
-      if (!p) return;
-      const showing = !p.classList.contains('hidden');
-      p.classList.toggle('hidden', showing);
-      if (!showing) renderWeekOccurrences();
+      renderWeekOccurrences();
+      const m = document.getElementById('week-occurrences-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
     });
+    document.getElementById('week-occurrences-close')?.addEventListener('click', closeWeekOccurrences);
+    document.getElementById('week-occurrences-cancel')?.addEventListener('click', closeWeekOccurrences);
     document.getElementById('week-occurrences-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-occ-task]');
       if (!btn) return;

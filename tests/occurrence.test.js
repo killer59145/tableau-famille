@@ -5,7 +5,7 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
 
 const weeklyTask = {
   id: 'wc-1', title: 'Nettoyer les WC', owner: 'Maman', moment: 'jour',
-  recurrence: 'weekly', done: false, createdDate: '2026-01-01',
+  recurrence: 'weekly_interval', intervalWeeks: 1, done: false, createdDate: '2026-01-01',
 };
 
 // Completion en avance : enregistrement qui/quand + occurrence.done.
@@ -102,4 +102,45 @@ const weeklyTask = {
   assert(r.valid, 'La completion valide doit être conservée à l\'import');
   assert(r.invalidDropped, 'La completion avec clé invalide doit être rejetée');
   assertEqual(r.by, 'Papa', 'La personne doit être conservée à l\'import');
+}
+
+// La vue « Cette semaine » liste les taches recurrentes (hors Hugo et ponctuelles).
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      state.tasks = [
+        { id: 'w1', title: 'Tache hebdo Papa', owner: 'Papa', recurrence: 'weekly_interval', intervalWeeks: 1, done: false, createdDate: todayISO() },
+        { id: 'd1', title: 'Tache quotidienne Maman', owner: 'Maman', recurrence: 'daily', done: false, createdDate: todayISO() },
+        { id: 'o1', title: 'Tache ponctuelle', owner: 'Famille', recurrence: 'once', done: false, createdDate: todayISO() },
+        { id: 'h1', title: 'Tache Hugo', owner: 'Hugo', recurrence: 'daily', done: false, createdDate: todayISO() },
+      ];
+      const rows = renderWeekOccurrences();
+      return {
+        count: rows.length,
+        titles: rows.map((x) => x.t.title),
+        noHugo: rows.every((x) => x.t.owner !== 'Hugo'),
+        noOnce: rows.every((x) => x.t.recurrence !== 'once'),
+        noDaily: rows.every((x) => x.t.recurrence !== 'daily'),
+      };
+    })()
+  `);
+  assert(r.count > 0, 'La vue semaine doit contenir des taches');
+  assert(r.noHugo, 'Les taches Hugo doivent etre exclues');
+  assert(r.noOnce, 'Les taches ponctuelles doivent etre exclues');
+  assert(r.noDaily, 'Les taches quotidiennes doivent etre exclues');
+  assert(r.titles.includes('Tache hebdo Papa'), 'La tache hebdo doit apparaitre');
+  assert(!r.titles.includes('Tache quotidienne Maman'), 'La tache quotidienne doit etre exclue');
+}
+
+// Sans tache recurrente eligible, la vue est vide (etat vide).
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      state.tasks = [{ id: 'o1', title: 'Ponctuelle', owner: 'Famille', recurrence: 'once', done: false, createdDate: todayISO() }];
+      return renderWeekOccurrences().length;
+    })()
+  `);
+  assertEqual(r, 0, 'Aucune tache eligible = vue vide');
 }
