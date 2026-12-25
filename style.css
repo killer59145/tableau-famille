@@ -2746,10 +2746,3 @@
   .fin-cols-2 { grid-template-columns: 1fr 1fr; align-items: start; }
 }
 
-/* v6.8 : tour de controle finances, bandeau KPI compact */
-.fin-kpi-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-@media (min-width: 900px) {
-  .fin-kpi-strip { grid-template-columns: repeat(5, 1fr); }
-}
-.fin-kpi-strip .fin-card { padding: 10px; }
-.fin-kpi-strip .fin-kpi-value { font-size: 18px; }
