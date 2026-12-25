@@ -369,6 +369,7 @@
       soundEnabled: true,
       textSize: 'normal',
       highContrast: false,
+      seasonDecor: true,
       accentColor: 'teal',
       ssDelayMin: 5,
       ssBrightness: 'mid',
@@ -566,6 +567,7 @@
         backupEncryption: Boolean(parsed.backupEncryption),
         textSize: ['normal', 'large', 'xlarge'].includes(parsed.textSize) ? parsed.textSize : 'normal',
         highContrast: Boolean(parsed.highContrast),
+        seasonDecor: parsed.seasonDecor !== false,
         accentColor: ['teal', 'rose', 'amber'].includes(parsed.accentColor) ? parsed.accentColor : 'teal',
         customMembers: normalizeCustomMembers(parsed.customMembers),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
@@ -717,6 +719,32 @@
       root.classList.toggle('high-contrast', Boolean(state.highContrast));
       root.setAttribute('data-accent', state.accentColor || 'teal');
       syncComfortSettingsUI();
+      renderSeasonDecor();
+    }
+
+    const SEASON_ICONS = { hiver: '❄️', printemps: '🌸', ete: '☀️', automne: '🍂' };
+    function currentSeason(date = new Date()) {
+      const m = date.getMonth();
+      if (m >= 2 && m <= 4) return 'printemps';
+      if (m >= 5 && m <= 7) return 'ete';
+      if (m >= 8 && m <= 10) return 'automne';
+      return 'hiver';
+    }
+    function renderSeasonDecor() {
+      const box = document.getElementById('season-decor');
+      if (!box) return 0;
+      box.textContent = '';
+      if (!state.seasonDecor) return 0;
+      const icon = SEASON_ICONS[currentSeason()] || '❄️';
+      for (let i = 0; i < 10; i++) {
+        const s = document.createElement('span');
+        s.textContent = icon;
+        s.style.left = `${(i * 97) % 100}%`;
+        s.style.animationDuration = `${12 + (i % 5) * 4}s`;
+        s.style.animationDelay = `${(i % 6) * 3}s`;
+        box.appendChild(s);
+      }
+      return 10;
     }
 
     function syncComfortSettingsUI() {
@@ -731,6 +759,11 @@
       if (hcBtn) {
         hcBtn.textContent = state.highContrast ? 'Actif ✓' : 'Désactivé';
         hcBtn.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.highContrast ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
+      }
+      const seasonBtn = document.getElementById('btn-toggle-season');
+      if (seasonBtn) {
+        seasonBtn.textContent = state.seasonDecor ? 'Activé ✓' : 'Désactivé';
+        seasonBtn.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.seasonDecor ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
       }
       document.querySelectorAll('[data-accent-choice]').forEach((btn) => {
         const active = btn.getAttribute('data-accent-choice') === (state.accentColor || 'teal');
@@ -5035,6 +5068,7 @@
     document.getElementById('btn-test-reminder-sound').addEventListener('click', () => playReminderChime(true));
     document.getElementById('cfg-text-size').addEventListener('change', (e) => { state.textSize = e.target.value; saveState(); applyComfortPrefs(); });
     document.getElementById('btn-toggle-contrast').addEventListener('click', () => { state.highContrast = !state.highContrast; saveState(); applyComfortPrefs(); });
+    document.getElementById('btn-toggle-season')?.addEventListener('click', () => { state.seasonDecor = !state.seasonDecor; saveState(); applyComfortPrefs(); showToast(state.seasonDecor ? 'Ambiance saisonnière activée 🎨' : 'Ambiance saisonnière désactivée'); });
     document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
     document.getElementById('btn-export-json').addEventListener('click', () => downloadBackup());
