@@ -2011,6 +2011,42 @@
       }).join('');
       return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Tendances des dépenses variables">${bars}</svg>`;
     }
+    function budgetPerformanceSvg(months) {
+      const w = 600, h = 200, padX = 34, padTop = 24, padBottom = 30;
+      const max = Math.max(1, ...months.map((m) => m.total));
+      const n = months.length;
+      const x = (i) => padX + (n <= 1 ? 0 : (i * (w - 2 * padX)) / (n - 1));
+      const y = (v) => padTop + (h - padTop - padBottom) * (1 - v / max);
+      const pts = months.map((m, i) => `${x(i).toFixed(1)},${y(m.total).toFixed(1)}`).join(' ');
+      const area = `${padX},${h - padBottom} ${pts} ${x(n - 1).toFixed(1)},${h - padBottom}`;
+      const dots = months.map((m, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(m.total).toFixed(1)}" r="4" fill="#E7B958"></circle>`
+        + `<text x="${x(i).toFixed(1)}" y="${(y(m.total) - 10).toFixed(1)}" text-anchor="middle" font-size="11" fill="#F8FAFC">${Math.round(m.total)}</text>`
+        + `<text x="${x(i).toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="11" fill="#8CA0B8">${escapeHtml(m.label)}</text>`).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Performance des depenses sur 6 mois"><defs><linearGradient id="finArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#E7B958" stop-opacity="0.35"></stop><stop offset="100%" stop-color="#E7B958" stop-opacity="0.02"></stop></linearGradient></defs>`
+        + `<polygon points="${area}" fill="url(#finArea)"></polygon><polyline points="${pts}" fill="none" stroke="#E7B958" stroke-width="2.5"></polyline>${dots}</svg>`;
+    }
+    function budgetDonutSvg(items, centerLabel) {
+      const list = (items || []).map((i) => ({ label: String(i.label || ''), value: Number(i.value) || 0, color: i.color || '#94A3B8' }));
+      const total = list.reduce((a, i) => a + i.value, 0);
+      const R = 15.9155;
+      let offset = 0;
+      const segments = total > 0 ? list.filter((i) => i.value > 0).map((i) => {
+        const pct = (i.value / total) * 100;
+        const seg = `<circle cx="21" cy="21" r="${R}" fill="none" stroke="${i.color}" stroke-width="5" stroke-dasharray="${pct.toFixed(2)} ${(100 - pct).toFixed(2)}" stroke-dashoffset="${(25 - offset).toFixed(2)}"></circle>`;
+        offset += pct;
+        return seg;
+      }).join('') : '';
+      const base = total > 0
+        ? `<circle cx="21" cy="21" r="${R}" fill="none" stroke="#1A2740" stroke-width="5"></circle>`
+        : `<circle cx="21" cy="21" r="${R}" fill="none" stroke="#22314B" stroke-width="5"></circle>`;
+      return `<svg viewBox="0 0 42 42" width="180" role="img" aria-label="Repartition par categorie">${base}${segments}`
+        + `<text x="21" y="20.5" text-anchor="middle" font-size="4.2" font-weight="700" fill="#F8FAFC">${escapeHtml(centerLabel || fmtEUR(total))}</text>`
+        + `<text x="21" y="25.5" text-anchor="middle" font-size="2.8" fill="#8CA0B8">Total</text></svg>`;
+    }
+    function budgetStatusBadge(level, label) {
+      const cls = level === 'over' ? 'fin-badge-over' : level === 'warn' ? 'fin-badge-warn' : 'fin-badge-ok';
+      return `<span class="fin-badge ${cls}">${escapeHtml(label)}</span>`;
+    }
     function budgetSavingsTotals(budget) {
       const objectifs = budget.objectifs || [];
       const cible = objectifs.reduce((a, o) => a + (Number(o.cible) || 0), 0);
@@ -2045,7 +2081,7 @@
     let budgetViewKey = budgetMonthKey();
     let budgetFilterQui = 'all';
     let budgetFilterCat = 'all';
-    const budgetSectionState = {};
+    let budgetPage = 'overview';
     let budgetEditingId = null;
     const budgetAlerted = new Set();
     function budgetCategories(budget) {
@@ -2139,17 +2175,43 @@
       const months = budgetMonthlyTotals(budget, budgetLastMonths(6, monthKey));
       const avg6 = months.length ? Math.round(months.reduce((a, m) => a + m.total, 0) / months.length) : 0;
       const maxMonth = months.reduce((a, m) => (m.total > a.total ? m : a), months[0] || { total: 0, label: '' });
+      const savings = budgetSavingsTotals(budget);
+      const alerts = budgetAlerts(budget, monthKey, owners);
+      const byDateDesc = (a, b) => String(b.date).localeCompare(String(a.date));
+      const sortedExp = monthExp.slice().sort(byDateDesc);
+      const recentExp = monthExpAll.slice().sort(byDateDesc).slice(0, 5);
+      const catOptions = (selected) => cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
+      const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
+      const typeBadge = (t) => t === 'personnelle' ? budgetStatusBadge('warn', '👤 perso') : budgetStatusBadge('ok', '🏠 famille');
+      const kpiCard = (label, value, gold) => `<div class="fin-card"><div class="fin-kpi-label">${label}</div><div class="fin-kpi-value${gold ? ' fin-gold' : ''}">${value}</div></div>`;
+      const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr>
+            <td class="fin-muted" style="white-space:nowrap">${escapeHtml(String(d.date).split('-').reverse().join('/'))}</td>
+            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}</td>
+            <td>${escapeHtml(d.qui)}</td>
+            <td>${typeBadge(d.type)}</td>
+            <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</td>
+            ${withActions ? `<td><span class="flex gap-1">
+              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
+              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+            </span></td>` : ''}
+          </tr>`).join('')}</tbody></table>` : '<p class="fin-muted text-sm">Aucune dépense pour ce mois/filtre.</p>';
+      const subsTable = (budget.abonnements || []).length ? `<table class="fin-table"><thead><tr><th>Nom</th><th>Montant</th><th>Type</th><th>Qui</th><th></th></tr></thead><tbody>${budget.abonnements.map((s) => `<tr>
+            <td>${escapeHtml(s.nom)}</td>
+            <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(s.montant)}/mois</td>
+            <td>${typeBadge(s.type)}</td>
+            <td>${escapeHtml(s.qui || 'Famille')}</td>
+            <td><button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button></td>
+          </tr>`).join('')}</tbody></table>` : '<p class="fin-muted text-sm">Aucun abonnement pour le moment.</p>';
       const catRows = cats.map((c) => {
         const spent = budgetCategorySpent(budget, c.id, monthKey);
         const pct = budgetShare(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(c.label)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(c.label)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
       const personRows = owners.map((who) => {
         const spent = budgetPersonnelTotal(budget, who, monthKey);
         const pct = budgetShare(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
-      const savings = budgetSavingsTotals(budget);
       const plafondsHtml = cats.map((c) => {
         const plafond = Number((budget.plafonds || {})[c.id]) || 0;
         const spent = budgetCategorySpent(budget, c.id, monthKey);
@@ -2158,11 +2220,11 @@
         return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-bold text-white">${escapeHtml(c.label)}</span>
-            <span class="text-xs ${over ? 'text-rose-300' : 'text-slate-400'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
+            <span class="text-xs ${over ? 'text-rose-300' : 'fin-muted'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
           </div>
           ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
           <div class="flex items-center gap-2 mt-1">
-            <label class="text-xs text-slate-400" for="budget-plafond-${escapeHtml(c.id)}">Plafond €/mois</label>
+            <label class="text-xs fin-muted" for="budget-plafond-${escapeHtml(c.id)}">Plafond €/mois</label>
             <input id="budget-plafond-${escapeHtml(c.id)}" data-budget-plafond="${escapeHtml(c.id)}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
           </div>
         </div>`;
@@ -2175,43 +2237,22 @@
         return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-bold text-white">${escapeHtml(who)}</span>
-            <span class="text-xs ${over ? 'text-rose-300' : 'text-slate-400'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
+            <span class="text-xs ${over ? 'text-rose-300' : 'fin-muted'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
           </div>
           ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
           <div class="flex items-center gap-2 mt-1">
-            <label class="text-xs text-slate-400" for="budget-plafond-perso-${escapeHtml(who)}">Budget perso €/mois</label>
+            <label class="text-xs fin-muted" for="budget-plafond-perso-${escapeHtml(who)}">Budget perso €/mois</label>
             <input id="budget-plafond-perso-${escapeHtml(who)}" data-budget-plafond-personnel="${escapeHtml(who)}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
           </div>
         </div>`;
       }).join('');
-      const subsHtml = (budget.abonnements || []).length ? budget.abonnements.map((s) => {
-        const typeLabel = s.type === 'personnelle' ? '👤 perso' : '🏠 famille';
-        return `
-        <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
-          <span class="text-sm text-slate-200">${escapeHtml(s.nom)} <span class="text-slate-400">· ${fmtEUR(s.montant)}/mois · ${typeLabel} · ${escapeHtml(s.qui || 'Famille')}</span></span>
-          <button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-        </div>`;
-      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucun abonnement pour le moment.</p>';
-      const expHtml = monthExp.length ? monthExp.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((d) => {
-        const catLabel = budgetCatLabel(budget, d.categorie);
-        const typeLabel = d.type === 'personnelle' ? '👤 perso' : '🏠 famille';
-        return `<div class="py-1.5 border-b border-white/[0.06] last:border-0 space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-sm text-slate-200">${fmtEUR(d.montant)} <span class="text-slate-400">· ${escapeHtml(catLabel)} · ${typeLabel} · ${escapeHtml(String(d.date).split('-').reverse().join('/'))} · ${escapeHtml(d.qui)}${d.note ? ` · ${escapeHtml(d.note)}` : ''}</span></span>
-            <span class="flex gap-1 shrink-0">
-              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
-              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-            </span>
-          </div>
-        </div>`;
-      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune dépense pour ce mois/filtre.</p>';
       const objectifsHtml = (budget.objectifs || []).length ? budget.objectifs.map((o) => {
         const pct = o.cible > 0 ? Math.min(100, Math.round((o.epargne / o.cible) * 100)) : 0;
         const done = o.cible > 0 && o.epargne >= o.cible;
         return `<div class="py-2 border-b border-white/[0.06] last:border-0 space-y-1">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-bold text-white">${escapeHtml(o.nom)} ${done ? '🎉' : ''}</span>
-            <span class="text-xs text-slate-400">${fmtEUR(o.epargne)} / ${fmtEUR(o.cible)}</span>
+            <span class="fin-muted text-xs">${fmtEUR(o.epargne)} / ${fmtEUR(o.cible)}</span>
           </div>
           <div class="h-2 rounded-full bg-white/10"><div class="h-2 rounded-full ${done ? 'bg-emerald-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>
           <div class="flex items-center gap-2 mt-1">
@@ -2220,57 +2261,32 @@
             <button type="button" data-objectif-del="${escapeHtml(o.id)}" class="min-h-[40px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
           </div>
         </div>`;
-      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucun objectif d’épargne pour le moment.</p>';
-      const catOptions = (selected) => cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
-      const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
-      const alerts = budgetAlerts(budget, monthKey, owners);
-      const widgetCard = (icon, label, value, color) => `<div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">${icon} ${label}</div><div class="text-lg font-extrabold ${color}">${value}</div></div>`;
-      const detailsCard = (id, title, body) => `<details class="panel-card p-4 sm:p-5" data-budget-section="${id}"${budgetSectionState[id] ? ' open' : ''}><summary class="cursor-pointer font-display text-lg font-extrabold text-white">${title}</summary><div class="mt-3 space-y-3">${body}</div></details>`;
+      }).join('') : '<p class="fin-muted text-sm">Aucun objectif d’épargne pour le moment.</p>';
+      const savingsBar = `<div><div class="flex items-center justify-between text-xs"><span class="fin-muted">Épargne globale</span><span class="fin-gold" style="font-weight:700">${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} · ${savings.pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-emerald-500" style="width:${savings.pct}%"></div></div></div>`;
+      const alertsCard = `<div class="fin-card">${alerts.length
+        ? `<div class="fin-card-title" style="color:#FB7185;margin-bottom:6px">⚠️ Alertes du mois</div>${alerts.map((a) => `<p class="text-sm py-1" style="color:#FB7185">• ${escapeHtml(a.label)} : ${fmtEUR(a.spent)} / ${fmtEUR(a.plafond)} ${budgetStatusBadge('over', 'plafond dépassé')}</p>`).join('')}`
+        : `<div class="flex items-center gap-2">${budgetStatusBadge('ok', '✅ Tout est sous contrôle')}<span class="fin-muted text-xs">Aucun dépassement de plafond ce mois-ci.</span></div>`}</div>`;
+      const donutColors = ['#E7B958', '#2DD4BF', '#60A5FA', '#F472B6', '#A78BFA', '#34D399', '#FBBF24', '#94A3B8'];
+      const donutItems = cats.map((c, i) => ({ label: c.label, value: budgetCategorySpent(budget, c.id, monthKey), color: donutColors[i % donutColors.length] }));
+      const donutLegend = donutItems.map((i) => `<div class="flex items-center justify-between gap-2 py-1"><span class="text-sm text-slate-200"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${i.color};margin-right:6px"></span>${escapeHtml(i.label)}</span><span class="fin-muted text-xs">${fmtEUR(i.value)} · ${budgetShare(i.value, variables)} %</span></div>`).join('');
       const expenseFormHtml = `
           <form id="budget-expense-form" class="flex flex-col gap-2">
             <div class="grid grid-cols-2 gap-2">
               <input id="budget-ex-amount" type="number" min="0" step="0.01" placeholder="Montant €" required class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-              <select id="budget-ex-category" aria-label="Catégorie">${catOptions('courses')}</select>
+              <select id="budget-ex-category" aria-label="Catégorie" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${catOptions('courses')}</select>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <select id="budget-ex-type" aria-label="Type de dépense">
+              <select id="budget-ex-type" aria-label="Type de dépense" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">
                 <option value="personnelle">👤 Personnelle</option>
                 <option value="familiale">🏠 Familiale</option>
               </select>
-              <select id="budget-ex-who" aria-label="Qui">${ownerOptions('Papa')}</select>
+              <select id="budget-ex-who" aria-label="Qui" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${ownerOptions('Papa')}</select>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <input id="budget-ex-date" type="date" value="${todayISO()}" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
               <input id="budget-ex-note" placeholder="Note (optionnel)" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             </div>
             <button type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter la dépense</button>
-          </form>`;
-      const analysesHtml = `
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(variables)}</div></div>
-            <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
-            <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-slate-400 mb-1">Tendances (6 mois, dépenses variables)</div>
-            ${budgetTrendSvg(months)}
-          </div>
-          <div>
-            <div class="text-xs font-bold text-slate-400 mb-1">Par catégorie (${monthLabel})</div>
-            ${catRows}
-          </div>
-          <div>
-            <div class="text-xs font-bold text-slate-400 mb-1">Par personne (${monthLabel})</div>
-            ${personRows}
-          </div>
-          <div>
-            <div class="flex items-center justify-between text-xs"><span class="text-slate-400">Épargne globale</span><span class="text-slate-200 font-bold">${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} · ${savings.pct} %</span></div>
-            <div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-emerald-500" style="width:${savings.pct}%"></div></div>
-          </div>`;
-      const plafondsBodyHtml = `${plafondsHtml}
-          <form id="budget-cat-form" class="flex gap-2 pt-2">
-            <input id="budget-cat-name" placeholder="Nouvelle catégorie" class="w-full min-h-[40px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
-            <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer">+</button>
           </form>`;
       const subFormHtml = `
           <form id="budget-sub-form" class="flex flex-col gap-2">
@@ -2286,10 +2302,39 @@
               <select id="budget-sub-who" aria-label="Qui" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${['Famille', ...owners].map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}</select>
               <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
             </div>
-          </form>
-          <div>${subsHtml}</div>`;
-      const depensesBodyHtml = `
-          <div class="grid grid-cols-2 gap-2">
+          </form>`;
+      const overviewPage = `
+        ${alertsCard}
+        <div class="grid grid-cols-2 gap-2">
+          ${kpiCard('Total du mois', fmtEUR(fixes + variables), true)}
+          ${kpiCard('Charges fixes', fmtEUR(fixes), false)}
+          ${kpiCard('Variables du mois', fmtEUR(variables), false)}
+          ${kpiCard('Épargne globale', `${savings.pct} %`, false)}
+        </div>
+        <div class="fin-card">
+          <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
+            <span class="fin-card-title">📈 Performance des dépenses (6 mois)</span>
+            ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
+          </div>
+          ${budgetPerformanceSvg(months)}
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">🍩 Répartition par catégorie · ${monthLabel}</div>
+          <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
+          <div style="margin-top:8px">${donutLegend}</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">🕒 Dernières dépenses · ${monthLabel}</div>
+          ${expTable(recentExp, false)}
+        </div>
+        <div class="fin-card">${savingsBar}</div>`;
+      const depensesPage = `
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">➕ Nouvelle dépense</div>
+          ${expenseFormHtml}
+        </div>
+        <div class="fin-card">
+          <div class="grid grid-cols-2 gap-2" style="margin-bottom:10px">
             <select data-budget-filter-qui aria-label="Filtrer par personne" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
               <option value="all">Toutes les personnes</option>
               ${owners.map((o) => `<option value="${escapeHtml(o)}"${o === budgetFilterQui ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}
@@ -2299,52 +2344,100 @@
               ${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === budgetFilterCat ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
             </select>
           </div>
-          <div>${expHtml}</div>`;
-      const objectifsBodyHtml = `
+          <div class="fin-card-title" style="margin-bottom:8px">🧾 Dépenses · ${monthLabel} (${sortedExp.length})</div>
+          ${expTable(sortedExp, true)}
+        </div>`;
+      const abonnementsPage = `
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">📌 Ajouter un abonnement</div>
+          ${subFormHtml}
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">🏠 Charges fixes · <span class="fin-gold">${fmtEUR(fixes)}/mois</span></div>
+          ${subsTable}
+        </div>`;
+      const plafondsPage = `
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">🎯 Plafonds par catégorie</div>
+          ${plafondsHtml}
+          <form id="budget-cat-form" class="flex gap-2 pt-2">
+            <input id="budget-cat-name" placeholder="Nouvelle catégorie" class="w-full min-h-[40px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
+            <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer">+</button>
+          </form>
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">👤 Plafonds personnels</div>
+          ${personsHtml}
+        </div>`;
+      const epargnePage = `
+        <div class="fin-card">${savingsBar}</div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">💎 Nouvel objectif</div>
           <form id="budget-objective-form" class="flex gap-2">
             <input id="budget-obj-name" placeholder="Objectif (ex. Investissement)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             <input id="budget-obj-target" type="number" min="0" step="1" placeholder="Objectif €" class="w-24 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">+</button>
           </form>
-          <div>${objectifsHtml}</div>`;
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">Objectifs d’épargne</div>
+          ${objectifsHtml}
+        </div>`;
+      const analysesPage = `
+        <div class="fin-card">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div><div class="fin-kpi-label">Mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(variables)}</div></div>
+            <div><div class="fin-kpi-label">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
+            <div><div class="fin-kpi-label">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
+          </div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">📈 Tendances (6 mois, dépenses variables)</div>
+          ${budgetTrendSvg(months)}
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">Par catégorie · ${monthLabel}</div>
+          ${catRows}
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-title" style="margin-bottom:8px">Par personne · ${monthLabel}</div>
+          ${personRows}
+        </div>
+        <div class="fin-card">${savingsBar}</div>`;
+      const PAGES = [
+        ['overview', '📊 Vue d’ensemble'],
+        ['depenses', '🧾 Dépenses'],
+        ['abonnements', '📌 Abonnements'],
+        ['plafonds', '🎯 Plafonds'],
+        ['epargne', '💎 Épargne'],
+        ['analyses', '📈 Analyses'],
+      ];
+      const pages = { overview: overviewPage, depenses: depensesPage, abonnements: abonnementsPage, plafonds: plafondsPage, epargne: epargnePage, analyses: analysesPage };
+      if (!pages[budgetPage]) budgetPage = 'overview';
       section.innerHTML = `
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
-            <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
+        <div class="fin-root">
+          <div class="fin-hero">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="fin-kpi-label">Centre financier</div>
+                <div class="fin-kpi-value fin-gold" style="font-size:20px">${monthLabel}</div>
+                <div class="fin-muted text-xs" style="margin-top:2px">${alerts.length ? `⚠️ ${alerts.length} alerte(s) ce mois-ci` : '✅ Aucune alerte ce mois-ci'}</div>
+              </div>
+              <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
+            </div>
+            <div class="flex items-center justify-between gap-2" style="margin-top:12px">
+              <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
+              <p class="fin-muted text-xs">Variables : ${fmtEUR(variables)}</p>
+              <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
+            </div>
           </div>
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
-            <p class="text-xs text-slate-400">${monthLabel}</p>
-            <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            ${widgetCard('💳', 'Total du mois', fmtEUR(fixes + variables), 'text-teal-300')}
-            ${widgetCard('🏠', 'Charges fixes', fmtEUR(fixes), 'text-white')}
-            ${widgetCard('🛒', 'Variables du mois', fmtEUR(variables), 'text-white')}
-            ${widgetCard('🎯', 'Épargne globale', `${savings.pct} %`, 'text-white')}
-          </div>
-        </div>
-        <div class="panel-card p-4 sm:p-5">
-          ${alerts.length ? `<h3 class="font-display text-lg font-extrabold text-rose-300 mb-2">⚠️ Alertes du mois</h3>${alerts.map((a) => `<p class="text-sm text-rose-300 py-1">• ${escapeHtml(a.label)} : ${fmtEUR(a.spent)} / ${fmtEUR(a.plafond)} (plafond dépassé)</p>`).join('')}` : '<p class="text-sm font-bold text-teal-300">✅ Aucun dépassement de plafond ce mois-ci.</p>'}
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">➕ Nouvelle dépense</h3>
-          ${expenseFormHtml}
-        </div>
-        ${detailsCard('analyses', '📈 Analyses financières', analysesHtml)}
-        ${detailsCard('plafonds', '🎯 Plafonds & catégories', plafondsBodyHtml)}
-        ${detailsCard('personnes', '👤 Par personne', personsHtml)}
-        ${detailsCard('abonnements', `📌 Abonnements (${(budget.abonnements || []).length})`, subFormHtml)}
-        ${detailsCard('depenses', `🧾 Dépenses (${monthExpAll.length}) · ${fmtEUR(variables)}`, depensesBodyHtml)}
-        ${detailsCard('epargne', `🎯 Épargne & objectifs (${savings.pct} %)`, objectifsBodyHtml)}`;
+          <div class="fin-nav">${PAGES.map(([id, label]) => `<button type="button" data-budget-page="${id}" class="fin-nav-btn${budgetPage === id ? ' fin-active' : ''}">${label}</button>`).join('')}</div>
+          ${pages[budgetPage]}
+        </div>`;
     }
+
     const budgetSectionEl = document.getElementById('tab-budget');
     if (budgetSectionEl) {
-      budgetSectionEl.addEventListener('toggle', (e) => {
-        const id = e.target && e.target.dataset ? e.target.dataset.budgetSection : null;
-        if (id) budgetSectionState[id] = e.target.open;
-      }, true);
       budgetSectionEl.addEventListener('submit', (e) => {
         e.preventDefault();
         if (!state.budget) state.budget = normalizeBudget(null, todayISO());
@@ -2388,6 +2481,8 @@
         }
       });
       budgetSectionEl.addEventListener('click', (e) => {
+        const pageBtn = e.target.closest('button[data-budget-page]');
+        if (pageBtn) { budgetPage = pageBtn.dataset.budgetPage; renderBudget(); return; }
         if (e.target.closest('button[data-budget-export]')) { downloadBudgetCSV(); return; }
         const monthBtn = e.target.closest('button[data-budget-month]');
         if (monthBtn) { budgetViewKey = budgetShiftMonth(budgetViewKey, Number(monthBtn.dataset.budgetMonth) || 0); renderBudget(); return; }

@@ -2717,3 +2717,23 @@
 @media (prefers-reduced-motion: reduce) {
   .season-decor span { animation: none; }
 }
+
+/* Centre financier v6.6 : theme sombre professionel, accents or */
+.fin-root { display: flex; flex-direction: column; gap: 14px; }
+.fin-hero { background: linear-gradient(135deg, #101B2D 0%, #1A2438 100%); border: 1px solid #2A3A55; border-radius: 16px; padding: 18px; }
+.fin-card { background: #0F1B2D; border: 1px solid #22314B; border-radius: 16px; padding: 16px; }
+.fin-card-title { font-size: 14px; font-weight: 800; color: #F1F5F9; letter-spacing: 0.02em; }
+.fin-kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8CA0B8; }
+.fin-kpi-value { font-size: 24px; font-weight: 800; color: #F8FAFC; }
+.fin-gold { color: #E7B958; }
+.fin-muted { color: #8CA0B8; }
+.fin-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-nav-btn { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #22314B; background: #0F1B2D; color: #B6C4D6; font-size: 12px; font-weight: 700; cursor: pointer; }
+.fin-nav-btn.fin-active { background: #E7B958; border-color: #E7B958; color: #101B2D; }
+.fin-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.fin-badge-ok { background: rgba(16, 185, 129, 0.15); color: #34D399; }
+.fin-badge-warn { background: rgba(245, 158, 11, 0.15); color: #FBBF24; }
+.fin-badge-over { background: rgba(244, 63, 94, 0.15); color: #FB7185; }
+.fin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fin-table th { text-align: left; color: #8CA0B8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid #22314B; }
+.fin-table td { padding: 8px; border-bottom: 1px solid #1A2740; color: #E2E8F0; vertical-align: top; }
