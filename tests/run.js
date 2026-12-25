@@ -1,4 +1,4 @@
-const suites = ['load.test.js', 'backup.test.js', 'comfort.test.js', 'crypto.test.js', 'css.test.js', 'dom.test.js', 'phone.test.js'];
+const suites = ['load.test.js', 'backup.test.js', 'comfort.test.js', 'crypto.test.js', 'css.test.js', 'dom.test.js', 'phone.test.js', 'season.test.js'];
 
 (async () => {
   let failed = 0;

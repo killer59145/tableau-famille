@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v5-0)</title>
+  <title>Tableau de la Maison — Édition Nuit (v5-1)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="kiosk p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-h-screen">
+<div id="season-decor" class="season-decor" aria-hidden="true"></div>
   <div id="toast-box" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
   <input id="import-json-input" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
 
@@ -1372,6 +1373,10 @@
           <div><div class="text-sm font-extrabold text-white">🖌 Contraste renforcé</div><div class="text-xs text-slate-400">Texte secondaire plus lisible</div></div>
           <button id="btn-toggle-contrast" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Désactivé</button>
         </div>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">🎨 Ambiance saisonnière</div><div class="text-xs text-slate-400">Petites décorations qui changent selon la saison</div></div>
+          <button id="btn-toggle-season" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Activé ✓</button>
+        </div>
         <div class="py-2">
           <div class="text-sm font-extrabold text-white">🎨 Couleur d'accent</div>
           <div class="text-xs text-slate-400 mb-2">Change la couleur des boutons et éléments accentués. Le thème Nuit/Jour reste indépendant (bouton en haut de l'appli).</div>
@@ -1437,7 +1442,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v5.0</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v5.1</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1460,7 +1465,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v5.0</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v5.1</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>

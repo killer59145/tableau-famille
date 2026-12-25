@@ -2706,3 +2706,14 @@
     }
     details.settings-disclosure[open] > summary.settings-summary::after { content: '−'; }
     details.settings-disclosure > .settings-body { padding: 0 1.25rem 1.25rem; }
+
+/* Ambiance saisonniere : decoratives discretes en arriere-plan */
+.season-decor { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.season-decor span { position: absolute; top: -5vh; animation: season-fall linear infinite; opacity: .25; font-size: 1.3rem; }
+@keyframes season-fall {
+  from { transform: translateY(-5vh) rotate(0deg); }
+  to { transform: translateY(110vh) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-decor span { animation: none; }
+}
