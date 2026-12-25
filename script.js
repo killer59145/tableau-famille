@@ -2054,6 +2054,18 @@
       const current = Math.min(Math.max(0, Number(page) || 0), pages - 1);
       return { items: list.slice(current * size, current * size + size), page: current, pages, total: list.length };
     }
+    function budgetMonthProjection(budget, monthKey) {
+      const now = new Date();
+      const fixes = budgetFixesTotal(budget);
+      const variables = budgetVariablesTotal(budget, monthKey);
+      if (monthKey !== budgetMonthKey(now)) {
+        return { fixes, variables, pace: variables, projected: fixes + variables, isCurrent: false };
+      }
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const day = now.getDate();
+      const pace = day > 0 ? Math.round((variables / day) * daysInMonth) : variables;
+      return { fixes, variables, pace, projected: fixes + pace, isCurrent: true };
+    }
     function budgetSubUpdate(budget, id, patch) {
       return {
         ...budget,
@@ -2215,6 +2227,7 @@
       const alerts = budgetAlerts(budget, monthKey, owners);
       const byDateDesc = (a, b) => String(b.date).localeCompare(String(a.date));
       const sortedExp = monthExp.slice().sort(byDateDesc);
+      const recentExp = monthExpAll.slice().sort(byDateDesc).slice(0, 3);
       const expPage = budgetPaginate(sortedExp, budgetPager.depenses, 8);
       budgetPager.depenses = expPage.page;
       const subsPage = budgetPaginate(budget.abonnements || [], budgetPager.abonnements, 8);
@@ -2354,6 +2367,18 @@
               <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
             </div>
           </form>`;
+      const projection = budgetMonthProjection(budget, monthKey);
+      const projectionCard = `<div class="fin-card">
+        <div class="fin-card-title" style="margin-bottom:6px">🔮 Fin de mois estimé</div>
+        <div class="fin-kpi-value fin-gold">${fmtEUR(projection.projected)}</div>
+        <p class="fin-muted text-xs" style="margin-top:4px">${projection.isCurrent ? `Rythme du mois : ${fmtEUR(projection.pace)} de variables estimées + ${fmtEUR(projection.fixes)} de charges fixes` : `Mois clos : ${fmtEUR(projection.variables)} de variables + ${fmtEUR(projection.fixes)} de charges fixes`}</p>
+      </div>`;
+      const statsStrip = `<div class="grid grid-cols-3 gap-2 text-center">
+        <div><div class="fin-kpi-label">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
+        <div><div class="fin-kpi-label">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
+        <div><div class="fin-kpi-label">Dépenses</div><div class="text-sm font-extrabold text-white">${monthExpAll.length}</div></div>
+      </div>`;
+      const recentRows = recentExp.length ? recentExp.map((d) => `<div class="flex items-center justify-between gap-2 py-1"><span class="text-xs text-slate-200">${escapeHtml(budgetCatLabel(budget, d.categorie))} · ${escapeHtml(d.qui)}</span><span class="fin-gold text-xs" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</span></div>`).join('') : '<p class="fin-muted text-xs">Aucune dépense ce mois-ci.</p>';
       const overviewPage = `
         <div class="fin-overview">
           <div class="fin-root">
@@ -2364,19 +2389,33 @@
               ${kpiCard('Épargne', `${savings.pct} %`, false)}
             </div>
             ${alertsCard}
+            ${projectionCard}
             <div class="fin-card">${savingsBar}</div>
           </div>
-          <div class="fin-card">
-            <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
-              <span class="fin-card-title">📈 Performance (6 mois)</span>
-              ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
+          <div class="fin-root">
+            <div class="fin-card">
+              <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
+                <span class="fin-card-title">📈 Performance (6 mois)</span>
+                ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
+              </div>
+              ${budgetPerformanceSvg(months)}
             </div>
-            ${budgetPerformanceSvg(months)}
+            <div class="fin-card">${statsStrip}</div>
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">👤 Par personne · ${monthLabel}</div>
+              ${personRows}
+            </div>
           </div>
-          <div class="fin-card">
-            <div class="fin-card-title" style="margin-bottom:8px">🍩 Par catégorie · ${monthLabel}</div>
-            <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
-            <div style="margin-top:8px">${donutLegend}</div>
+          <div class="fin-root">
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">🍩 Par catégorie · ${monthLabel}</div>
+              <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
+              <div style="margin-top:8px">${donutLegend}</div>
+            </div>
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">🕒 Dernières dépenses</div>
+              ${recentRows}
+            </div>
           </div>
         </div>`;
       const depensesPage = `
