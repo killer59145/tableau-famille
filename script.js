@@ -303,7 +303,7 @@
           } else if (iso === isoToday && t.done) {
             status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">fait</span></span>`;
           } else {
-            status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" aria-label="Marquer comme fait" class="w-9 h-9 rounded-full border-2 border-white/30 shrink-0 flex items-center justify-center text-transparent hover:border-teal-400 cursor-pointer">✓</button>`;
+            status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" aria-label="Marquer comme fait" class="w-9 h-9 rounded-full border-2 border-white/30 shrink-0 flex items-center justify-center text-transparent hover:border-white/50 cursor-pointer">✓</button>`;
           }
           return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
         }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente à faire en avance cette semaine (les tâches quotidiennes sont exclues).</p>';
