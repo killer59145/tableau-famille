@@ -296,13 +296,14 @@
           const adv = getAdvanceCompletion(t, iso);
           const dateLabel = iso.split('-').reverse().join('/');
           let status;
+          const checkCircle = (on) => `<span class="w-9 h-9 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold ${on ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/30 text-transparent'}">✓</span>`;
           if (c) {
-            const when = adv ? ` <span class="text-[11px] text-slate-400">(en avance, fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))})</span>` : '';
-            status = `<span class="text-xs font-bold text-emerald-300">✓ ${escapeHtml(c.by)}${when}</span>`;
+            const when = adv ? ' <span class="text-[11px] text-slate-400">(en avance)</span>' : '';
+            status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">${escapeHtml(c.by)} · fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))}${when}</span></span>`;
           } else if (iso === isoToday && t.done) {
-            status = '<span class="text-xs font-bold text-emerald-300">✓ fait</span>';
+            status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">fait</span></span>`;
           } else {
-            status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" class="min-h-[36px] px-3 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Faire</button>`;
+            status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" aria-label="Marquer comme fait" class="w-9 h-9 rounded-full border-2 border-white/30 shrink-0 flex items-center justify-center text-transparent hover:border-teal-400 cursor-pointer">✓</button>`;
           }
           return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
         }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente à faire en avance cette semaine (les tâches quotidiennes sont exclues).</p>';
