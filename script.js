@@ -1939,6 +1939,40 @@
       const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
       return plafond > 0 && budgetSpentByPerson(budget, who, monthKey) > plafond;
     }
+    // ---------- Analyses financières ----------
+    function budgetShare(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
+    function budgetLastMonths(n = 6) {
+      const arr = [];
+      const now = new Date();
+      for (let i = n - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        arr.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('fr-FR', { month: 'short' }) });
+      }
+      return arr;
+    }
+    function budgetMonthlyTotals(budget, months) {
+      return months.map((m) => ({ ...m, total: budgetVariablesTotal(budget, m.key) }));
+    }
+    function budgetTrendSvg(months) {
+      const max = Math.max(1, ...months.map((m) => m.total));
+      const w = 600, h = 170, barW = 42;
+      const gap = (w - months.length * barW) / (months.length + 1);
+      const bars = months.map((m, i) => {
+        const bh = Math.max(2, Math.round((m.total / max) * (h - 40)));
+        const x = Math.round(gap + i * (barW + gap));
+        const y = h - 24 - bh;
+        return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="4" fill="#00bba7"></rect>`
+          + `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" font-size="11" fill="#E2E8EA">${Math.round(m.total)}</text>`
+          + `<text x="${x + barW / 2}" y="${h - 6}" text-anchor="middle" font-size="11" fill="#94a3b8">${escapeHtml(m.label)}</text>`;
+      }).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Tendances des dépenses variables">${bars}</svg>`;
+    }
+    function budgetSavingsTotals(budget) {
+      const objectifs = budget.objectifs || [];
+      const cible = objectifs.reduce((a, o) => a + (Number(o.cible) || 0), 0);
+      const epargne = objectifs.reduce((a, o) => a + (Number(o.epargne) || 0), 0);
+      return { cible, epargne, pct: budgetShare(epargne, cible) };
+    }
     function enforceAppMode() {
       if (state.appMode === 'essentiel' && state.activeTab === 'budget') state.activeTab = 'home';
     }
@@ -1997,6 +2031,20 @@
         </div>`;
       }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune dépense ce mois-ci.</p>';
       const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+      const months = budgetMonthlyTotals(budget, budgetLastMonths(6));
+      const avg6 = months.length ? Math.round(months.reduce((a, m) => a + m.total, 0) / months.length) : 0;
+      const maxMonth = months.reduce((a, m) => (m.total > a.total ? m : a), months[0] || { total: 0, label: '' });
+      const catRows = BUDGET_CATS.map((c) => {
+        const spent = budgetCategorySpent(budget, c.id, monthKey);
+        const pct = budgetShare(spent, variables);
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${c.label}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
+      }).join('');
+      const personRows = persons.map((who) => {
+        const spent = budgetSpentByPerson(budget, who, monthKey);
+        const pct = budgetShare(spent, variables);
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
+      }).join('');
+      const savings = budgetSavingsTotals(budget);
       const personsHtml = persons.map((who) => {
         const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
         const spent = budgetSpentByPerson(budget, who, monthKey);
@@ -2038,6 +2086,30 @@
             <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Charges fixes</div><div class="text-lg font-extrabold text-white">${fmtEUR(fixes)}</div></div>
             <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Variables</div><div class="text-lg font-extrabold text-white">${fmtEUR(variables)}</div></div>
             <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Total</div><div class="text-lg font-extrabold text-teal-300">${fmtEUR(fixes + variables)}</div></div>
+          </div>
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">📈 Analyses financières</h3>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(variables)}</div></div>
+            <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
+            <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-slate-400 mb-1">Tendances (6 mois, dépenses variables)</div>
+            ${budgetTrendSvg(months)}
+          </div>
+          <div>
+            <div class="text-xs font-bold text-slate-400 mb-1">Par catégorie (ce mois)</div>
+            ${catRows}
+          </div>
+          <div>
+            <div class="text-xs font-bold text-slate-400 mb-1">Par personne (ce mois)</div>
+            ${personRows}
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-xs"><span class="text-slate-400">Épargne globale</span><span class="text-slate-200 font-bold">${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} · ${savings.pct} %</span></div>
+            <div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-emerald-500" style="width:${savings.pct}%"></div></div>
           </div>
         </div>
         <div class="panel-card p-4 sm:p-5 space-y-3">
