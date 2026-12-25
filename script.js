@@ -2675,6 +2675,21 @@
       });
       saveState(); closeBudgetSubEditModal(); renderBudget(); checkBudgetAlerts(); showToast('✓ Abonnement modifié');
     });
+    // ---------- Reglages par onglets (v6.12) ----------
+    const SETTINGS_TABS = [
+      ['affichage', '⚙️ Affichage'],
+      ['famille', '👥 Famille'],
+      ['applications', '📱 Applications'],
+      ['donnees', '💾 Données'],
+    ];
+    let settingsTab = 'affichage';
+    function renderSettingsTabs() {
+      const nav = document.getElementById('settings-tabs');
+      if (nav) nav.innerHTML = SETTINGS_TABS.map(([id, label]) => `<button type="button" data-settings-tab="${id}" class="fin-nav-btn${settingsTab === id ? ' fin-active' : ''}">${label}</button>`).join('');
+      document.querySelectorAll('[data-settings-group]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.settingsGroup !== settingsTab);
+      });
+    }
     function renderNavigation() {
       try { renderTimerPill(); } catch {}
       enforceAppMode();
@@ -2688,6 +2703,7 @@
         btn.classList.toggle('font-bold', active);
       });
       if (state.activeTab === 'budget') renderBudget();
+      if (state.activeTab === 'settings') renderSettingsTabs();
     }
 
     function matchesAgendaOnDate(ev, isoDate) {
@@ -6075,6 +6091,7 @@
     document.getElementById('occurrence-owner-cancel')?.addEventListener('click', closeOccurrenceOwnerPicker);
     document.getElementById('btn-export-json').addEventListener('click', () => downloadBackup());
     document.addEventListener('click', (e) => { if (e.target.closest('button[data-reminder-backup]')) downloadBackup(); });
+    document.addEventListener('click', (e) => { const b = e.target.closest('button[data-settings-tab]'); if (b) { settingsTab = b.dataset.settingsTab; renderSettingsTabs(); } });
     document.getElementById('btn-share-backup').addEventListener('click', shareBackup);
     navigator.storage?.persist?.().catch(() => {}); // demande au navigateur de ne pas effacer les données
     document.getElementById('btn-backup-reminder').addEventListener('click', () => {
