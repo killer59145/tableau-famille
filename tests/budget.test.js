@@ -476,3 +476,42 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.autre, 'Internet', 'Autre abonnement intact');
   assertEqual(r.fixes, 60, 'Total charges fixes recalcule = 60 €');
 }
+
+// v6.11 : projection de fin de mois de la vue d'ensemble finances.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const b = normalizeBudget({
+        abonnements: [{ id: 's1', nom: 'Internet', montant: 35 }],
+        depenses: [
+          { id: 'e1', montant: 40, categorie: 'courses', date: mk + '-01' },
+          { id: 'e2', montant: 40, categorie: 'cantine', date: mk + '-02' },
+        ],
+      }, '2026-01-15');
+      const p = budgetMonthProjection(b, mk);
+      const pp = budgetMonthProjection(b, budgetShiftMonth(mk, -1));
+      return {
+        isCurrent: p.isCurrent,
+        fixes: p.fixes,
+        variables: p.variables,
+        pace: p.pace,
+        projected: p.projected,
+        expectedProjected: p.fixes + p.pace,
+        paceOk: p.pace >= p.variables,
+        pastCurrent: pp.isCurrent,
+        pastProjected: pp.projected,
+        pastPace: pp.pace,
+      };
+    })()
+  `);
+  assert(r.isCurrent === true, 'Mois courant : projection active');
+  assertEqual(r.fixes, 35, 'Charges fixes = 35 €');
+  assertEqual(r.variables, 80, 'Variables = 80 €');
+  assert(r.paceOk === true, 'Rythme estime >= variables currentes');
+  assertEqual(r.projected, r.expectedProjected, 'Projection = fixes + rythme estime');
+  assert(r.pastCurrent === false, 'Mois passe : pas de projection');
+  assertEqual(r.pastProjected, 35, 'Mois passe : total = charges fixes uniquement');
+  assertEqual(r.pastPace, 0, 'Mois passe : rythme = variables réelles (0)');
+}
