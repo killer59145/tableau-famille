@@ -2060,12 +2060,6 @@
         abonnements: (budget.abonnements || []).map((s) => (s.id === id ? { ...s, ...patch } : s)),
       };
     }
-    function budgetMonthGauge(budget, monthKey) {
-      const plafond = budgetCategories(budget).reduce((a, c) => a + (Number((budget.plafonds || {})[c.id]) || 0), 0);
-      const spent = budgetVariablesTotal(budget, monthKey);
-      const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
-      return { spent, plafond, pct, over: plafond > 0 && spent > plafond, level: budgetAlertLevelFor(plafond, spent) };
-    }
     function budgetSavingsTotals(budget) {
       const objectifs = budget.objectifs || [];
       const cible = objectifs.reduce((a, o) => a + (Number(o.cible) || 0), 0);
@@ -2360,40 +2354,27 @@
               <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
             </div>
           </form>`;
-      const gauge = budgetMonthGauge(budget, monthKey);
-      const gaugeCard = `<div class="fin-card">
-        <div class="fin-card-title" style="margin-bottom:8px">🎯 Jauge du mois</div>
-        ${gauge.plafond > 0 ? `
-        <div class="flex items-center justify-between gap-2">
-          <span class="fin-muted text-xs">${fmtEUR(gauge.spent)} dépensés</span>
-          ${budgetStatusBadge(gauge.level, gauge.level === 'over' ? 'dépassé' : gauge.level === 'warn' ? '80 % atteint' : 'sous contrôle')}
-        </div>
-        <div class="fin-kpi-value fin-gold" style="margin:4px 0">${gauge.pct} %</div>
-        <div class="h-2 rounded-full bg-white/10"><div class="h-2 rounded-full ${gauge.over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${gauge.pct}%"></div></div>
-        <p class="fin-muted text-xs" style="margin-top:6px">Plafond catégories : ${fmtEUR(gauge.plafond)}</p>`
-        : `<p class="fin-muted text-sm">Aucun plafond défini.</p>
-        <button type="button" data-budget-page="plafonds" class="fin-nav-btn" style="margin-top:8px">🎯 Définir les plafonds</button>`}
-      </div>`;
       const overviewPage = `
-        <div class="fin-kpi-strip">
-          ${kpiCard('Total du mois', fmtEUR(fixes + variables), true)}
-          ${kpiCard('Charges fixes', fmtEUR(fixes), false)}
-          ${kpiCard('Variables', fmtEUR(variables), false)}
-          ${kpiCard('Épargne', `${savings.pct} %`, false)}
-          <div class="fin-card"><div class="fin-kpi-label">Alertes</div><div class="fin-kpi-value" style="color:${alerts.length ? '#FB7185' : '#34D399'}">${alerts.length ? alerts.length : '✅'}</div></div>
-        </div>
-        ${alerts.length ? alertsCard : ''}
         <div class="fin-overview">
-          ${gaugeCard}
+          <div class="fin-root">
+            <div class="grid grid-cols-2 gap-2">
+              ${kpiCard('Total du mois', fmtEUR(fixes + variables), true)}
+              ${kpiCard('Charges fixes', fmtEUR(fixes), false)}
+              ${kpiCard('Variables', fmtEUR(variables), false)}
+              ${kpiCard('Épargne', `${savings.pct} %`, false)}
+            </div>
+            ${alertsCard}
+            <div class="fin-card">${savingsBar}</div>
+          </div>
           <div class="fin-card">
             <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
-              <span class="fin-card-title">📈 6 mois</span>
+              <span class="fin-card-title">📈 Performance (6 mois)</span>
               ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
             </div>
             ${budgetPerformanceSvg(months)}
           </div>
           <div class="fin-card">
-            <div class="fin-card-title" style="margin-bottom:8px">🍩 Par catégorie</div>
+            <div class="fin-card-title" style="margin-bottom:8px">🍩 Par catégorie · ${monthLabel}</div>
             <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
             <div style="margin-top:8px">${donutLegend}</div>
           </div>
@@ -2504,7 +2485,6 @@
               </div>
               <div class="flex items-center gap-2">
                 ${alerts.length ? budgetStatusBadge('over', `${alerts.length} alerte(s)`) : budgetStatusBadge('ok', '✅ OK')}
-                <button type="button" data-budget-page="depenses" class="fin-nav-btn" style="background:#E7B958;border-color:#E7B958;color:#101B2D">➕ Dépense</button>
                 <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
                 <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
                 <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
