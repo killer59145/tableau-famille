@@ -144,3 +144,36 @@ const weeklyTask = {
   `);
   assertEqual(r, 0, 'Aucune tache eligible = vue vide');
 }
+
+// Integration dashboard + accord « pas de reapparition avant la semaine suivante ».
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const today = todayISO();
+      const start = (() => { const d = parseISODateLocal(today); d.setDate(d.getDate() + 2); return isoFromDate(d); })();
+      const nextWeek = (() => { const d = parseISODateLocal(start); d.setDate(d.getDate() + 7); return isoFromDate(d); })();
+      state.tasks = [
+        { id: 'w1', title: 'Nettoyer WC', owner: 'Maman', recurrence: 'interval', intervalDays: 3, startDate: start, done: false, createdDate: today },
+        { id: 'h1', title: 'Tache Hugo', owner: 'Hugo', recurrence: 'interval', intervalDays: 3, startDate: start, done: false, createdDate: today },
+      ];
+      state.tasks[0].completions = { [start]: { by: 'Papa', at: new Date().toISOString() } };
+      state.tasks[1].completions = { [start]: { by: 'Papa', at: new Date().toISOString() } };
+      const home = getHomeTasks(today, todayDayIndex());
+      return {
+        inHome: home.some((t) => t.id === 'w1'),
+        hugoExcluded: !home.some((t) => t.id === 'h1'),
+        doneThisWeek: isOccurrenceDone(state.tasks[0], start),
+        notDoneNextWeek: !isOccurrenceDone(state.tasks[0], nextWeek),
+        advanceWeek: Boolean(getAdvanceThisWeek(state.tasks[0], today)),
+        doneHome: isTaskDoneForHome(state.tasks[0], today),
+      };
+    })()
+  `);
+  assert(r.inHome, 'La tache cochee en avance doit apparaitre dans les taches du jour');
+  assert(r.hugoExcluded, 'La tache Hugo ne doit pas etre integree en avance');
+  assert(r.doneThisWeek, 'La tache doit etre faite pour son occurrence de cette semaine');
+  assert(r.notDoneNextWeek, 'La tache doit redevenir a faire la semaine suivante');
+  assert(r.advanceWeek, 'La completion doit etre detectee dans la semaine');
+  assert(r.doneHome, 'La tache doit etre comptee como faite sur le dashboard');
+}

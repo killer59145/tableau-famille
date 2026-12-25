@@ -256,6 +256,32 @@
       const atDate = String(c.at || '').slice(0, 10);
       return atDate && atDate < iso ? c : null;
     }
+    function getWeekLimitIso(isoToday) {
+      const d = parseISODateLocal(isoToday);
+      d.setDate(d.getDate() + 7);
+      return isoFromDate(d);
+    }
+    function getAdvanceThisWeek(t, isoToday) {
+      const limit = getWeekLimitIso(isoToday);
+      const comps = getTaskCompletions(t);
+      const dates = Object.keys(comps).filter((d) => d > isoToday && d <= limit).sort();
+      if (!dates.length) return null;
+      return { iso: dates[0], c: comps[dates[0]] };
+    }
+    function isTaskDoneForHome(t, isoToday) {
+      if (getEffectiveTaskOwner(t, isoToday) === 'Hugo') return Boolean(t.done);
+      return isOccurrenceDone(t, isoToday) || Boolean(getAdvanceThisWeek(t, isoToday));
+    }
+    function getHomeTasks(isoToday = todayISO(), dayIdx = todayDayIndex()) {
+      const all = Array.isArray(state.tasks) ? state.tasks : [];
+      const scheduled = all.filter((t) => isTaskScheduledToday(t, dayIdx, isoToday));
+      const scheduledIds = new Set(scheduled.map((t) => t.id));
+      const advance = all.filter((t) => isTaskRecurring(t)
+        && getEffectiveTaskOwner(t, isoToday) !== 'Hugo'
+        && !scheduledIds.has(t.id)
+        && getAdvanceThisWeek(t, isoToday));
+      return [...scheduled, ...advance];
+    }
     function completeOccurrenceInAdvance(taskId, occurrenceIso, by) {
       const t = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === taskId);
       if (!t || !occurrenceIso) return false;
@@ -1963,7 +1989,7 @@
       const isoToday = todayISO();
       const dayIdx = todayDayIndex();
       document.getElementById('home-vacation-chip').classList.toggle('hidden', !isSchoolBreak(isoToday));
-      const scheduledTasks = state.tasks.filter(t => isTaskScheduledToday(t, dayIdx, isoToday));
+      const scheduledTasks = getHomeTasks(isoToday, dayIdx);
       const overdueHomeCount = state.tasks.filter(t => isTaskOverdue(t, isoToday)).length;
       const homeOverdueBadge = document.getElementById('home-overdue-badge');
       if (homeOverdueBadge) {
@@ -1976,12 +2002,12 @@
       }
       const filteredByOwner = currentFilter === 'all' ? scheduledTasks : scheduledTasks.filter(t => getEffectiveTaskOwner(t, isoToday) === currentFilter);
       const filtered = currentMomentFilter === 'all' ? filteredByOwner : filteredByOwner.filter(t => normalizeMoment(t.moment) === currentMomentFilter);
-      const done = filtered.filter(t => t.done).length;
+      const done = filtered.filter(t => isTaskDoneForHome(t, isoToday)).length;
       const pct = filtered.length ? Math.round((done / filtered.length) * 100) : 0;
       document.getElementById('tasks-pct').textContent = `(${done}/${filtered.length} • ${pct}%)`;
       document.getElementById('tasks-bar').style.width = `${pct}%`;
       const ssTasksEl = document.getElementById('ss-tasks-progress');
-      if (ssTasksEl) ssTasksEl.textContent = `${scheduledTasks.filter(t => t.done).length} / ${scheduledTasks.length} tâches`;
+      if (ssTasksEl) ssTasksEl.textContent = `${scheduledTasks.filter(t => isTaskDoneForHome(t, isoToday)).length} / ${scheduledTasks.length} tâches`;
 
       const list = document.getElementById('tasks-container');
       list.innerHTML = filtered.length ? '' : '<div class="py-6 text-center text-sm text-slate-500">Aucune tâche pour ce filtre.</div>';
@@ -2011,7 +2037,7 @@
 
         const overdue = isTaskOverdue(t, isoToday);
         const effOwner = getEffectiveTaskOwner(t, isoToday);
-        const doneToday = effOwner === 'Hugo' ? Boolean(t.done) : isOccurrenceDone(t, isoToday);
+        const doneToday = isTaskDoneForHome(t, isoToday);
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 py-2 px-1.5 ${doneToday ? 'opacity-55' : ''}`;
         const left = document.createElement('div');
@@ -2023,8 +2049,8 @@
         chk.addEventListener('click', (e) => {
           if (effOwner === 'Hugo') {
             toggleHugoTaskDone(t, !t.done, e);
-          } else if (getTaskCompletions(t)[isoToday]) {
-            showToast('✓ Déjà fait pour aujourd’hui');
+          } else if (getTaskCompletions(t)[isoToday] || getAdvanceThisWeek(t, isoToday)) {
+            showToast('✓ Déjà fait pour cette semaine');
           } else {
             pushUndoSnapshot(); t.done = !t.done; saveState(); renderDashboard(); renderAllTasksPage();
           }
@@ -2032,11 +2058,14 @@
         const recurring = isTaskRecurring(t);
         const overriddenToday = Boolean(t.ownerOverrides && t.ownerOverrides[isoToday]);
         if (effOwner !== 'Hugo') {
-          const adv = getAdvanceCompletion(t, isoToday);
+          const advToday = getAdvanceCompletion(t, isoToday);
+          const advWeek = advToday ? null : getAdvanceThisWeek(t, isoToday);
+          const adv = advToday || (advWeek ? advWeek.c : null);
           if (adv) {
             const advBadge = document.createElement('span');
             advBadge.className = 'text-[11px] font-bold text-emerald-300 shrink-0';
-            advBadge.textContent = `✅ en avance · ${adv.by}`;
+            const planned = advWeek ? ` · pour le ${advWeek.iso.split('-').reverse().join('/')}` : '';
+            advBadge.textContent = `✅ en avance · ${adv.by}${planned}`;
             left.appendChild(advBadge);
           }
         }
@@ -3800,8 +3829,8 @@
         chk.addEventListener('click', (e) => {
           if (effOwner === 'Hugo') {
             toggleHugoTaskDone(t, !t.done, e);
-          } else if (getTaskCompletions(t)[isoToday]) {
-            showToast('✓ Déjà fait pour aujourd’hui');
+          } else if (getTaskCompletions(t)[isoToday] || getAdvanceThisWeek(t, isoToday)) {
+            showToast('✓ Déjà fait pour cette semaine');
           } else {
             pushUndoSnapshot();
             t.done = !t.done;
