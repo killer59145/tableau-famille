@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-2)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-3)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -186,6 +186,30 @@
       <div class="flex justify-end pt-2 border-t border-white/10">
         <button id="week-occurrences-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Fermer</button>
       </div>
+    </div>
+  </div>
+  <div id="budget-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in" style="max-height:85vh;overflow-y:auto">
+      <h3 class="font-display text-lg font-extrabold text-white">✏️ Modifier la dépense</h3>
+      <form id="budget-edit-form" class="flex flex-col gap-2">
+        <input id="budget-edit-amount" type="number" min="0" step="0.01" placeholder="Montant €" required class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="budget-edit-category" aria-label="Catégorie" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"></select>
+          <select id="budget-edit-type" aria-label="Type" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">
+            <option value="personnelle">👤 Personnelle</option>
+            <option value="familiale">🏠 Familiale</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="budget-edit-date" type="date" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+          <select id="budget-edit-who" aria-label="Qui" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"></select>
+        </div>
+        <input id="budget-edit-note" placeholder="Note (optionnel)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+        <div class="flex gap-2">
+          <button type="button" id="budget-edit-cancel" class="flex-1 min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
+          <button type="submit" class="flex-1 min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Enregistrer ✓</button>
+        </div>
+      </form>
     </div>
   </div>
   <div id="occurrence-owner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
@@ -1471,7 +1495,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.2</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.3</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1494,7 +1518,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.2</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.3</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>

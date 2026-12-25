@@ -213,3 +213,75 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.savingsEpargne, 375, 'Épargne totale = 375 €');
   assertEqual(r.savingsCible, 1500, 'Objectif total = 1500 €');
 }
+
+// Budget v2 : individualisation, filtres, mois, CSV, alertes.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const budget = normalizeBudget({
+        categories: [{ id: 'courses', label: 'Courses' }, { id: 'loisirs', label: 'Loisirs' }],
+        depenses: [
+          { id: 'e1', montant: 50, categorie: 'courses', date: mk + '-05', qui: 'Papa', type: 'personnelle' },
+          { id: 'e2', montant: 30, categorie: 'loisirs', date: mk + '-10', qui: 'Maman', type: 'personnelle' },
+          { id: 'e3', montant: 20, categorie: 'courses', date: mk + '-12', qui: 'Famille' },
+          { id: 'e4', montant: 10, categorie: 'inconnue', date: mk + '-12', qui: 'Papa', type: 'familiale' },
+        ],
+        plafonds: { courses: 100 },
+      }, '2026-01-15');
+      return {
+        cats: budgetCategories(budget).length,
+        catLabel: budgetCatLabel(budget, 'loisirs'),
+        shift: budgetShiftMonth('2026-01', 1),
+        shiftBack: budgetShiftMonth('2026-01', -1),
+        filterPapa: budgetFilterDepenses(budget.depenses, { qui: 'Papa' }).length,
+        filterLoisirs: budgetFilterDepenses(budget.depenses, { categorie: 'loisirs' }).length,
+        papaPerso: budgetSpentByPerson(budget, 'Papa', mk),
+        csvLines: budgetToCSV(budget, mk).split('\\n').length,
+        csvSep: budgetToCSV(budget, mk).includes(';'),
+        alertWarn: budgetAlertLevelFor(100, 85),
+        alertOver: budgetAlertLevelFor(100, 120),
+        alertOk: budgetAlertLevelFor(100, 50),
+        alertZero: budgetAlertLevelFor(0, 50),
+      };
+    })()
+  `);
+  assertEqual(r.cats, 2, 'Catégories personnalisées conservées');
+  assertEqual(r.catLabel, 'Loisirs', 'Label de catégorie personnalisée');
+  assertEqual(r.shift, '2026-02', 'Mois suivant');
+  assertEqual(r.shiftBack, '2025-12', 'Mois precedent (passage annee)');
+  assertEqual(r.filterPapa, 2, 'Filtre personne Papa = 2 dépenses');
+  assertEqual(r.filterLoisirs, 1, 'Filtre catégorie Loisirs = 1 dépense');
+  assertEqual(r.papaPerso, 50, 'Budget personnel Papa = uniquement ses dépenses personnelles (50 €)');
+  assertEqual(r.csvLines, 5, 'CSV = en-tête + 4 dépenses');
+  assert(r.csvSep === true, 'CSV utilise des points-virgules');
+  assertEqual(r.alertWarn, 'warn', '80 % du plafond = alerte warn');
+  assertEqual(r.alertOver, 'over', 'Dépassement = over');
+  assertEqual(r.alertOk, 'ok', 'Sous 80 % = ok');
+  assertEqual(r.alertZero, 'ok', 'Plafond 0 = pas d’alerte');
+}
+
+// Migration du type de dépense à la normalisation.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const b = normalizeBudget({ depenses: [
+        { id: 'a', montant: 10, categorie: 'courses', date: '2026-01-05', qui: 'Famille' },
+        { id: 'b', montant: 20, categorie: 'courses', date: '2026-01-05', qui: 'Papa' },
+        { id: 'c', montant: 30, categorie: 'courses', date: '2026-01-05', qui: 'Maman', type: 'familiale' },
+      ] }, '2026-01-15');
+      return {
+        a: b.depenses[0].type,
+        b: b.depenses[1].type,
+        c: b.depenses[2].type,
+        mamanPerso: budgetSpentByPerson(b, 'Maman', '2026-01'),
+      };
+    })()
+  `);
+  assertEqual(r.a, 'familiale', 'Qui Famille sans type -> familiale');
+  assertEqual(r.b, 'personnelle', 'Qui Papa sans type -> personnelle');
+  assertEqual(r.c, 'familiale', 'Type explicite conservé');
+  assertEqual(r.mamanPerso, 0, 'Dépense familiale exclue du budget personnel');
+}

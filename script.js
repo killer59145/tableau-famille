@@ -453,7 +453,7 @@
     const DEFAULT_STATE = {
       activeTab: 'home',
       appMode: 'complet',
-      budget: { abonnements: [], depenses: [], plafonds: { courses: 0, cantine: 0, autres: 0 }, plafondsPersonnels: {}, objectifs: [] },
+      budget: { abonnements: [], depenses: [], plafonds: { courses: 0, cantine: 0, autres: 0 }, plafondsPersonnels: {}, objectifs: [], categories: [{ id: 'courses', label: 'Courses' }, { id: 'cantine', label: 'Cantine' }, { id: 'autres', label: 'Autres' }] },
       themeMode: 'dark',
       nightDim: false,
       wakeLockEnabled: true,
@@ -640,25 +640,38 @@
     function normalizeBudget(b, isoToday) {
       const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
       const src = b && typeof b === 'object' ? b : {};
+      const defaultCats = [{ id: 'courses', label: 'Courses' }, { id: 'cantine', label: 'Cantine' }, { id: 'autres', label: 'Autres' }];
+      const categories = (Array.isArray(src.categories) ? src.categories : [])
+        .filter((c) => c && c.id && c.label)
+        .map((c) => ({ id: String(c.id).slice(0, 30), label: String(c.label).slice(0, 30) }))
+        .slice(0, 20);
+      const cats = categories.length ? categories : defaultCats;
+      const catIds = cats.map((c) => c.id);
+      const plafondsSrc = (src && src.plafonds) || {};
+      const plafonds = {};
+      Object.entries(plafondsSrc).forEach(([k, v]) => { plafonds[String(k).slice(0, 30)] = num(v); });
       return {
         abonnements: (Array.isArray(src.abonnements) ? src.abonnements : []).slice(0, 100).map((s, i) => ({
           id: String((s && s.id) || `sub-${i}`),
           nom: String((s && s.nom) || '').slice(0, 60),
           montant: num(s && s.montant),
         })),
-        depenses: (Array.isArray(src.depenses) ? src.depenses : []).slice(0, 500).map((d, i) => ({
-          id: String((d && d.id) || `exp-${i}`),
-          montant: num(d && d.montant),
-          categorie: ['courses', 'cantine', 'autres'].includes(d && d.categorie) ? d.categorie : 'autres',
-          date: d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date)) ? String(d.date) : isoToday,
-          qui: String((d && d.qui) || 'Famille').slice(0, 40),
-          note: String((d && d.note) || '').slice(0, 120),
-        })),
-        plafonds: {
-          courses: num(src.plafonds && src.plafonds.courses),
-          cantine: num(src.plafonds && src.plafonds.cantine),
-          autres: num(src.plafonds && src.plafonds.autres),
-        },
+        depenses: (Array.isArray(src.depenses) ? src.depenses : []).slice(0, 500).map((d, i) => {
+          const qui = String((d && d.qui) || 'Famille').slice(0, 40);
+          const type = d && d.type === 'personnelle' ? 'personnelle'
+            : d && d.type === 'familiale' ? 'familiale'
+            : (qui === 'Famille' ? 'familiale' : 'personnelle');
+          return {
+            id: String((d && d.id) || `exp-${i}`),
+            montant: num(d && d.montant),
+            categorie: d && catIds.includes(d.categorie) ? d.categorie : (catIds.includes('autres') ? 'autres' : (catIds[0] || 'autres')),
+            date: d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date)) ? String(d.date) : isoToday,
+            qui,
+            type,
+            note: String((d && d.note) || '').slice(0, 120),
+          };
+        }),
+        plafonds,
         plafondsPersonnels: (() => {
           const srcPP = (src && src.plafondsPersonnels) || {};
           const out = {};
@@ -674,6 +687,7 @@
           cible: num(o && o.cible),
           epargne: num(o && o.epargne),
         })),
+        categories: cats,
       };
     }
     function normalizeImportedState(parsed) {
@@ -1933,7 +1947,7 @@
       return plafond > 0 && budgetCategorySpent(budget, cat, monthKey) > plafond;
     }
     function budgetSpentByPerson(budget, who, monthKey) {
-      return budgetMonthDepenses(budget, monthKey).filter((d) => d.qui === who).reduce((a, d) => a + (Number(d.montant) || 0), 0);
+      return budgetMonthDepenses(budget, monthKey).filter((d) => d.qui === who && (d.type || 'personnelle') === 'personnelle').reduce((a, d) => a + (Number(d.montant) || 0), 0);
     }
     function budgetPersonalOverspend(budget, who, monthKey) {
       const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
@@ -1941,11 +1955,13 @@
     }
     // ---------- Analyses financières ----------
     function budgetShare(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
-    function budgetLastMonths(n = 6) {
+    function budgetLastMonths(n = 6, endKey = null) {
       const arr = [];
       const now = new Date();
+      let y = now.getFullYear(), m = now.getMonth();
+      if (endKey) { const p = String(endKey).split('-'); y = Number(p[0]); m = Number(p[1]) - 1; }
       for (let i = n - 1; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const d = new Date(y, m - i, 1);
         arr.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('fr-FR', { month: 'short' }) });
       }
       return arr;
@@ -1979,73 +1995,150 @@
     function checkBudgetAlerts() {
       const budget = state.budget || {};
       const monthKey = budgetMonthKey();
-      BUDGET_CATS.forEach((c) => {
-        if (budgetOverspend(budget, c.id, monthKey)) {
-          showToast(`⚠️ ${c.label} : ${fmtEUR(budgetCategorySpent(budget, c.id, monthKey))} dépensés / ${fmtEUR(Number((budget.plafonds || {})[c.id]) || 0)} prévus`);
-        }
+      const check = (key, level, label, spent, plafond) => {
+        if (level === 'ok') return;
+        const k = `${key}:${level}`;
+        if (budgetAlerted.has(k)) return;
+        budgetAlerted.add(k);
+        showToast(level === 'over'
+          ? `⚠️ ${label} : ${fmtEUR(spent)} dépensés / ${fmtEUR(plafond)} prévus`
+          : `⏰ ${label} : ${fmtEUR(spent)} / ${fmtEUR(plafond)} (80 % atteint)`);
+      };
+      budgetCategories(budget).forEach((c) => {
+        check(c.id, budgetAlertLevel(budget, c.id, monthKey), c.label, budgetCategorySpent(budget, c.id, monthKey), Number((budget.plafonds || {})[c.id]) || 0);
       });
       const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
       persons.forEach((who) => {
-        if (budgetPersonalOverspend(budget, who, monthKey)) {
-          showToast(`⚠️ ${who} : ${fmtEUR(budgetSpentByPerson(budget, who, monthKey))} dépensés / ${fmtEUR(Number((budget.plafondsPersonnels || {})[who]) || 0)} prévus`);
-        }
+        const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
+        check(`perso:${who}`, budgetAlertLevelFor(plafond, budgetSpentByPerson(budget, who, monthKey)), who, budgetSpentByPerson(budget, who, monthKey), plafond);
       });
+    }
+    // ---------- Budget v2 : individualisation, filtres, mois, CSV ----------
+    let budgetViewKey = budgetMonthKey();
+    let budgetFilterQui = 'all';
+    let budgetFilterCat = 'all';
+    let budgetEditingId = null;
+    const budgetAlerted = new Set();
+    function budgetCategories(budget) {
+      const cats = (budget && Array.isArray(budget.categories)) ? budget.categories : [];
+      const clean = cats.filter((c) => c && c.id && c.label).map((c) => ({ id: String(c.id), label: String(c.label).slice(0, 30) }));
+      return clean.length ? clean : [{ id: 'courses', label: 'Courses' }, { id: 'cantine', label: 'Cantine' }, { id: 'autres', label: 'Autres' }];
+    }
+    function budgetCatLabel(budget, id) {
+      const c = budgetCategories(budget).find((x) => x.id === id);
+      return c ? c.label : String(id || '');
+    }
+    function budgetShiftMonth(key, delta) {
+      const p = String(key).split('-');
+      const d = new Date(Number(p[0]), Number(p[1]) - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    function budgetFilterDepenses(depenses, filters) {
+      const f = filters || {};
+      return (depenses || []).filter((d) => {
+        if (f.qui && f.qui !== 'all' && d.qui !== f.qui) return false;
+        if (f.categorie && f.categorie !== 'all' && d.categorie !== f.categorie) return false;
+        if (f.type && f.type !== 'all' && d.type !== f.type) return false;
+        return true;
+      });
+    }
+    function budgetToCSV(budget, monthKey) {
+      const rows = [['date', 'montant', 'categorie', 'type', 'qui', 'note']];
+      budgetMonthDepenses(budget, monthKey).forEach((d) => {
+        rows.push([d.date, String(d.montant), budgetCatLabel(budget, d.categorie), d.type || 'familiale', d.qui || '', d.note || '']);
+      });
+      return rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+    }
+    function budgetAlertLevelFor(plafond, spent) {
+      const p = Number(plafond) || 0;
+      if (p <= 0) return 'ok';
+      if (spent > p) return 'over';
+      if (spent >= p * 0.8) return 'warn';
+      return 'ok';
+    }
+    function budgetAlertLevel(budget, cat, monthKey) {
+      return budgetAlertLevelFor((budget.plafonds || {})[cat], budgetCategorySpent(budget, cat, monthKey));
+    }
+    function downloadBudgetCSV() {
+      const csv = budgetToCSV(state.budget || {}, budgetViewKey);
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `budget-${budgetViewKey}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast('✓ Export CSV téléchargé');
+    }
+    function openBudgetEditExpense(id) {
+      const d = ((state.budget && state.budget.depenses) || []).find((x) => x.id === id);
+      if (!d) return;
+      budgetEditingId = id;
+      const budget = state.budget;
+      const setVal = (gid, v) => { const el = document.getElementById(gid); if (el) el.value = v; };
+      setVal('budget-edit-amount', d.montant);
+      setVal('budget-edit-date', d.date);
+      setVal('budget-edit-note', d.note || '');
+      const catSel = document.getElementById('budget-edit-category');
+      if (catSel) catSel.innerHTML = budgetCategories(budget).map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === d.categorie ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
+      const typeSel = document.getElementById('budget-edit-type');
+      if (typeSel) typeSel.value = d.type || 'familiale';
+      const whoSel = document.getElementById('budget-edit-who');
+      if (whoSel) {
+        const owners = ['Papa', 'Maman', 'Famille', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+        whoSel.innerHTML = owners.map((o) => `<option value="${escapeHtml(o)}" ${o === d.qui ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+      }
+      const m = document.getElementById('budget-edit-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+    function closeBudgetEditModal() {
+      budgetEditingId = null;
+      const m = document.getElementById('budget-edit-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
     function renderBudget() {
       const section = document.getElementById('tab-budget');
       if (!section) return;
       const budget = state.budget || normalizeBudget(null, todayISO());
-      const monthKey = budgetMonthKey();
-      const monthLabel = new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      const monthKey = budgetViewKey;
+      const monthLabel = new Date(Number(monthKey.split('-')[0]), Number(monthKey.split('-')[1]) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      const cats = budgetCategories(budget);
       const fixes = budgetFixesTotal(budget);
       const variables = budgetVariablesTotal(budget, monthKey);
-      const monthExp = budgetMonthDepenses(budget, monthKey);
-      const owners = [...FIXED_OWNERS, ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
-      const plafondsHtml = BUDGET_CATS.map((c) => {
+      const monthExpAll = budgetMonthDepenses(budget, monthKey);
+      const monthExp = budgetFilterDepenses(monthExpAll, { qui: budgetFilterQui, categorie: budgetFilterCat });
+      const owners = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+      const months = budgetMonthlyTotals(budget, budgetLastMonths(6, monthKey));
+      const avg6 = months.length ? Math.round(months.reduce((a, m) => a + m.total, 0) / months.length) : 0;
+      const maxMonth = months.reduce((a, m) => (m.total > a.total ? m : a), months[0] || { total: 0, label: '' });
+      const catRows = cats.map((c) => {
+        const spent = budgetCategorySpent(budget, c.id, monthKey);
+        const pct = budgetShare(spent, variables);
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(c.label)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
+      }).join('');
+      const personRows = owners.map((who) => {
+        const spent = budgetSpentByPerson(budget, who, monthKey);
+        const pct = budgetShare(spent, variables);
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
+      }).join('');
+      const savings = budgetSavingsTotals(budget);
+      const plafondsHtml = cats.map((c) => {
         const plafond = Number((budget.plafonds || {})[c.id]) || 0;
         const spent = budgetCategorySpent(budget, c.id, monthKey);
         const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
         const over = budgetOverspend(budget, c.id, monthKey);
         return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-bold text-white">${c.label}</span>
+            <span class="text-sm font-bold text-white">${escapeHtml(c.label)}</span>
             <span class="text-xs ${over ? 'text-rose-300' : 'text-slate-400'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
           </div>
           ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
           <div class="flex items-center gap-2 mt-1">
-            <label class="text-xs text-slate-400" for="budget-plafond-${c.id}">Plafond €/mois</label>
-            <input id="budget-plafond-${c.id}" data-budget-plafond="${c.id}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
+            <label class="text-xs text-slate-400" for="budget-plafond-${escapeHtml(c.id)}">Plafond €/mois</label>
+            <input id="budget-plafond-${escapeHtml(c.id)}" data-budget-plafond="${escapeHtml(c.id)}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
           </div>
         </div>`;
       }).join('');
-      const subsHtml = (budget.abonnements || []).length ? budget.abonnements.map((s) => `
-        <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
-          <span class="text-sm text-slate-200">${escapeHtml(s.nom)} <span class="text-slate-400">· ${fmtEUR(s.montant)}/mois</span></span>
-          <button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-        </div>`).join('') : '<p class="text-xs text-slate-500 py-1">Aucun abonnement pour le moment.</p>';
-      const expHtml = monthExp.length ? monthExp.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((d) => {
-        const catLabel = (BUDGET_CATS.find((c) => c.id === d.categorie) || {}).label || d.categorie;
-        return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
-          <span class="text-sm text-slate-200">${fmtEUR(d.montant)} <span class="text-slate-400">· ${catLabel} · ${escapeHtml(String(d.date).split('-').reverse().join('/'))} · ${escapeHtml(d.qui)}${d.note ? ` · ${escapeHtml(d.note)}` : ''}</span></span>
-          <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-        </div>`;
-      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune dépense ce mois-ci.</p>';
-      const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
-      const months = budgetMonthlyTotals(budget, budgetLastMonths(6));
-      const avg6 = months.length ? Math.round(months.reduce((a, m) => a + m.total, 0) / months.length) : 0;
-      const maxMonth = months.reduce((a, m) => (m.total > a.total ? m : a), months[0] || { total: 0, label: '' });
-      const catRows = BUDGET_CATS.map((c) => {
-        const spent = budgetCategorySpent(budget, c.id, monthKey);
-        const pct = budgetShare(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${c.label}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
-      }).join('');
-      const personRows = persons.map((who) => {
-        const spent = budgetSpentByPerson(budget, who, monthKey);
-        const pct = budgetShare(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="text-xs text-slate-400">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
-      }).join('');
-      const savings = budgetSavingsTotals(budget);
-      const personsHtml = persons.map((who) => {
+      const personsHtml = owners.map((who) => {
         const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
         const spent = budgetSpentByPerson(budget, who, monthKey);
         const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
@@ -2062,6 +2155,24 @@
           </div>
         </div>`;
       }).join('');
+      const subsHtml = (budget.abonnements || []).length ? budget.abonnements.map((s) => `
+        <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
+          <span class="text-sm text-slate-200">${escapeHtml(s.nom)} <span class="text-slate-400">· ${fmtEUR(s.montant)}/mois</span></span>
+          <button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+        </div>`).join('') : '<p class="text-xs text-slate-500 py-1">Aucun abonnement pour le moment.</p>';
+      const expHtml = monthExp.length ? monthExp.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((d) => {
+        const catLabel = budgetCatLabel(budget, d.categorie);
+        const typeLabel = d.type === 'personnelle' ? '👤 perso' : '🏠 famille';
+        return `<div class="py-1.5 border-b border-white/[0.06] last:border-0 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm text-slate-200">${fmtEUR(d.montant)} <span class="text-slate-400">· ${escapeHtml(catLabel)} · ${typeLabel} · ${escapeHtml(String(d.date).split('-').reverse().join('/'))} · ${escapeHtml(d.qui)}${d.note ? ` · ${escapeHtml(d.note)}` : ''}</span></span>
+            <span class="flex gap-1 shrink-0">
+              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
+              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+            </span>
+          </div>
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune dépense pour ce mois/filtre.</p>';
       const objectifsHtml = (budget.objectifs || []).length ? budget.objectifs.map((o) => {
         const pct = o.cible > 0 ? Math.min(100, Math.round((o.epargne / o.cible) * 100)) : 0;
         const done = o.cible > 0 && o.epargne >= o.cible;
@@ -2078,10 +2189,19 @@
           </div>
         </div>`;
       }).join('') : '<p class="text-xs text-slate-500 py-1">Aucun objectif d’épargne pour le moment.</p>';
+      const catOptions = (selected) => cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
+      const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
       section.innerHTML = `
         <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
-          <p class="text-xs text-slate-400">${monthLabel}</p>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
+            <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
+            <p class="text-xs text-slate-400">${monthLabel}</p>
+            <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
+          </div>
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Charges fixes</div><div class="text-lg font-extrabold text-white">${fmtEUR(fixes)}</div></div>
             <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Variables</div><div class="text-lg font-extrabold text-white">${fmtEUR(variables)}</div></div>
@@ -2100,11 +2220,11 @@
             ${budgetTrendSvg(months)}
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-400 mb-1">Par catégorie (ce mois)</div>
+            <div class="text-xs font-bold text-slate-400 mb-1">Par catégorie (${monthLabel})</div>
             ${catRows}
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-400 mb-1">Par personne (ce mois)</div>
+            <div class="text-xs font-bold text-slate-400 mb-1">Par personne (${monthLabel})</div>
             ${personRows}
           </div>
           <div>
@@ -2115,6 +2235,10 @@
         <div class="panel-card p-4 sm:p-5 space-y-3">
           <h3 class="font-display text-lg font-extrabold text-white">🎯 Plafonds mensuels</h3>
           ${plafondsHtml}
+          <form id="budget-cat-form" class="flex gap-2 pt-2">
+            <input id="budget-cat-name" placeholder="Nouvelle catégorie" class="w-full min-h-[40px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
+            <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer">+</button>
+          </form>
         </div>
         <div class="panel-card p-4 sm:p-5 space-y-3">
           <h3 class="font-display text-lg font-extrabold text-white">👤 Par personne</h3>
@@ -2132,17 +2256,33 @@
           <div>${subsHtml}</div>
         </div>
         <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">🧾 Dépenses du mois (variables)</h3>
+          <h3 class="font-display text-lg font-extrabold text-white">🧾 Dépenses (${monthLabel})</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <select data-budget-filter-qui aria-label="Filtrer par personne" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+              <option value="all">Toutes les personnes</option>
+              ${owners.map((o) => `<option value="${escapeHtml(o)}"${o === budgetFilterQui ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+            </select>
+            <select data-budget-filter-cat aria-label="Filtrer par catégorie" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
+              <option value="all">Toutes les catégories</option>
+              ${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === budgetFilterCat ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+            </select>
+          </div>
           <form id="budget-expense-form" class="flex flex-col gap-2">
             <div class="grid grid-cols-2 gap-2">
               <input id="budget-ex-amount" type="number" min="0" step="0.01" placeholder="Montant €" required class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-              <select id="budget-ex-category" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${BUDGET_CATS.map((c) => `<option value="${c.id}">${c.label}</option>`).join('')}</select>
+              <select id="budget-ex-category" aria-label="Catégorie">${catOptions('courses')}</select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="budget-ex-type" aria-label="Type de dépense">
+                <option value="personnelle">👤 Personnelle</option>
+                <option value="familiale">🏠 Familiale</option>
+              </select>
+              <select id="budget-ex-who" aria-label="Qui">${ownerOptions('Papa')}</select>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <input id="budget-ex-date" type="date" value="${todayISO()}" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-              <select id="budget-ex-who" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${owners.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}</select>
+              <input id="budget-ex-note" placeholder="Note (optionnel)" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             </div>
-            <input id="budget-ex-note" placeholder="Note (optionnel)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             <button type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter la dépense</button>
           </form>
           <div>${expHtml}</div>
@@ -2162,18 +2302,20 @@
       budgetSectionEl.addEventListener('submit', (e) => {
         e.preventDefault();
         if (!state.budget) state.budget = normalizeBudget(null, todayISO());
+        const budget = state.budget;
         if (e.target.id === 'budget-sub-form') {
           const nom = String(document.getElementById('budget-sub-name').value || '').trim();
           const montant = Number(document.getElementById('budget-sub-amount').value) || 0;
           if (!nom || montant <= 0) { showToast('Nom et montant requis'); return; }
-          state.budget.abonnements.push({ id: `sub-${Date.now()}`, nom: nom.slice(0, 60), montant });
+          budget.abonnements.push({ id: `sub-${Date.now()}`, nom: nom.slice(0, 60), montant });
           saveState(); renderBudget(); showToast('✓ Abonnement ajouté');
         } else if (e.target.id === 'budget-expense-form') {
           const montant = Number(document.getElementById('budget-ex-amount').value) || 0;
           if (montant <= 0) { showToast('Montant requis'); return; }
-          state.budget.depenses.push({
+          budget.depenses.push({
             id: `exp-${Date.now()}`, montant,
             categorie: document.getElementById('budget-ex-category').value,
+            type: document.getElementById('budget-ex-type').value === 'familiale' ? 'familiale' : 'personnelle',
             date: document.getElementById('budget-ex-date').value || todayISO(),
             qui: document.getElementById('budget-ex-who').value,
             note: String(document.getElementById('budget-ex-note').value || '').trim().slice(0, 120),
@@ -2183,22 +2325,35 @@
           const nom = String(document.getElementById('budget-obj-name').value || '').trim();
           const cible = Number(document.getElementById('budget-obj-target').value) || 0;
           if (!nom || cible <= 0) { showToast('Nom et objectif requis'); return; }
-          state.budget.objectifs.push({ id: `obj-${Date.now()}`, nom: nom.slice(0, 60), cible, epargne: 0 });
+          budget.objectifs.push({ id: `obj-${Date.now()}`, nom: nom.slice(0, 60), cible, epargne: 0 });
           saveState(); renderBudget(); showToast('✓ Objectif ajouté');
+        } else if (e.target.id === 'budget-cat-form') {
+          const nom = String(document.getElementById('budget-cat-name').value || '').trim();
+          if (!nom) return;
+          budget.categories = budgetCategories(budget);
+          if (!budget.categories.some((c) => c.label.toLowerCase() === nom.toLowerCase())) {
+            budget.categories.push({ id: `cat-${Date.now()}`, label: nom.slice(0, 30) });
+          }
+          saveState(); renderBudget(); showToast('✓ Catégorie ajoutée');
         }
       });
       budgetSectionEl.addEventListener('click', (e) => {
+        if (e.target.closest('button[data-budget-export]')) { downloadBudgetCSV(); return; }
+        const monthBtn = e.target.closest('button[data-budget-month]');
+        if (monthBtn) { budgetViewKey = budgetShiftMonth(budgetViewKey, Number(monthBtn.dataset.budgetMonth) || 0); renderBudget(); return; }
+        const editBtn = e.target.closest('button[data-budget-edit-exp]');
+        if (editBtn) { openBudgetEditExpense(editBtn.dataset.budgetEditExp); return; }
         const subDel = e.target.closest('button[data-budget-del-sub]');
-        const expDel = e.target.closest('button[data-budget-del-exp]');
         if (subDel) {
           state.budget.abonnements = state.budget.abonnements.filter((s) => s.id !== subDel.dataset.budgetDelSub);
-          saveState(); renderBudget(); showToast('Abonnement supprimé');
-        } else if (expDel) {
+          saveState(); renderBudget(); showToast('Abonnement supprimé'); return;
+        }
+        const expDel = e.target.closest('button[data-budget-del-exp]');
+        if (expDel) {
           state.budget.depenses = state.budget.depenses.filter((d) => d.id !== expDel.dataset.budgetDelExp);
-          saveState(); renderBudget(); showToast('Dépense supprimée');
+          saveState(); renderBudget(); showToast('Dépense supprimée'); return;
         }
         const verserBtn = e.target.closest('button[data-objectif-verser]');
-        const objDel = e.target.closest('button[data-objectif-del]');
         if (verserBtn) {
           const obj = (state.budget.objectifs || []).find((o) => o.id === verserBtn.dataset.objectifVerser);
           const input = obj ? document.getElementById(`budget-verser-${obj.id}`) : null;
@@ -2207,13 +2362,19 @@
             obj.epargne = (Number(obj.epargne) || 0) + montant;
             saveState(); renderBudget(); showToast(`✓ ${fmtEUR(montant)} versés sur « ${obj.nom} »`);
           }
-        } else if (objDel) {
+          return;
+        }
+        const objDel = e.target.closest('button[data-objectif-del]');
+        if (objDel) {
           state.budget.objectifs = (state.budget.objectifs || []).filter((o) => o.id !== objDel.dataset.objectifDel);
           saveState(); renderBudget(); showToast('Objectif supprimé');
         }
       });
       budgetSectionEl.addEventListener('change', (e) => {
-        const persoInput = e.target.closest('input[data-budget-plafond-personnel]');
+        const t = e.target;
+        if (t.matches('select[data-budget-filter-qui]')) { budgetFilterQui = t.value; renderBudget(); return; }
+        if (t.matches('select[data-budget-filter-cat]')) { budgetFilterCat = t.value; renderBudget(); return; }
+        const persoInput = t.closest('input[data-budget-plafond-personnel]');
         if (persoInput) {
           state.budget.plafondsPersonnels = state.budget.plafondsPersonnels || {};
           const who = persoInput.dataset.budgetPlafondPersonnel;
@@ -2222,13 +2383,29 @@
           saveState(); renderBudget(); checkBudgetAlerts();
           return;
         }
-        const input = e.target.closest('input[data-budget-plafond]');
+        const input = t.closest('input[data-budget-plafond]');
         if (!input) return;
         state.budget.plafonds = state.budget.plafonds || {};
         state.budget.plafonds[input.dataset.budgetPlafond] = Math.max(0, Number(input.value) || 0);
         saveState(); renderBudget(); checkBudgetAlerts();
       });
     }
+    document.getElementById('budget-edit-cancel')?.addEventListener('click', closeBudgetEditModal);
+    document.getElementById('budget-edit-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const budget = state.budget;
+      const d = ((budget && budget.depenses) || []).find((x) => x.id === budgetEditingId);
+      if (!d) { closeBudgetEditModal(); return; }
+      const montant = Number(document.getElementById('budget-edit-amount').value) || 0;
+      if (montant <= 0) { showToast('Montant requis'); return; }
+      d.montant = montant;
+      d.categorie = document.getElementById('budget-edit-category').value;
+      d.type = document.getElementById('budget-edit-type').value === 'personnelle' ? 'personnelle' : 'familiale';
+      d.date = document.getElementById('budget-edit-date').value || d.date;
+      d.qui = document.getElementById('budget-edit-who').value;
+      d.note = String(document.getElementById('budget-edit-note').value || '').trim().slice(0, 120);
+      saveState(); closeBudgetEditModal(); renderBudget(); checkBudgetAlerts(); showToast('✓ Dépense modifiée');
+    });
     function renderNavigation() {
       try { renderTimerPill(); } catch {}
       enforceAppMode();
