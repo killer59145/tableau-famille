@@ -448,3 +448,61 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.emptyPages, 1, 'Liste vide = 1 page');
   assertEqual(r.emptyItems, 0, 'Liste vide = 0 element');
 }
+
+// v6.8 : modification d'abonnement et jauge du mois (tour de controle).
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const b = normalizeBudget({ abonnements: [
+        { id: 's1', nom: 'Internet', montant: 35 },
+        { id: 's2', nom: 'Mobile', montant: 20, qui: 'Maman', type: 'personnelle' },
+      ] }, '2026-01-15');
+      const updated = budgetSubUpdate(b, 's2', { nom: 'Mobile fibre', montant: 25, type: 'familiale', qui: 'Famille' });
+      const gauge = budgetMonthGauge(normalizeBudget({
+        depenses: [{ id: 'e1', montant: 80, categorie: 'courses', date: mk + '-01' }],
+        plafonds: { courses: 100, cantine: 50 },
+      }, '2026-01-15'), mk);
+      const gaugeOver = budgetMonthGauge(normalizeBudget({
+        depenses: [{ id: 'e1', montant: 200, categorie: 'courses', date: mk + '-01' }],
+        plafonds: { courses: 100, cantine: 50 },
+      }, '2026-01-15'), mk);
+      const gaugeZero = budgetMonthGauge(normalizeBudget({ depenses: [] }, '2026-01-15'), mk);
+      return {
+        nom: updated.abonnements[1].nom,
+        montant: updated.abonnements[1].montant,
+        type: updated.abonnements[1].type,
+        qui: updated.abonnements[1].qui,
+        autre: updated.abonnements[0].nom,
+        fixes: budgetFixesTotal(updated),
+        gSpent: gauge.spent,
+        gPlafond: gauge.plafond,
+        gPct: gauge.pct,
+        gOver: gauge.over,
+        gLevel: gauge.level,
+        gOverBool: gaugeOver.over,
+        gOverLevel: gaugeOver.level,
+        gZeroPlafond: gaugeZero.plafond,
+        gZeroPct: gaugeZero.pct,
+        gZeroOver: gaugeZero.over,
+      };
+    })()
+  `);
+  assertEqual(r.nom, 'Mobile fibre', 'Nom modifie');
+  assertEqual(r.montant, 25, 'Montant modifie');
+  assertEqual(r.type, 'familiale', 'Type modifie');
+  assertEqual(r.qui, 'Famille', 'Qui modifie');
+  assertEqual(r.autre, 'Internet', 'Autre abonnement intact');
+  assertEqual(r.fixes, 60, 'Total charges fixes recalcule = 60 €');
+  assertEqual(r.gSpent, 80, 'Jauge : depenses = 80 €');
+  assertEqual(r.gPlafond, 150, 'Jauge : plafond total = 150 €');
+  assertEqual(r.gPct, 53, 'Jauge : 53 %');
+  assert(r.gOver === false, 'Jauge : pas de depassement');
+  assertEqual(r.gLevel, 'ok', 'Jauge : statut ok');
+  assert(r.gOverBool === true, 'Jauge : depassement detecte');
+  assertEqual(r.gOverLevel, 'over', 'Jauge : statut over');
+  assertEqual(r.gZeroPlafond, 0, 'Jauge : sans plafond = 0');
+  assertEqual(r.gZeroPct, 0, 'Jauge : sans plafond = 0 %');
+  assert(r.gZeroOver === false, 'Jauge : sans plafond pas de depassement');
+}
