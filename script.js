@@ -1983,6 +1983,7 @@
     }
     // ---------- Analyses financières ----------
     function budgetShare(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
+    function budgetPct(part, total) { return Math.min(100, budgetShare(part, total)); }
     function budgetLastMonths(n = 6, endKey = null) {
       const arr = [];
       const now = new Date();
@@ -2012,7 +2013,7 @@
       return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Tendances des dépenses variables">${bars}</svg>`;
     }
     function budgetPerformanceSvg(months) {
-      const w = 600, h = 200, padX = 34, padTop = 24, padBottom = 30;
+      const w = 600, h = 150, padX = 34, padTop = 18, padBottom = 24;
       const max = Math.max(1, ...months.map((m) => m.total));
       const n = months.length;
       const x = (i) => padX + (n <= 1 ? 0 : (i * (w - 2 * padX)) / (n - 1));
@@ -2039,7 +2040,7 @@
       const base = total > 0
         ? `<circle cx="21" cy="21" r="${R}" fill="none" stroke="#1A2740" stroke-width="5"></circle>`
         : `<circle cx="21" cy="21" r="${R}" fill="none" stroke="#22314B" stroke-width="5"></circle>`;
-      return `<svg viewBox="0 0 42 42" width="150" role="img" aria-label="Repartition par categorie">${base}${segments}`
+      return `<svg viewBox="0 0 42 42" width="120" role="img" aria-label="Repartition par categorie">${base}${segments}`
         + `<text x="21" y="20.5" text-anchor="middle" font-size="4.2" font-weight="700" fill="#F8FAFC">${escapeHtml(centerLabel || fmtEUR(total))}</text>`
         + `<text x="21" y="25.5" text-anchor="middle" font-size="2.8" fill="#8CA0B8">Total</text></svg>`;
     }
@@ -2268,13 +2269,13 @@
           </tr>`).join('')}</tbody></table>` : '<p class="fin-muted text-sm">Aucun abonnement pour le moment.</p>';
       const catRows = cats.map((c) => {
         const spent = budgetCategorySpent(budget, c.id, monthKey);
-        const pct = budgetShare(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(c.label)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
+        const pct = budgetPct(spent, variables);
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(c.label)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-teal-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
       const personRows = owners.map((who) => {
         const spent = budgetPersonnelTotal(budget, who, monthKey);
-        const pct = budgetShare(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
+        const pct = budgetPct(spent, variables);
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
       const plafondsHtml = catsPage.items.map((c) => {
         const plafond = Number((budget.plafonds || {})[c.id]) || 0;
@@ -2286,7 +2287,7 @@
             <span class="text-sm font-bold text-white">${escapeHtml(c.label)}</span>
             <span class="text-xs ${over ? 'text-rose-300' : 'fin-muted'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
           </div>
-          ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
+          ${plafond > 0 ? `<div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
           <div class="flex items-center gap-2 mt-1">
             <label class="text-xs fin-muted" for="budget-plafond-${escapeHtml(c.id)}">Plafond €/mois</label>
             <input id="budget-plafond-${escapeHtml(c.id)}" data-budget-plafond="${escapeHtml(c.id)}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
@@ -2303,7 +2304,7 @@
             <span class="text-sm font-bold text-white">${escapeHtml(who)}</span>
             <span class="text-xs ${over ? 'text-rose-300' : 'fin-muted'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
           </div>
-          ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
+          ${plafond > 0 ? `<div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
           <div class="flex items-center gap-2 mt-1">
             <label class="text-xs fin-muted" for="budget-plafond-perso-${escapeHtml(who)}">Budget perso €/mois</label>
             <input id="budget-plafond-perso-${escapeHtml(who)}" data-budget-plafond-personnel="${escapeHtml(who)}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
@@ -2326,10 +2327,10 @@
           </div>
         </div>`;
       }).join('') : '<p class="fin-muted text-sm">Aucun objectif d’épargne pour le moment.</p>';
-      const savingsBar = `<div><div class="flex items-center justify-between text-xs"><span class="fin-muted">Épargne globale</span><span class="fin-gold" style="font-weight:700">${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} · ${savings.pct} %</span></div><div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-emerald-500" style="width:${savings.pct}%"></div></div></div>`;
+      const savingsBar = `<div><div class="flex items-center justify-between text-xs"><span class="fin-muted">Épargne globale</span><span class="fin-gold" style="font-weight:700">${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} · ${savings.pct} %</span></div><div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-emerald-500" style="width:${budgetPct(savings.epargne, savings.cible)}%"></div></div></div>`;
       const alertsCard = `<div class="fin-card">${alerts.length
         ? `<div class="fin-card-title" style="color:#FB7185;margin-bottom:6px">⚠️ Alertes du mois</div>${alerts.map((a) => `<p class="text-sm py-1" style="color:#FB7185">• ${escapeHtml(a.label)} : ${fmtEUR(a.spent)} / ${fmtEUR(a.plafond)} ${budgetStatusBadge('over', 'plafond dépassé')}</p>`).join('')}`
-        : `<div class="flex items-center gap-2">${budgetStatusBadge('ok', '✅ Tout est sous contrôle')}<span class="fin-muted text-xs">Aucun dépassement de plafond ce mois-ci.</span></div>`}</div>`;
+        : `<div class="flex items-center gap-2">${budgetStatusBadge('ok', '✅ OK')}<span class="fin-muted text-xs">Aucun dépassement ce mois-ci.</span></div>`}</div>`;
       const donutColors = ['#E7B958', '#2DD4BF', '#60A5FA', '#F472B6', '#A78BFA', '#34D399', '#FBBF24', '#94A3B8'];
       const donutItems = cats.map((c, i) => ({ label: c.label, value: budgetCategorySpent(budget, c.id, monthKey), color: donutColors[i % donutColors.length] }));
       const donutLegend = donutItems.map((i) => `<div class="flex items-center justify-between gap-2 py-1"><span class="text-sm text-slate-200"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${i.color};margin-right:6px"></span>${escapeHtml(i.label)}</span><span class="fin-muted text-xs">${fmtEUR(i.value)} · ${budgetShare(i.value, variables)} %</span></div>`).join('');
@@ -2371,14 +2372,15 @@
       const projectionCard = `<div class="fin-card">
         <div class="fin-card-title" style="margin-bottom:6px">🔮 Fin de mois estimé</div>
         <div class="fin-kpi-value fin-gold">${fmtEUR(projection.projected)}</div>
-        <p class="fin-muted text-xs" style="margin-top:4px">${projection.isCurrent ? `Rythme du mois : ${fmtEUR(projection.pace)} de variables estimées + ${fmtEUR(projection.fixes)} de charges fixes` : `Mois clos : ${fmtEUR(projection.variables)} de variables + ${fmtEUR(projection.fixes)} de charges fixes`}</p>
+        <p class="fin-muted text-xs" style="margin-top:2px">${projection.isCurrent ? `Rythme du mois : ${fmtEUR(projection.pace)} de variables estimées + ${fmtEUR(projection.fixes)} de charges fixes` : `Mois clos : ${fmtEUR(projection.variables)} de variables + ${fmtEUR(projection.fixes)} de charges fixes`}</p>
+        <div style="margin-top:8px">${savingsBar}</div>
       </div>`;
       const statsStrip = `<div class="grid grid-cols-3 gap-2 text-center">
         <div><div class="fin-kpi-label">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
         <div><div class="fin-kpi-label">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
         <div><div class="fin-kpi-label">Dépenses</div><div class="text-sm font-extrabold text-white">${monthExpAll.length}</div></div>
       </div>`;
-      const recentRows = recentExp.length ? recentExp.map((d) => `<div class="flex items-center justify-between gap-2 py-1"><span class="text-xs text-slate-200">${escapeHtml(budgetCatLabel(budget, d.categorie))} · ${escapeHtml(d.qui)}</span><span class="fin-gold text-xs" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</span></div>`).join('') : '<p class="fin-muted text-xs">Aucune dépense ce mois-ci.</p>';
+      const recentRows = recentExp.length ? recentExp.map((d) => `<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-xs text-slate-200">${escapeHtml(budgetCatLabel(budget, d.categorie))} · ${escapeHtml(d.qui)}</span><span class="fin-gold text-xs" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</span></div>`).join('') : '<p class="fin-muted text-xs">Aucune dépense ce mois-ci.</p>';
       const overviewPage = `
         <div class="fin-overview">
           <div class="fin-root">
@@ -2390,7 +2392,6 @@
             </div>
             ${alertsCard}
             ${projectionCard}
-            <div class="fin-card">${savingsBar}</div>
           </div>
           <div class="fin-root">
             <div class="fin-card">
@@ -2399,8 +2400,8 @@
                 ${budgetStatusBadge('ok', `Moy. ${fmtEUR(avg6)}`)}
               </div>
               ${budgetPerformanceSvg(months)}
+              <div style="margin-top:8px">${statsStrip}</div>
             </div>
-            <div class="fin-card">${statsStrip}</div>
             <div class="fin-card">
               <div class="fin-card-title" style="margin-bottom:8px">👤 Par personne · ${monthLabel}</div>
               ${personRows}

@@ -515,3 +515,22 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.pastProjected, 35, 'Mois passe : total = charges fixes uniquement');
   assertEqual(r.pastPace, 0, 'Mois passe : rythme = variables réelles (0)');
 }
+
+// v6.13 : pourcentages bornes a 100 pour les barres de progression (pas de debordement).
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => ({
+      zero: budgetPct(38.19, 0),
+      normal: budgetPct(50, 100),
+      over: budgetPct(50, 10),
+      huge: budgetPct(500, 10),
+      shareOver: budgetShare(500, 10),
+    }))()
+  `);
+  assertEqual(r.zero, 0, 'Total zero = 0 %');
+  assertEqual(r.normal, 50, '50 / 100 = 50 %');
+  assertEqual(r.over, 100, 'Depassement borne a 100 %');
+  assertEqual(r.huge, 100, 'Tres grand depassement borne a 100 %');
+  assertEqual(r.shareOver, 5000, 'budgetShare reste non borne pour les infos');
+}
