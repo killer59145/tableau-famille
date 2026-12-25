@@ -167,3 +167,49 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.objCible, 10000, 'Objectif cible conservé');
   assertEqual(r.objEpargne, 1200, 'Objectif épargne conservée');
 }
+
+// Analyses financières : mois, tendances SVG, parts, épargne globale.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const months = budgetLastMonths(6);
+      const mk = budgetMonthKey();
+      const prevKey = months[0].key;
+      const budget = {
+        abonnements: [],
+        depenses: [
+          { id: 'e1', montant: 60, categorie: 'courses', date: mk + '-05', qui: 'Papa', note: '' },
+          { id: 'e2', montant: 40, categorie: 'cantine', date: mk + '-10', qui: 'Maman', note: '' },
+          { id: 'e3', montant: 100, categorie: 'courses', date: prevKey + '-05', qui: 'Papa', note: '' },
+        ],
+        plafonds: {},
+        plafondsPersonnels: {},
+        objectifs: [{ id: 'o1', nom: 'Immo', cible: 1000, epargne: 250 }, { id: 'o2', nom: 'Voyage', cible: 500, epargne: 125 }],
+      };
+      const totals = budgetMonthlyTotals(budget, months);
+      const svg = budgetTrendSvg(totals);
+      const savings = budgetSavingsTotals(budget);
+      return {
+        nbMonths: months.length,
+        currentTotal: budgetVariablesTotal(budget, mk),
+        prevTotal: budgetVariablesTotal(budget, prevKey),
+        sharePapa: budgetShare(60, 100),
+        shareZero: budgetShare(10, 0),
+        svgOk: svg.startsWith('<svg') && svg.includes('<rect'),
+        savingsPct: savings.pct,
+        savingsEpargne: savings.epargne,
+        savingsCible: savings.cible,
+      };
+    })()
+  `);
+  assertEqual(r.nbMonths, 6, '6 mois d’analyse');
+  assertEqual(r.currentTotal, 100, 'Total du mois = 100 €');
+  assertEqual(r.prevTotal, 100, 'Total du mois précédent = 100 €');
+  assertEqual(r.sharePapa, 60, 'Part Papa = 60 %');
+  assertEqual(r.shareZero, 0, 'Part avec total 0 = 0 %');
+  assert(r.svgOk, 'Le graphique SVG est généré');
+  assertEqual(r.savingsPct, 25, 'Épargne globale = 375/1500 = 25 %');
+  assertEqual(r.savingsEpargne, 375, 'Épargne totale = 375 €');
+  assertEqual(r.savingsCible, 1500, 'Objectif total = 1500 €');
+}
