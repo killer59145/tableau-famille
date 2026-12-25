@@ -1,0 +1,105 @@
+// Tests de la validation en avance des tâches récurrentes (v5.2).
+// Verifie aussi que l'univers Hugo et la récurrence ne sont pas affectés.
+
+const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
+
+const weeklyTask = {
+  id: 'wc-1', title: 'Nettoyer les WC', owner: 'Maman', moment: 'jour',
+  recurrence: 'weekly', done: false, createdDate: '2026-01-01',
+};
+
+// Completion en avance : enregistrement qui/quand + occurrence.done.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      state.tasks = [{ ...${JSON.stringify(weeklyTask)} }];
+      const futureIso = '2099-01-02';
+      const ok = completeOccurrenceInAdvance('wc-1', futureIso, 'Papa');
+      const c = state.tasks[0].completions[futureIso];
+      return {
+        ok,
+        by: c && c.by,
+        hasAt: Boolean(c && c.at),
+        done: isOccurrenceDone(state.tasks[0], futureIso),
+        advance: Boolean(getAdvanceCompletion(state.tasks[0], futureIso)),
+      };
+    })()
+  `);
+  assert(r.ok, 'La completion en avance doit réussir');
+  assertEqual(r.by, 'Papa', 'La personne doit être enregistrée');
+  assert(r.hasAt, 'La date/heure d\'exécution doit être enregistrée');
+  assert(r.done, 'L\'occurrence doit être marquée comme faite');
+  assert(r.advance, 'Une completion antérieure à la date prévue = en avance');
+}
+
+// Pas « en avance » si fait le jour même de l'occurrence.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const t = { ...${JSON.stringify(weeklyTask)}, completions: { '2026-01-09': { by: 'Papa', at: '2026-01-09T08:00:00.000Z' } } };
+      return { advance: getAdvanceCompletion(t, '2026-01-09'), done: isOccurrenceDone(t, '2026-01-09') };
+    })()
+  `);
+  assertEqual(r.advance, null, 'Fait le jour même : pas « en avance »');
+  assert(r.done, 'L\'occurrence reste marquée comme faite');
+}
+
+// L'historique journalier compte une occurrence faite en avance comme faite.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const iso = todayISO();
+      const t = { ...${JSON.stringify(weeklyTask)}, recurrence: 'daily', completions: {} };
+      t.completions[iso] = { by: 'Papa', at: new Date().toISOString() };
+      const rows = buildDayRecord([t], iso);
+      return { d: rows.length ? rows[0].d : -1 };
+    })()
+  `);
+  assertEqual(r.d, 1, 'L\'historique doit compter l\'occurrence comme faite');
+}
+
+// Le rollover journalier préserve les completions (récurrence intacte).
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      state.tasks = [{ ...${JSON.stringify(weeklyTask)}, done: true }];
+      state.tasks[0].completions = { '2099-01-02': { by: 'Papa', at: '2026-01-07T10:00:00.000Z' } };
+      state.lastTaskDate = yesterdayISO();
+      applyDailyRolloverIfNeeded(state, todayISO());
+      const t = state.tasks[0];
+      return {
+        kept: Boolean(t.completions && t.completions['2099-01-02']),
+        reset: t.done === false,
+        hugoIntact: Array.isArray(state.hugo.routines) && state.hugo.routines.length > 0,
+      };
+    })()
+  `);
+  assert(r.kept, 'Les completions doivent survivre au rollover journalier');
+  assert(r.reset, 'Le flag done journalier doit se réinitialiser comme avant');
+  assert(r.hugoIntact, 'Les routines Hugo doivent rester intactes');
+}
+
+// Normalisation import/export : completions valides conservées, invalides rejetées.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const normalized = normalizeImportedState({ tasks: [{
+        ...${JSON.stringify(weeklyTask)},
+        completions: {
+          '2026-01-09': { by: 'Papa', at: '2026-01-07T10:00:00.000Z' },
+          'cle-invalide': { by: 'X' },
+        },
+      }] });
+      const c = normalized.tasks[0].completions || {};
+      return { valid: Boolean(c['2026-01-09']), invalidDropped: !c['cle-invalide'], by: c['2026-01-09'] && c['2026-01-09'].by };
+    })()
+  `);
+  assert(r.valid, 'La completion valide doit être conservée à l\'import');
+  assert(r.invalidDropped, 'La completion avec clé invalide doit être rejetée');
+  assertEqual(r.by, 'Papa', 'La personne doit être conservée à l\'import');
+}

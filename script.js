@@ -242,6 +242,85 @@
       }
       return matchesRecurrenceOnDate(t, isoToday);
     }
+    // ---------- Validation en avance des tâches récurrentes (par occurrence) ----------
+    function getTaskCompletions(t) {
+      return t && t.completions && typeof t.completions === 'object' ? t.completions : {};
+    }
+    function isOccurrenceDone(t, iso) {
+      if (getTaskCompletions(t)[iso]) return true;
+      return iso === todayISO() && Boolean(t && t.done);
+    }
+    function getAdvanceCompletion(t, iso) {
+      const c = getTaskCompletions(t)[iso];
+      if (!c) return null;
+      const atDate = String(c.at || '').slice(0, 10);
+      return atDate && atDate < iso ? c : null;
+    }
+    function completeOccurrenceInAdvance(taskId, occurrenceIso, by) {
+      const t = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === taskId);
+      if (!t || !occurrenceIso) return false;
+      pushUndoSnapshot();
+      if (!t.completions || typeof t.completions !== 'object') t.completions = {};
+      t.completions[occurrenceIso] = { by: String(by || getEffectiveTaskOwner(t, occurrenceIso) || 'Famille').slice(0, 40), at: new Date().toISOString() };
+      const keys = Object.keys(t.completions).sort();
+      while (keys.length > 90) delete t.completions[keys.shift()];
+      saveState(); renderDashboard(); renderAllTasksPage(); renderWeekOccurrences();
+      showToast(`✓ ${t.title} : fait par ${t.completions[occurrenceIso].by} ✓`);
+      return true;
+    }
+    function renderWeekOccurrences() {
+      const listEl = document.getElementById('week-occurrences-list');
+      if (!listEl) return;
+      const isoToday = todayISO();
+      const base = parseISODateLocal(isoToday);
+      const rows = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+        const iso = isoFromDate(d);
+        (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
+          if (!isTaskRecurring(t)) return;
+          if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
+          if (!matchesRecurrenceOnDate(t, iso)) return;
+          rows.push({ t, iso });
+        });
+      }
+      rows.sort((a, b) => a.iso.localeCompare(b.iso));
+      listEl.innerHTML = rows.length ? rows.map(({ t, iso }) => {
+        const c = getTaskCompletions(t)[iso];
+        const adv = getAdvanceCompletion(t, iso);
+        const dateLabel = iso.split('-').reverse().join('/');
+        let status;
+        if (c) {
+          const when = adv ? ` <span class="text-[11px] text-slate-400">(en avance, fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))})</span>` : '';
+          status = `<span class="text-xs font-bold text-emerald-300">✓ ${escapeHtml(c.by)}${when}</span>`;
+        } else if (iso === isoToday && t.done) {
+          status = '<span class="text-xs font-bold text-emerald-300">✓ fait</span>';
+        } else {
+          status = `<button type="button" data-occ-task="${escapeHtml(t.id)}" data-occ-date="${iso}" class="min-h-[36px] px-3 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer">Faire</button>`;
+        }
+        return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0"><span class="text-xs text-slate-300">${dateLabel} • ${escapeHtml(t.title)}</span>${status}</div>`;
+      }).join('') : '<p class="text-xs text-slate-500">Aucune tâche récurrente cette semaine.</p>';
+    }
+    let pendingOccurrence = null;
+    function openOccurrenceOwnerPicker(taskId, occurrenceIso) {
+      const t = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === taskId);
+      if (!t) return;
+      pendingOccurrence = { taskId, occurrenceIso };
+      const title = document.getElementById('occurrence-owner-title');
+      if (title) title.textContent = `Qui a fait « ${t.title} » ?`;
+      const list = document.getElementById('occurrence-owner-list');
+      if (list) {
+        const owners = [...FIXED_OWNERS.filter((o) => o !== 'Hugo'), ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+        list.innerHTML = owners.map((o) => `<button type="button" data-occ-owner="${escapeHtml(o)}" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">${escapeHtml(o)}</button>`).join('');
+      }
+      const m = document.getElementById('occurrence-owner-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+    function closeOccurrenceOwnerPicker() {
+      pendingOccurrence = null;
+      const m = document.getElementById('occurrence-owner-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
     function countScheduledOccurrencesBetween(t, startIso, endIso) {
       if (endIso < startIso) return 0;
       const totalDays = diffDaysISO(endIso, startIso);
@@ -446,7 +525,7 @@
         if (isTaskRecurring(t)) scheduled = matchesRecurrenceOnDate(t, iso);
         else scheduled = getTaskTargetDate(t, iso) === iso;
         if (!scheduled) return;
-        rows.push({ t: String(t.title || '').slice(0, 80), o: getEffectiveTaskOwner(t, iso), d: t.done ? 1 : 0 });
+        rows.push({ t: String(t.title || '').slice(0, 80), o: getEffectiveTaskOwner(t, iso), d: (t.done || Boolean(getTaskCompletions(t)[iso])) ? 1 : 0 });
       });
       return rows;
     }
@@ -534,6 +613,15 @@
           if (!t.ownerOverrides || typeof t.ownerOverrides !== 'object') return undefined;
           const o = Object.fromEntries(Object.entries(t.ownerOverrides).filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && allowedOwners.includes(v)));
           return Object.keys(o).length ? o : undefined;
+        })(),
+        completions: (() => {
+          if (!t.completions || typeof t.completions !== 'object') return undefined;
+          const out = {};
+          Object.entries(t.completions).forEach(([d, c]) => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !c || typeof c !== 'object') return;
+            out[d] = { by: String(c.by || 'Famille').slice(0, 40), at: String(c.at || '').slice(0, 30) };
+          });
+          return Object.keys(out).length ? out : undefined;
         })(),
       }));
       const mergedTimers = {
@@ -1914,23 +2002,35 @@
 
         const overdue = isTaskOverdue(t, isoToday);
         const effOwner = getEffectiveTaskOwner(t, isoToday);
+        const doneToday = effOwner === 'Hugo' ? Boolean(t.done) : isOccurrenceDone(t, isoToday);
         const row = document.createElement('div');
-        row.className = `flex items-center justify-between gap-2 py-2 px-1.5 ${t.done ? 'opacity-55' : ''}`;
+        row.className = `flex items-center justify-between gap-2 py-2 px-1.5 ${doneToday ? 'opacity-55' : ''}`;
         const left = document.createElement('div');
         left.className = 'flex items-center gap-2 min-w-0 flex-1';
         const chk = document.createElement('button');
         chk.type = 'button';
-        chk.className = `w-9 h-9 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold cursor-pointer ${t.done ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/25 text-transparent hover:border-white/50'}`;
+        chk.className = `w-9 h-9 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold cursor-pointer ${doneToday ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/25 text-transparent hover:border-white/50'}`;
         chk.textContent = '✓';
         chk.addEventListener('click', (e) => {
           if (effOwner === 'Hugo') {
             toggleHugoTaskDone(t, !t.done, e);
+          } else if (getTaskCompletions(t)[isoToday]) {
+            showToast('✓ Déjà fait pour aujourd’hui');
           } else {
             pushUndoSnapshot(); t.done = !t.done; saveState(); renderDashboard(); renderAllTasksPage();
           }
         });
         const recurring = isTaskRecurring(t);
         const overriddenToday = Boolean(t.ownerOverrides && t.ownerOverrides[isoToday]);
+        if (effOwner !== 'Hugo') {
+          const adv = getAdvanceCompletion(t, isoToday);
+          if (adv) {
+            const advBadge = document.createElement('span');
+            advBadge.className = 'text-[11px] font-bold text-emerald-300 shrink-0';
+            advBadge.textContent = `✅ en avance · ${adv.by}`;
+            left.appendChild(advBadge);
+          }
+        }
         const badge = document.createElement('button');
         { badge.type = 'button'; badge.title = recurring ? 'Réattribuer pour aujourd’hui' : 'Changer le responsable'; badge.addEventListener('click', () => openReassign(t.id)); }
         badge.className = `w-fit inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[13px] leading-tight font-bold shrink-0 cursor-pointer min-h-[32px] ${overriddenToday ? 'ring-2 ring-amber-300' : ''} ${badgeClass(effOwner)}`;
@@ -3691,6 +3791,8 @@
         chk.addEventListener('click', (e) => {
           if (effOwner === 'Hugo') {
             toggleHugoTaskDone(t, !t.done, e);
+          } else if (getTaskCompletions(t)[isoToday]) {
+            showToast('✓ Déjà fait pour aujourd’hui');
           } else {
             pushUndoSnapshot();
             t.done = !t.done;
@@ -5071,6 +5173,26 @@
     document.getElementById('btn-toggle-season')?.addEventListener('click', () => { state.seasonDecor = !state.seasonDecor; saveState(); applyComfortPrefs(); showToast(state.seasonDecor ? 'Ambiance saisonnière activée 🎨' : 'Ambiance saisonnière désactivée'); });
     document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
+    document.getElementById('btn-week-occurrence')?.addEventListener('click', () => {
+      const p = document.getElementById('week-occurrences-panel');
+      if (!p) return;
+      const showing = !p.classList.contains('hidden');
+      p.classList.toggle('hidden', showing);
+      if (!showing) renderWeekOccurrences();
+    });
+    document.getElementById('week-occurrences-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-occ-task]');
+      if (!btn) return;
+      openOccurrenceOwnerPicker(btn.dataset.occTask, btn.dataset.occDate);
+    });
+    document.getElementById('occurrence-owner-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-occ-owner]');
+      if (!btn || !pendingOccurrence) return;
+      const { taskId, occurrenceIso } = pendingOccurrence;
+      closeOccurrenceOwnerPicker();
+      completeOccurrenceInAdvance(taskId, occurrenceIso, btn.dataset.occOwner);
+    });
+    document.getElementById('occurrence-owner-cancel')?.addEventListener('click', closeOccurrenceOwnerPicker);
     document.getElementById('btn-export-json').addEventListener('click', () => downloadBackup());
     document.getElementById('btn-share-backup').addEventListener('click', shareBackup);
     navigator.storage?.persist?.().catch(() => {}); // demande au navigateur de ne pas effacer les données
