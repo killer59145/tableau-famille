@@ -1967,6 +1967,20 @@
       const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
       return plafond > 0 && budgetPersonnelTotal(budget, who, monthKey) > plafond;
     }
+    function budgetAlerts(budget, monthKey, owners) {
+      const alerts = [];
+      budgetCategories(budget).forEach((c) => {
+        const plafond = Number((budget.plafonds || {})[c.id]) || 0;
+        const spent = budgetCategorySpent(budget, c.id, monthKey);
+        if (plafond > 0 && spent > plafond) alerts.push({ scope: 'categorie', label: c.label, spent, plafond });
+      });
+      (owners || []).forEach((who) => {
+        const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
+        const spent = budgetPersonnelTotal(budget, who, monthKey);
+        if (plafond > 0 && spent > plafond) alerts.push({ scope: 'personne', label: who, spent, plafond });
+      });
+      return alerts;
+    }
     // ---------- Analyses financières ----------
     function budgetShare(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
     function budgetLastMonths(n = 6, endKey = null) {
@@ -2031,6 +2045,7 @@
     let budgetViewKey = budgetMonthKey();
     let budgetFilterQui = 'all';
     let budgetFilterCat = 'all';
+    const budgetSectionState = {};
     let budgetEditingId = null;
     const budgetAlerted = new Set();
     function budgetCategories(budget) {
@@ -2208,25 +2223,29 @@
       }).join('') : '<p class="text-xs text-slate-500 py-1">Aucun objectif d’épargne pour le moment.</p>';
       const catOptions = (selected) => cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
       const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
-      section.innerHTML = `
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
-            <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
-            <p class="text-xs text-slate-400">${monthLabel}</p>
-            <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Charges fixes</div><div class="text-lg font-extrabold text-white">${fmtEUR(fixes)}</div></div>
-            <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Variables</div><div class="text-lg font-extrabold text-white">${fmtEUR(variables)}</div></div>
-            <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Total</div><div class="text-lg font-extrabold text-teal-300">${fmtEUR(fixes + variables)}</div></div>
-          </div>
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">📈 Analyses financières</h3>
+      const alerts = budgetAlerts(budget, monthKey, owners);
+      const widgetCard = (icon, label, value, color) => `<div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">${icon} ${label}</div><div class="text-lg font-extrabold ${color}">${value}</div></div>`;
+      const detailsCard = (id, title, body) => `<details class="panel-card p-4 sm:p-5" data-budget-section="${id}"${budgetSectionState[id] ? ' open' : ''}><summary class="cursor-pointer font-display text-lg font-extrabold text-white">${title}</summary><div class="mt-3 space-y-3">${body}</div></details>`;
+      const expenseFormHtml = `
+          <form id="budget-expense-form" class="flex flex-col gap-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="budget-ex-amount" type="number" min="0" step="0.01" placeholder="Montant €" required class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+              <select id="budget-ex-category" aria-label="Catégorie">${catOptions('courses')}</select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="budget-ex-type" aria-label="Type de dépense">
+                <option value="personnelle">👤 Personnelle</option>
+                <option value="familiale">🏠 Familiale</option>
+              </select>
+              <select id="budget-ex-who" aria-label="Qui">${ownerOptions('Papa')}</select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="budget-ex-date" type="date" value="${todayISO()}" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+              <input id="budget-ex-note" placeholder="Note (optionnel)" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+            </div>
+            <button type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter la dépense</button>
+          </form>`;
+      const analysesHtml = `
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(variables)}</div></div>
             <div class="rounded-xl bg-white/[0.03] p-2"><div class="text-xs text-slate-400">Moy. 6 mois</div><div class="text-sm font-extrabold text-white">${fmtEUR(avg6)}</div></div>
@@ -2247,22 +2266,13 @@
           <div>
             <div class="flex items-center justify-between text-xs"><span class="text-slate-400">Épargne globale</span><span class="text-slate-200 font-bold">${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} · ${savings.pct} %</span></div>
             <div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-emerald-500" style="width:${savings.pct}%"></div></div>
-          </div>
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">🎯 Plafonds mensuels</h3>
-          ${plafondsHtml}
+          </div>`;
+      const plafondsBodyHtml = `${plafondsHtml}
           <form id="budget-cat-form" class="flex gap-2 pt-2">
             <input id="budget-cat-name" placeholder="Nouvelle catégorie" class="w-full min-h-[40px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
             <button type="submit" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer">+</button>
-          </form>
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">👤 Par personne</h3>
-          ${personsHtml}
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">📌 Abonnements</h3>
+          </form>`;
+      const subFormHtml = `
           <form id="budget-sub-form" class="flex flex-col gap-2">
             <input id="budget-sub-name" placeholder="Nom (ex. Internet)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             <div class="grid grid-cols-2 gap-2">
@@ -2277,10 +2287,8 @@
               <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
             </div>
           </form>
-          <div>${subsHtml}</div>
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">🧾 Dépenses (${monthLabel})</h3>
+          <div>${subsHtml}</div>`;
+      const depensesBodyHtml = `
           <div class="grid grid-cols-2 gap-2">
             <select data-budget-filter-qui aria-label="Filtrer par personne" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
               <option value="all">Toutes les personnes</option>
@@ -2291,38 +2299,52 @@
               ${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === budgetFilterCat ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
             </select>
           </div>
-          <form id="budget-expense-form" class="flex flex-col gap-2">
-            <div class="grid grid-cols-2 gap-2">
-              <input id="budget-ex-amount" type="number" min="0" step="0.01" placeholder="Montant €" required class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-              <select id="budget-ex-category" aria-label="Catégorie">${catOptions('courses')}</select>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <select id="budget-ex-type" aria-label="Type de dépense">
-                <option value="personnelle">👤 Personnelle</option>
-                <option value="familiale">🏠 Familiale</option>
-              </select>
-              <select id="budget-ex-who" aria-label="Qui">${ownerOptions('Papa')}</select>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="budget-ex-date" type="date" value="${todayISO()}" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-              <input id="budget-ex-note" placeholder="Note (optionnel)" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
-            </div>
-            <button type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter la dépense</button>
-          </form>
-          <div>${expHtml}</div>
-        </div>
-        <div class="panel-card p-4 sm:p-5 space-y-3">
-          <h3 class="font-display text-lg font-extrabold text-white">🎯 Épargne & investissements</h3>
+          <div>${expHtml}</div>`;
+      const objectifsBodyHtml = `
           <form id="budget-objective-form" class="flex gap-2">
             <input id="budget-obj-name" placeholder="Objectif (ex. Investissement)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             <input id="budget-obj-target" type="number" min="0" step="1" placeholder="Objectif €" class="w-24 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
             <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">+</button>
           </form>
-          <div>${objectifsHtml}</div>
-        </div>`;
+          <div>${objectifsHtml}</div>`;
+      section.innerHTML = `
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
+            <button type="button" data-budget-export class="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer">📄 CSV</button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" data-budget-month="-1" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">‹</button>
+            <p class="text-xs text-slate-400">${monthLabel}</p>
+            <button type="button" data-budget-month="1" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${widgetCard('💳', 'Total du mois', fmtEUR(fixes + variables), 'text-teal-300')}
+            ${widgetCard('🏠', 'Charges fixes', fmtEUR(fixes), 'text-white')}
+            ${widgetCard('🛒', 'Variables du mois', fmtEUR(variables), 'text-white')}
+            ${widgetCard('🎯', 'Épargne globale', `${savings.pct} %`, 'text-white')}
+          </div>
+        </div>
+        <div class="panel-card p-4 sm:p-5">
+          ${alerts.length ? `<h3 class="font-display text-lg font-extrabold text-rose-300 mb-2">⚠️ Alertes du mois</h3>${alerts.map((a) => `<p class="text-sm text-rose-300 py-1">• ${escapeHtml(a.label)} : ${fmtEUR(a.spent)} / ${fmtEUR(a.plafond)} (plafond dépassé)</p>`).join('')}` : '<p class="text-sm font-bold text-teal-300">✅ Aucun dépassement de plafond ce mois-ci.</p>'}
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">➕ Nouvelle dépense</h3>
+          ${expenseFormHtml}
+        </div>
+        ${detailsCard('analyses', '📈 Analyses financières', analysesHtml)}
+        ${detailsCard('plafonds', '🎯 Plafonds & catégories', plafondsBodyHtml)}
+        ${detailsCard('personnes', '👤 Par personne', personsHtml)}
+        ${detailsCard('abonnements', `📌 Abonnements (${(budget.abonnements || []).length})`, subFormHtml)}
+        ${detailsCard('depenses', `🧾 Dépenses (${monthExpAll.length}) · ${fmtEUR(variables)}`, depensesBodyHtml)}
+        ${detailsCard('epargne', `🎯 Épargne & objectifs (${savings.pct} %)`, objectifsBodyHtml)}`;
     }
     const budgetSectionEl = document.getElementById('tab-budget');
     if (budgetSectionEl) {
+      budgetSectionEl.addEventListener('toggle', (e) => {
+        const id = e.target && e.target.dataset ? e.target.dataset.budgetSection : null;
+        if (id) budgetSectionState[id] = e.target.open;
+      }, true);
       budgetSectionEl.addEventListener('submit', (e) => {
         e.preventDefault();
         if (!state.budget) state.budget = normalizeBudget(null, todayISO());

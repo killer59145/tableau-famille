@@ -334,3 +334,36 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assert(r.overPapa === true, 'Papa 30/25 : dépassement détecté via abo personnel');
   assertEqual(r.fixes, 100, 'Total charges fixes inchangé = 100 € (tous abos)');
 }
+
+// Alertes du dashboard financier : plafonds categories et personnels.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const b = normalizeBudget({
+        abonnements: [{ id: 's1', nom: 'Sport Papa', montant: 30, qui: 'Papa', type: 'personnelle' }],
+        depenses: [
+          { id: 'e1', montant: 120, categorie: 'courses', date: mk + '-05', qui: 'Famille', type: 'familiale' },
+          { id: 'e2', montant: 10, categorie: 'cantine', date: mk + '-06', qui: 'Maman', type: 'personnelle' },
+        ],
+        plafonds: { courses: 100, cantine: 0 },
+        plafondsPersonnels: { Papa: 25, Maman: 500 },
+      }, '2026-01-15');
+      const alerts = budgetAlerts(b, mk, ['Papa', 'Maman']);
+      const okBudget = normalizeBudget({ depenses: [], plafonds: { courses: 100 } }, '2026-01-15');
+      return {
+        n: alerts.length,
+        first: alerts[0],
+        scopes: alerts.map((a) => a.scope).join(','),
+        okCount: budgetAlerts(okBudget, mk, ['Papa']).length,
+      };
+    })()
+  `);
+  assertEqual(r.n, 2, 'Deux alertes : categorie Courses + personne Papa');
+  assertEqual(r.scopes, 'categorie,personne', 'Ordre : categories puis personnes');
+  assertEqual(r.first.label, 'Courses', 'Alerte categorie Courses');
+  assertEqual(r.first.spent, 120, 'Courses depensees = 120 €');
+  assertEqual(r.first.plafond, 100, 'Plafond Courses = 100 €');
+  assertEqual(r.okCount, 0, 'Pas d alerte sans depassement');
+}
