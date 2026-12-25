@@ -2063,9 +2063,10 @@
           const adv = advToday || (advWeek ? advWeek.c : null);
           if (adv) {
             const advBadge = document.createElement('span');
-            advBadge.className = 'text-[11px] font-bold text-emerald-300 shrink-0';
+            advBadge.className = 'inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold shrink-0 cursor-pointer';
             const planned = advWeek ? ` · pour le ${advWeek.iso.split('-').reverse().join('/')}` : '';
-            advBadge.textContent = `✅ en avance · ${adv.by}${planned}`;
+            advBadge.textContent = '⏩';
+            advBadge.title = `Fait en avance par ${adv.by}${planned}`;
             left.appendChild(advBadge);
           }
         }
@@ -2084,7 +2085,7 @@
         const titleWrap = document.createElement('div');
         titleWrap.className = 'min-w-0 flex-1 flex items-center gap-2';
         const title = document.createElement('span');
-        title.className = `text-base sm:text-[17px] font-semibold truncate ${t.done ? 'line-through text-slate-400' : 'text-white'}`;
+        title.className = `text-base sm:text-[17px] font-semibold truncate ${doneToday ? 'line-through text-slate-400' : 'text-white'}`;
         title.textContent = t.title;
         title.classList.add('cursor-pointer'); title.title = 'Modifier la tâche'; title.setAttribute('role', 'button'); title.tabIndex = 0;
         title.addEventListener('click', () => openTaskPlannerModal(t));
