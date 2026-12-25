@@ -2746,3 +2746,11 @@
   .fin-cols-2 { grid-template-columns: 1fr 1fr; align-items: start; }
 }
 
+
+/* v6.13 : vue d'ensemble finances compacte, adaptee a l'ecran tablette */
+.fin-overview { gap: 10px; }
+.fin-overview .fin-root { gap: 10px; }
+.fin-overview .fin-card { padding: 10px; }
+.fin-overview .fin-kpi-value { font-size: 16px; }
+.fin-overview .fin-kpi-label { font-size: 10px; }
+.fin-overview .fin-card-title { font-size: 12px; }
