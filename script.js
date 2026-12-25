@@ -1995,8 +1995,9 @@
       }
       return arr;
     }
-    function budgetMonthlyTotals(budget, months) {
-      return months.map((m) => ({ ...m, total: budgetVariablesTotal(budget, m.key) }));
+    function budgetMonthlyTotals(budget, months, includeFixes = false) {
+      const fixes = includeFixes ? budgetFixesTotal(budget) : 0;
+      return months.map((m) => ({ ...m, total: budgetVariablesTotal(budget, m.key) + fixes }));
     }
     function budgetTrendSvg(months) {
       const max = Math.max(1, ...months.map((m) => m.total));
@@ -2162,6 +2163,66 @@
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       showToast('✓ Export CSV téléchargé');
     }
+    function monthlyReportFileName(monthKey) { return `tableau-famille-rapport-${monthKey}.txt`; }
+    function buildMonthlyReportText(budget, monthKey, monthLabel) {
+      const fixes = budgetFixesTotal(budget);
+      const variables = budgetVariablesTotal(budget, monthKey);
+      const total = fixes + variables;
+      const prevKey = budgetShiftMonth(monthKey, -1);
+      const prevTotal = fixes + budgetVariablesTotal(budget, prevKey);
+      const months = budgetMonthlyTotals(budget, budgetLastMonths(6, monthKey));
+      const avg6 = months.length ? Math.round(months.reduce((a, m) => a + m.total, 0) / months.length) : 0;
+      const projection = budgetMonthProjection(budget, monthKey);
+      const savings = budgetSavingsTotals(budget);
+      const cats = budgetCategories(budget);
+      const owners = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+      const lines = [];
+      lines.push(`RAPPORT MENSUEL — ${monthLabel}`);
+      lines.push(`Total du mois : ${fmtEUR(total)}`);
+      lines.push(`- Charges fixes (abonnements) : ${fmtEUR(fixes)}`);
+      lines.push(`- Dépenses variables : ${fmtEUR(variables)}`);
+      lines.push(`Mois précédent : ${fmtEUR(prevTotal)} (écart : ${total >= prevTotal ? '+' : ''}${fmtEUR(total - prevTotal)})`);
+      lines.push(`Moyenne 6 mois (variables) : ${fmtEUR(avg6)}`);
+      lines.push(`Fin de mois estimé : ${fmtEUR(projection.projected)}`);
+      lines.push('Répartition par catégorie :');
+      cats.forEach((c) => {
+        const spent = budgetCategorySpent(budget, c.id, monthKey);
+        lines.push(`- ${c.label} : ${fmtEUR(spent)} (${budgetPct(spent, variables)} %)`);
+      });
+      lines.push('Par personne :');
+      owners.forEach((who) => lines.push(`- ${who} : ${fmtEUR(budgetPersonnelTotal(budget, who, monthKey))}`));
+      lines.push(`Abonnements (${(budget.abonnements || []).length}) : ${fmtEUR(fixes)}/mois`);
+      (budget.abonnements || []).forEach((s) => lines.push(`- ${s.nom} : ${fmtEUR(s.montant)} (${s.qui || 'Famille'})`));
+      lines.push(`Épargne globale : ${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} (${savings.pct} %)`);
+      const alerts = budgetAlerts(budget, monthKey, owners);
+      lines.push(alerts.length ? `Alertes : ${alerts.length}` : 'Alertes : aucune');
+      alerts.forEach((a) => lines.push(`- ${a.label} : ${fmtEUR(a.spent)} / ${fmtEUR(a.plafond)}`));
+      return lines.join('\n');
+    }
+    function reportContext() {
+      const budget = state.budget || normalizeBudget(null, todayISO());
+      const monthKey = budgetViewKey;
+      const monthLabel = new Date(Number(monthKey.split('-')[0]), Number(monthKey.split('-')[1]) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      return { budget, monthKey, monthLabel };
+    }
+    function downloadMonthlyReport() {
+      const ctx = reportContext();
+      try {
+        const blob = new Blob([buildMonthlyReportText(ctx.budget, ctx.monthKey, ctx.monthLabel)], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = monthlyReportFileName(ctx.monthKey);
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('📋 Rapport téléchargé');
+      } catch (e) { showToast('Impossible de télécharger le rapport'); }
+    }
+    async function shareMonthlyReport() {
+      const ctx = reportContext();
+      const res = await shareTextFile(monthlyReportFileName(ctx.monthKey), buildMonthlyReportText(ctx.budget, ctx.monthKey, ctx.monthLabel));
+      if (res === 'downloaded') showToast('📋 Rapport dans les téléchargements');
+      else if (res === 'shared') showToast('📋 Rapport partagé');
+    }
     function openBudgetEditExpense(id) {
       const d = ((state.budget && state.budget.depenses) || []).find((x) => x.id === id);
       if (!d) return;
@@ -2222,6 +2283,8 @@
       const monthExp = budgetFilterDepenses(monthExpAll, { qui: budgetFilterQui, categorie: budgetFilterCat });
       const owners = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
       const months = budgetMonthlyTotals(budget, budgetLastMonths(6, monthKey));
+      const monthsWithFixes = budgetMonthlyTotals(budget, budgetLastMonths(6, monthKey), true);
+      const avg6WithFixes = monthsWithFixes.length ? Math.round(monthsWithFixes.reduce((a, m) => a + m.total, 0) / monthsWithFixes.length) : 0;
       const avg6 = months.length ? Math.round(months.reduce((a, m) => a + m.total, 0) / months.length) : 0;
       const maxMonth = months.reduce((a, m) => (m.total > a.total ? m : a), months[0] || { total: 0, label: '' });
       const savings = budgetSavingsTotals(budget);
@@ -2492,6 +2555,11 @@
               <div class="fin-card-title" style="margin-bottom:8px">📈 Tendances (6 mois, dépenses variables)</div>
               ${budgetTrendSvg(months)}
             </div>
+            <div class="fin-card">
+              <div class="fin-card-title" style="margin-bottom:8px">📈 Tendances avec abonnements (6 mois)</div>
+              ${budgetTrendSvg(monthsWithFixes)}
+              <p class="fin-muted text-xs" style="margin-top:4px">Moy. 6 mois : ${fmtEUR(avg6WithFixes)} · Charges fixes : ${fmtEUR(fixes)}/mois</p>
+            </div>
           </div>
           <div class="fin-root">
             <div class="fin-card">
@@ -2505,15 +2573,55 @@
             <div class="fin-card">${savingsBar}</div>
           </div>
         </div>`;
+      const prevKey = budgetShiftMonth(monthKey, -1);
+      const prevTotal = fixes + budgetVariablesTotal(budget, prevKey);
+      const totalMonth = fixes + variables;
+      const rapportSubsRows = (budget.abonnements || []).length ? budget.abonnements.map((s) => `<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-xs text-slate-200">${escapeHtml(s.nom)} · ${escapeHtml(s.qui || 'Famille')}</span><span class="fin-gold text-xs" style="font-weight:700;white-space:nowrap">${fmtEUR(s.montant)}/mois</span></div>`).join('') : '<p class="fin-muted text-xs">Aucun abonnement.</p>';
+      const rapportPage = `
+        <div class="fin-root">
+          <div class="fin-card">
+            <div class="flex items-center justify-between gap-2" style="margin-bottom:8px">
+              <span class="fin-card-title">📋 Rapport · ${monthLabel}</span>
+              <span class="flex gap-2">
+                <button type="button" data-budget-report-download class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">⬇️ TXT</button>
+                <button type="button" data-budget-report-share class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">📤 Partager</button>
+              </span>
+            </div>
+            <div class="fin-kpi-value fin-gold">${fmtEUR(totalMonth)}</div>
+            <p class="fin-muted text-xs" style="margin-top:2px">Mois précédent : ${fmtEUR(prevTotal)} · Écart : ${totalMonth >= prevTotal ? '+' : ''}${fmtEUR(totalMonth - prevTotal)}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${kpiCard('Charges fixes', fmtEUR(fixes), false)}
+            ${kpiCard('Variables', fmtEUR(variables), false)}
+            ${kpiCard('Moy. 6 mois', fmtEUR(avg6), false)}
+            ${kpiCard('Épargne', `${savings.pct} %`, false)}
+          </div>
+          ${projectionCard}
+          ${alertsCard}
+          <div class="fin-card">
+            <div class="fin-card-title" style="margin-bottom:8px">🍩 Par catégorie</div>
+            <div style="text-align:center">${budgetDonutSvg(donutItems)}</div>
+            <div style="margin-top:8px">${donutLegend}</div>
+          </div>
+          <div class="fin-card">
+            <div class="fin-card-title" style="margin-bottom:8px">👤 Par personne</div>
+            ${personRows}
+          </div>
+          <div class="fin-card">
+            <div class="fin-card-title" style="margin-bottom:8px">📌 Abonnements · ${fmtEUR(fixes)}/mois</div>
+            ${rapportSubsRows}
+          </div>
+        </div>`;
       const PAGES = [
         ['overview', '📊 Vue d’ensemble'],
+        ['rapport', '📋 Rapport'],
         ['depenses', '🧾 Dépenses'],
         ['abonnements', '📌 Abonnements'],
         ['plafonds', '🎯 Plafonds'],
         ['epargne', '💎 Épargne'],
         ['analyses', '📈 Analyses'],
       ];
-      const pages = { overview: overviewPage, depenses: depensesPage, abonnements: abonnementsPage, plafonds: plafondsPage, epargne: epargnePage, analyses: analysesPage };
+      const pages = { overview: overviewPage, rapport: rapportPage, depenses: depensesPage, abonnements: abonnementsPage, plafonds: plafondsPage, epargne: epargnePage, analyses: analysesPage };
       if (!pages[budgetPage]) budgetPage = 'overview';
       section.innerHTML = `
         <div class="fin-root">
@@ -2581,6 +2689,8 @@
         }
       });
       budgetSectionEl.addEventListener('click', (e) => {
+        if (e.target.closest('button[data-budget-report-download]')) { downloadMonthlyReport(); return; }
+        if (e.target.closest('button[data-budget-report-share]')) { shareMonthlyReport(); return; }
         const pageBtn = e.target.closest('button[data-budget-page]');
         if (pageBtn) { budgetPage = pageBtn.dataset.budgetPage; renderBudget(); return; }
         const shiftBtn = e.target.closest('button[data-budget-shift]');
