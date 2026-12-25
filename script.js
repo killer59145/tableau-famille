@@ -2743,8 +2743,33 @@
         : '<div class="text-slate-400">Rien de particulier à préparer.</div>';
     }
 
+    // ---------- Rappels proactifs (carte unique sur l'accueil) ----------
+    function proactiveReminders() {
+      const isoToday = todayISO();
+      const overdue = (Array.isArray(state.tasks) ? state.tasks : []).filter((t) => isTaskOverdue(t, isoToday));
+      const soon = stockSoon();
+      const backupDue = offsiteDaysAgo() >= OFFSITE_REMINDER_DAYS;
+      return { overdue, soon, backupDue };
+    }
+    function renderReminders() {
+      const card = document.getElementById('reminders-card');
+      if (!card) return;
+      const r = proactiveReminders();
+      if (!r.overdue.length && !r.soon.length && !r.backupDue) {
+        card.classList.add('hidden'); card.classList.remove('flex');
+        return;
+      }
+      card.classList.remove('hidden'); card.classList.add('flex');
+      const rows = [];
+      r.overdue.forEach((t) => rows.push(`<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-sm text-slate-200">⏰ ${escapeHtml(t.title)}</span><span class="text-xs font-bold text-rose-300 whitespace-nowrap">en retard</span></div>`));
+      r.soon.forEach((x) => rows.push(`<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-sm text-slate-200">🥛 ${escapeHtml(x.name)}</span><span class="text-xs font-bold text-amber-300 whitespace-nowrap">${escapeHtml(stockLimitLabel(x))}</span></div>`));
+      if (r.backupDue) rows.push('<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-sm text-slate-200">💾 Sauvegarde hors tablette</span><button type="button" data-reminder-backup class="min-h-[36px] px-2.5 rounded-lg bg-teal-600 text-white text-xs font-bold cursor-pointer shrink-0">JSON ↓</button></div>');
+      card.innerHTML = `<div class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300">🔔 À ne pas oublier</div><div class="space-y-1 max-h-[115px] overflow-y-auto custom-scroll pr-1">${rows.join('')}</div>`;
+    }
+
     function renderDashboard() {
       renderTomorrow();
+      renderReminders();
       const now = new Date();
       document.getElementById('clock-hm').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       document.getElementById('clock-date').textContent = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -6010,6 +6035,7 @@
     });
     document.getElementById('occurrence-owner-cancel')?.addEventListener('click', closeOccurrenceOwnerPicker);
     document.getElementById('btn-export-json').addEventListener('click', () => downloadBackup());
+    document.addEventListener('click', (e) => { if (e.target.closest('button[data-reminder-backup]')) downloadBackup(); });
     document.getElementById('btn-share-backup').addEventListener('click', shareBackup);
     navigator.storage?.persist?.().catch(() => {}); // demande au navigateur de ne pas effacer les données
     document.getElementById('btn-backup-reminder').addEventListener('click', () => {

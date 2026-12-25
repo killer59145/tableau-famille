@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-9)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-10)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1025,6 +1025,7 @@
       </section>
 
       <div class="lg:col-span-4 flex flex-col gap-3.5">
+        <section id="reminders-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(251,191,36,.45)"></section>
         <section id="tomorrow-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(129,140,248,.45)">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-indigo-200">🌙 Demain</h2>
@@ -1515,7 +1516,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.9</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.10</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1538,10 +1539,10 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.9</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.10</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
-          <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
+          <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
           <button id="btn-import-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs cursor-pointer">Importer un JSON</button>
           <button id="btn-factory-reset" type="button" class="min-h-[46px] px-4 rounded-xl bg-rose-950 text-rose-200 font-extrabold text-xs cursor-pointer">Réinitialiser tout</button>
         </div>
