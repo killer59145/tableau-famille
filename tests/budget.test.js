@@ -107,3 +107,63 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.mode, 'complet', 'Mode complet par défaut');
   assertEqual(r.subs, 0, 'Aucun abonnement par défaut');
 }
+
+// Ventilation par personne + budgets personnels + objectifs d'épargne (v2).
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const mk = budgetMonthKey();
+      const budget = {
+        abonnements: [{ id: 's1', nom: 'Internet', montant: 35 }],
+        depenses: [
+          { id: 'e1', montant: 50, categorie: 'courses', date: mk + '-05', qui: 'Papa', note: '' },
+          { id: 'e2', montant: 30, categorie: 'cantine', date: mk + '-10', qui: 'Maman', note: '' },
+          { id: 'e3', montant: 20, categorie: 'autres', date: mk + '-12', qui: 'Maman', note: '' },
+        ],
+        plafonds: { courses: 100, cantine: 20, autres: 0 },
+        plafondsPersonnels: { Papa: 40, Maman: 60 },
+        objectifs: [{ id: 'o1', nom: 'Investissement', cible: 1000, epargne: 250 }],
+      };
+      return {
+        papa: budgetSpentByPerson(budget, 'Papa', mk),
+        maman: budgetSpentByPerson(budget, 'Maman', mk),
+        overPapa: budgetPersonalOverspend(budget, 'Papa', mk),
+        overMaman: budgetPersonalOverspend(budget, 'Maman', mk),
+        totalFamille: budgetFixesTotal(budget) + budgetVariablesTotal(budget, mk),
+        objPct: Math.min(100, Math.round((budget.objectifs[0].epargne / budget.objectifs[0].cible) * 100)),
+      };
+    })()
+  `);
+  assertEqual(r.papa, 50, 'Papa a dépensé 50 €');
+  assertEqual(r.maman, 50, 'Maman a dépensé 50 € (30 + 20)');
+  assert(r.overPapa === true, 'Papa 50/40 : dépassement personnel détecté');
+  assert(r.overMaman === false, 'Maman 50/60 : pas de dépassement');
+  assertEqual(r.totalFamille, 135, 'Total famille = 35 fixes + 100 variables');
+  assertEqual(r.objPct, 25, 'Objectif épargne : 25 %');
+}
+
+// Normalisation v2 : plafonds personnels et objectifs.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const b = normalizeBudget({
+        plafondsPersonnels: { Papa: 500, Maman: -10, '': 50 },
+        objectifs: [{ nom: 'Immo', cible: 10000, epargne: 1200 }, { nom: '', cible: -5 }],
+      }, '2026-01-15');
+      return {
+        papa: b.plafondsPersonnels.Papa,
+        mamanAbsent: !('Maman' in b.plafondsPersonnels),
+        objCount: b.objectifs.length,
+        objCible: b.objectifs[0].cible,
+        objEpargne: b.objectifs[0].epargne,
+      };
+    })()
+  `);
+  assertEqual(r.papa, 500, 'Plafond personnel Papa conservé');
+  assert(r.mamanAbsent, 'Plafond personnel négatif ignoré');
+  assertEqual(r.objCount, 2, 'Objectifs normalisés');
+  assertEqual(r.objCible, 10000, 'Objectif cible conservé');
+  assertEqual(r.objEpargne, 1200, 'Objectif épargne conservée');
+}

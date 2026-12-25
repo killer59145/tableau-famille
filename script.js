@@ -453,7 +453,7 @@
     const DEFAULT_STATE = {
       activeTab: 'home',
       appMode: 'complet',
-      budget: { abonnements: [], depenses: [], plafonds: { courses: 0, cantine: 0, autres: 0 } },
+      budget: { abonnements: [], depenses: [], plafonds: { courses: 0, cantine: 0, autres: 0 }, plafondsPersonnels: {}, objectifs: [] },
       themeMode: 'dark',
       nightDim: false,
       wakeLockEnabled: true,
@@ -659,6 +659,21 @@
           cantine: num(src.plafonds && src.plafonds.cantine),
           autres: num(src.plafonds && src.plafonds.autres),
         },
+        plafondsPersonnels: (() => {
+          const srcPP = (src && src.plafondsPersonnels) || {};
+          const out = {};
+          Object.entries(srcPP).forEach(([who, v]) => {
+            const n = num(v);
+            if (n > 0 && String(who).trim()) out[String(who).slice(0, 40)] = n;
+          });
+          return out;
+        })(),
+        objectifs: (Array.isArray(src && src.objectifs) ? src.objectifs : []).slice(0, 50).map((o, i) => ({
+          id: String((o && o.id) || `obj-${i}`),
+          nom: String((o && o.nom) || '').slice(0, 60),
+          cible: num(o && o.cible),
+          epargne: num(o && o.epargne),
+        })),
       };
     }
     function normalizeImportedState(parsed) {
@@ -1917,6 +1932,13 @@
       const plafond = Number((budget.plafonds || {})[cat]) || 0;
       return plafond > 0 && budgetCategorySpent(budget, cat, monthKey) > plafond;
     }
+    function budgetSpentByPerson(budget, who, monthKey) {
+      return budgetMonthDepenses(budget, monthKey).filter((d) => d.qui === who).reduce((a, d) => a + (Number(d.montant) || 0), 0);
+    }
+    function budgetPersonalOverspend(budget, who, monthKey) {
+      const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
+      return plafond > 0 && budgetSpentByPerson(budget, who, monthKey) > plafond;
+    }
     function enforceAppMode() {
       if (state.appMode === 'essentiel' && state.activeTab === 'budget') state.activeTab = 'home';
     }
@@ -1926,6 +1948,12 @@
       BUDGET_CATS.forEach((c) => {
         if (budgetOverspend(budget, c.id, monthKey)) {
           showToast(`⚠️ ${c.label} : ${fmtEUR(budgetCategorySpent(budget, c.id, monthKey))} dépensés / ${fmtEUR(Number((budget.plafonds || {})[c.id]) || 0)} prévus`);
+        }
+      });
+      const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+      persons.forEach((who) => {
+        if (budgetPersonalOverspend(budget, who, monthKey)) {
+          showToast(`⚠️ ${who} : ${fmtEUR(budgetSpentByPerson(budget, who, monthKey))} dépensés / ${fmtEUR(Number((budget.plafondsPersonnels || {})[who]) || 0)} prévus`);
         }
       });
     }
@@ -1968,6 +1996,40 @@
           <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
         </div>`;
       }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune dépense ce mois-ci.</p>';
+      const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+      const personsHtml = persons.map((who) => {
+        const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
+        const spent = budgetSpentByPerson(budget, who, monthKey);
+        const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
+        const over = budgetPersonalOverspend(budget, who, monthKey);
+        return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-bold text-white">${escapeHtml(who)}</span>
+            <span class="text-xs ${over ? 'text-rose-300' : 'text-slate-400'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
+          </div>
+          ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
+          <div class="flex items-center gap-2 mt-1">
+            <label class="text-xs text-slate-400" for="budget-plafond-perso-${escapeHtml(who)}">Budget perso €/mois</label>
+            <input id="budget-plafond-perso-${escapeHtml(who)}" data-budget-plafond-personnel="${escapeHtml(who)}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
+          </div>
+        </div>`;
+      }).join('');
+      const objectifsHtml = (budget.objectifs || []).length ? budget.objectifs.map((o) => {
+        const pct = o.cible > 0 ? Math.min(100, Math.round((o.epargne / o.cible) * 100)) : 0;
+        const done = o.cible > 0 && o.epargne >= o.cible;
+        return `<div class="py-2 border-b border-white/[0.06] last:border-0 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-bold text-white">${escapeHtml(o.nom)} ${done ? '🎉' : ''}</span>
+            <span class="text-xs text-slate-400">${fmtEUR(o.epargne)} / ${fmtEUR(o.cible)}</span>
+          </div>
+          <div class="h-2 rounded-full bg-white/10"><div class="h-2 rounded-full ${done ? 'bg-emerald-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>
+          <div class="flex items-center gap-2 mt-1">
+            <input id="budget-verser-${escapeHtml(o.id)}" type="number" min="0" step="1" placeholder="Versement €" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
+            <button type="button" data-objectif-verser="${escapeHtml(o.id)}" class="min-h-[40px] px-3 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Verser</button>
+            <button type="button" data-objectif-del="${escapeHtml(o.id)}" class="min-h-[40px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+          </div>
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucun objectif d’épargne pour le moment.</p>';
       section.innerHTML = `
         <div class="panel-card p-4 sm:p-5 space-y-3">
           <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
@@ -1981,6 +2043,10 @@
         <div class="panel-card p-4 sm:p-5 space-y-3">
           <h3 class="font-display text-lg font-extrabold text-white">🎯 Plafonds mensuels</h3>
           ${plafondsHtml}
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">👤 Par personne</h3>
+          ${personsHtml}
         </div>
         <div class="panel-card p-4 sm:p-5 space-y-3">
           <h3 class="font-display text-lg font-extrabold text-white">📌 Abonnements</h3>
@@ -2008,6 +2074,15 @@
             <button type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter la dépense</button>
           </form>
           <div>${expHtml}</div>
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">🎯 Épargne & investissements</h3>
+          <form id="budget-objective-form" class="flex gap-2">
+            <input id="budget-obj-name" placeholder="Objectif (ex. Investissement)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+            <input id="budget-obj-target" type="number" min="0" step="1" placeholder="Objectif €" class="w-24 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+            <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">+</button>
+          </form>
+          <div>${objectifsHtml}</div>
         </div>`;
     }
     const budgetSectionEl = document.getElementById('tab-budget');
@@ -2032,6 +2107,12 @@
             note: String(document.getElementById('budget-ex-note').value || '').trim().slice(0, 120),
           });
           saveState(); renderBudget(); checkBudgetAlerts(); showToast('✓ Dépense ajoutée');
+        } else if (e.target.id === 'budget-objective-form') {
+          const nom = String(document.getElementById('budget-obj-name').value || '').trim();
+          const cible = Number(document.getElementById('budget-obj-target').value) || 0;
+          if (!nom || cible <= 0) { showToast('Nom et objectif requis'); return; }
+          state.budget.objectifs.push({ id: `obj-${Date.now()}`, nom: nom.slice(0, 60), cible, epargne: 0 });
+          saveState(); renderBudget(); showToast('✓ Objectif ajouté');
         }
       });
       budgetSectionEl.addEventListener('click', (e) => {
@@ -2044,8 +2125,31 @@
           state.budget.depenses = state.budget.depenses.filter((d) => d.id !== expDel.dataset.budgetDelExp);
           saveState(); renderBudget(); showToast('Dépense supprimée');
         }
+        const verserBtn = e.target.closest('button[data-objectif-verser]');
+        const objDel = e.target.closest('button[data-objectif-del]');
+        if (verserBtn) {
+          const obj = (state.budget.objectifs || []).find((o) => o.id === verserBtn.dataset.objectifVerser);
+          const input = obj ? document.getElementById(`budget-verser-${obj.id}`) : null;
+          const montant = input ? (Number(input.value) || 0) : 0;
+          if (obj && montant > 0) {
+            obj.epargne = (Number(obj.epargne) || 0) + montant;
+            saveState(); renderBudget(); showToast(`✓ ${fmtEUR(montant)} versés sur « ${obj.nom} »`);
+          }
+        } else if (objDel) {
+          state.budget.objectifs = (state.budget.objectifs || []).filter((o) => o.id !== objDel.dataset.objectifDel);
+          saveState(); renderBudget(); showToast('Objectif supprimé');
+        }
       });
       budgetSectionEl.addEventListener('change', (e) => {
+        const persoInput = e.target.closest('input[data-budget-plafond-personnel]');
+        if (persoInput) {
+          state.budget.plafondsPersonnels = state.budget.plafondsPersonnels || {};
+          const who = persoInput.dataset.budgetPlafondPersonnel;
+          const val = Math.max(0, Number(persoInput.value) || 0);
+          if (val > 0) state.budget.plafondsPersonnels[who] = val; else delete state.budget.plafondsPersonnels[who];
+          saveState(); renderBudget(); checkBudgetAlerts();
+          return;
+        }
         const input = e.target.closest('input[data-budget-plafond]');
         if (!input) return;
         state.budget.plafonds = state.budget.plafonds || {};
