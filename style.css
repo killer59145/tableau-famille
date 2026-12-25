@@ -2720,11 +2720,11 @@
 
 /* Centre financier v6.6 : theme sombre professionel, accents or */
 .fin-root { display: flex; flex-direction: column; gap: 14px; }
-.fin-hero { background: linear-gradient(135deg, #101B2D 0%, #1A2438 100%); border: 1px solid #2A3A55; border-radius: 16px; padding: 18px; }
-.fin-card { background: #0F1B2D; border: 1px solid #22314B; border-radius: 16px; padding: 16px; }
+.fin-hero { background: linear-gradient(135deg, #101B2D 0%, #1A2438 100%); border: 1px solid #2A3A55; border-radius: 16px; padding: 12px 16px; }
+.fin-card { background: #0F1B2D; border: 1px solid #22314B; border-radius: 16px; padding: 12px; }
 .fin-card-title { font-size: 14px; font-weight: 800; color: #F1F5F9; letter-spacing: 0.02em; }
 .fin-kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8CA0B8; }
-.fin-kpi-value { font-size: 24px; font-weight: 800; color: #F8FAFC; }
+.fin-kpi-value { font-size: 20px; font-weight: 800; color: #F8FAFC; }
 .fin-gold { color: #E7B958; }
 .fin-muted { color: #8CA0B8; }
 .fin-nav { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2737,3 +2737,11 @@
 .fin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fin-table th { text-align: left; color: #8CA0B8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid #22314B; }
 .fin-table td { padding: 8px; border-bottom: 1px solid #1A2740; color: #E2E8F0; vertical-align: top; }
+
+/* v6.7 : une page = un ecran, pas de scroll sur la vue d’ensemble */
+.fin-overview { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.fin-cols-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 900px) {
+  .fin-overview { grid-template-columns: 320px minmax(0, 1fr) 300px; align-items: start; }
+  .fin-cols-2 { grid-template-columns: 1fr 1fr; align-items: start; }
+}

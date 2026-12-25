@@ -411,3 +411,40 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assert(r.badgeOver.includes('fin-badge-over') === true, 'Badge dépassement = rouge');
   assert(r.badgeOk.includes('fin-badge-ok') === true, 'Badge ok = vert');
 }
+
+// Pagination des listes du centre financier (v6.7) : une page = un ecran.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const items = Array.from({ length: 20 }, (_, i) => i + 1);
+      const p1 = budgetPaginate(items, 0, 8);
+      const p2 = budgetPaginate(items, 1, 8);
+      const p3 = budgetPaginate(items, 2, 8);
+      const clampHigh = budgetPaginate(items, 99, 8);
+      const clampLow = budgetPaginate(items, -5, 8);
+      const empty = budgetPaginate([], 0, 8);
+      return {
+        p1: { n: p1.items.length, page: p1.page, pages: p1.pages, first: p1.items[0], total: p1.total },
+        p2: { n: p2.items.length, page: p2.page, first: p2.items[0] },
+        p3: { n: p3.items.length, page: p3.page, first: p3.items[0] },
+        clampHigh: clampHigh.page,
+        clampLow: clampLow.page,
+        emptyPages: empty.pages,
+        emptyItems: empty.items.length,
+      };
+    })()
+  `);
+  assertEqual(r.p1.n, 8, 'Page 1 = 8 elements');
+  assertEqual(r.p1.pages, 3, '20 elements / 8 = 3 pages');
+  assertEqual(r.p1.first, 1, 'Page 1 commence a 1');
+  assertEqual(r.p1.total, 20, 'Total = 20');
+  assertEqual(r.p2.n, 8, 'Page 2 = 8 elements');
+  assertEqual(r.p2.first, 9, 'Page 2 commence a 9');
+  assertEqual(r.p3.n, 4, 'Page 3 = 4 elements');
+  assertEqual(r.p3.first, 17, 'Page 3 commence a 17');
+  assertEqual(r.clampHigh, 2, 'Page trop grande -> dernier page');
+  assertEqual(r.clampLow, 0, 'Page negative -> premiere page');
+  assertEqual(r.emptyPages, 1, 'Liste vide = 1 page');
+  assertEqual(r.emptyItems, 0, 'Liste vide = 0 element');
+}
