@@ -452,6 +452,8 @@
 
     const DEFAULT_STATE = {
       activeTab: 'home',
+      appMode: 'complet',
+      budget: { abonnements: [], depenses: [], plafonds: { courses: 0, cantine: 0, autres: 0 } },
       themeMode: 'dark',
       nightDim: false,
       wakeLockEnabled: true,
@@ -635,6 +637,30 @@
       return newMealWeek || isNewTaskDay || isNewRoutineDay;
     }
 
+    function normalizeBudget(b, isoToday) {
+      const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
+      const src = b && typeof b === 'object' ? b : {};
+      return {
+        abonnements: (Array.isArray(src.abonnements) ? src.abonnements : []).slice(0, 100).map((s, i) => ({
+          id: String((s && s.id) || `sub-${i}`),
+          nom: String((s && s.nom) || '').slice(0, 60),
+          montant: num(s && s.montant),
+        })),
+        depenses: (Array.isArray(src.depenses) ? src.depenses : []).slice(0, 500).map((d, i) => ({
+          id: String((d && d.id) || `exp-${i}`),
+          montant: num(d && d.montant),
+          categorie: ['courses', 'cantine', 'autres'].includes(d && d.categorie) ? d.categorie : 'autres',
+          date: d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date)) ? String(d.date) : isoToday,
+          qui: String((d && d.qui) || 'Famille').slice(0, 40),
+          note: String((d && d.note) || '').slice(0, 120),
+        })),
+        plafonds: {
+          courses: num(src.plafonds && src.plafonds.courses),
+          cantine: num(src.plafonds && src.plafonds.cantine),
+          autres: num(src.plafonds && src.plafonds.autres),
+        },
+      };
+    }
     function normalizeImportedState(parsed) {
       const isoToday = todayISO();
       const allowedOwners = [...FIXED_OWNERS, ...normalizeCustomMembers(parsed.customMembers).map((m) => m.name)];
@@ -691,6 +717,8 @@
         textSize: ['normal', 'large', 'xlarge'].includes(parsed.textSize) ? parsed.textSize : 'normal',
         highContrast: Boolean(parsed.highContrast),
         seasonDecor: parsed.seasonDecor !== false,
+        appMode: parsed.appMode === 'essentiel' ? 'essentiel' : 'complet',
+        budget: normalizeBudget(parsed.budget, isoToday),
         accentColor: ['teal', 'rose', 'amber'].includes(parsed.accentColor) ? parsed.accentColor : 'teal',
         customMembers: normalizeCustomMembers(parsed.customMembers),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
@@ -887,6 +915,11 @@
       if (seasonBtn) {
         seasonBtn.textContent = state.seasonDecor ? 'Activé ✓' : 'Désactivé';
         seasonBtn.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.seasonDecor ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
+      }
+      const modeBtn = document.getElementById('btn-toggle-app-mode');
+      if (modeBtn) {
+        modeBtn.textContent = state.appMode === 'essentiel' ? 'Activé ✓' : 'Désactivé';
+        modeBtn.className = `min-h-[44px] px-4 rounded-xl text-xs font-extrabold cursor-pointer ${state.appMode === 'essentiel' ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-slate-300'}`;
       }
       document.querySelectorAll('[data-accent-choice]').forEach((btn) => {
         const active = btn.getAttribute('data-accent-choice') === (state.accentColor || 'teal');
@@ -1872,15 +1905,167 @@
       });
     })();
 
+    // ---------- Budget familial ----------
+    const BUDGET_CATS = [{ id: 'courses', label: 'Courses' }, { id: 'cantine', label: 'Cantine' }, { id: 'autres', label: 'Autres' }];
+    const fmtEUR = (n) => (Number(n) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    function budgetMonthKey(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
+    function budgetFixesTotal(budget) { return (budget.abonnements || []).reduce((a, s) => a + (Number(s.montant) || 0), 0); }
+    function budgetMonthDepenses(budget, monthKey) { return (budget.depenses || []).filter((d) => String(d.date || '').startsWith(monthKey)); }
+    function budgetVariablesTotal(budget, monthKey) { return budgetMonthDepenses(budget, monthKey).reduce((a, d) => a + (Number(d.montant) || 0), 0); }
+    function budgetCategorySpent(budget, cat, monthKey) { return budgetMonthDepenses(budget, monthKey).filter((d) => d.categorie === cat).reduce((a, d) => a + (Number(d.montant) || 0), 0); }
+    function budgetOverspend(budget, cat, monthKey) {
+      const plafond = Number((budget.plafonds || {})[cat]) || 0;
+      return plafond > 0 && budgetCategorySpent(budget, cat, monthKey) > plafond;
+    }
+    function enforceAppMode() {
+      if (state.appMode === 'essentiel' && state.activeTab === 'budget') state.activeTab = 'home';
+    }
+    function checkBudgetAlerts() {
+      const budget = state.budget || {};
+      const monthKey = budgetMonthKey();
+      BUDGET_CATS.forEach((c) => {
+        if (budgetOverspend(budget, c.id, monthKey)) {
+          showToast(`⚠️ ${c.label} : ${fmtEUR(budgetCategorySpent(budget, c.id, monthKey))} dépensés / ${fmtEUR(Number((budget.plafonds || {})[c.id]) || 0)} prévus`);
+        }
+      });
+    }
+    function renderBudget() {
+      const section = document.getElementById('tab-budget');
+      if (!section) return;
+      const budget = state.budget || normalizeBudget(null, todayISO());
+      const monthKey = budgetMonthKey();
+      const monthLabel = new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      const fixes = budgetFixesTotal(budget);
+      const variables = budgetVariablesTotal(budget, monthKey);
+      const monthExp = budgetMonthDepenses(budget, monthKey);
+      const owners = [...FIXED_OWNERS, ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+      const plafondsHtml = BUDGET_CATS.map((c) => {
+        const plafond = Number((budget.plafonds || {})[c.id]) || 0;
+        const spent = budgetCategorySpent(budget, c.id, monthKey);
+        const pct = plafond > 0 ? Math.min(100, Math.round((spent / plafond) * 100)) : 0;
+        const over = budgetOverspend(budget, c.id, monthKey);
+        return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-bold text-white">${c.label}</span>
+            <span class="text-xs ${over ? 'text-rose-300' : 'text-slate-400'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
+          </div>
+          ${plafond > 0 ? `<div class="h-2 rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
+          <div class="flex items-center gap-2 mt-1">
+            <label class="text-xs text-slate-400" for="budget-plafond-${c.id}">Plafond €/mois</label>
+            <input id="budget-plafond-${c.id}" data-budget-plafond="${c.id}" type="number" min="0" step="1" value="${plafond}" class="w-24 min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white" />
+          </div>
+        </div>`;
+      }).join('');
+      const subsHtml = (budget.abonnements || []).length ? budget.abonnements.map((s) => `
+        <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
+          <span class="text-sm text-slate-200">${escapeHtml(s.nom)} <span class="text-slate-400">· ${fmtEUR(s.montant)}/mois</span></span>
+          <button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+        </div>`).join('') : '<p class="text-xs text-slate-500 py-1">Aucun abonnement pour le moment.</p>';
+      const expHtml = monthExp.length ? monthExp.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((d) => {
+        const catLabel = (BUDGET_CATS.find((c) => c.id === d.categorie) || {}).label || d.categorie;
+        return `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/[0.06] last:border-0">
+          <span class="text-sm text-slate-200">${fmtEUR(d.montant)} <span class="text-slate-400">· ${catLabel} · ${escapeHtml(String(d.date).split('-').reverse().join('/'))} · ${escapeHtml(d.qui)}${d.note ? ` · ${escapeHtml(d.note)}` : ''}</span></span>
+          <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+        </div>`;
+      }).join('') : '<p class="text-xs text-slate-500 py-1">Aucune dépense ce mois-ci.</p>';
+      section.innerHTML = `
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h2 class="font-display text-xl font-extrabold text-white">💶 Budget familial</h2>
+          <p class="text-xs text-slate-400">${monthLabel}</p>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Charges fixes</div><div class="text-lg font-extrabold text-white">${fmtEUR(fixes)}</div></div>
+            <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Variables</div><div class="text-lg font-extrabold text-white">${fmtEUR(variables)}</div></div>
+            <div class="rounded-xl bg-white/[0.03] p-3"><div class="text-xs text-slate-400">Total</div><div class="text-lg font-extrabold text-teal-300">${fmtEUR(fixes + variables)}</div></div>
+          </div>
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">🎯 Plafonds mensuels</h3>
+          ${plafondsHtml}
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">📌 Abonnements</h3>
+          <form id="budget-sub-form" class="space-y-2">
+            <input id="budget-sub-name" placeholder="Nom (ex. Internet)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+            <div class="flex gap-2">
+              <input id="budget-sub-amount" type="number" min="0" step="0.01" placeholder="Montant €/mois" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+              <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
+            </div>
+          </form>
+          <div>${subsHtml}</div>
+        </div>
+        <div class="panel-card p-4 sm:p-5 space-y-3">
+          <h3 class="font-display text-lg font-extrabold text-white">🧾 Dépenses du mois (variables)</h3>
+          <form id="budget-expense-form" class="flex flex-col gap-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="budget-ex-amount" type="number" min="0" step="0.01" placeholder="Montant €" required class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+              <select id="budget-ex-category" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${BUDGET_CATS.map((c) => `<option value="${c.id}">${c.label}</option>`).join('')}</select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="budget-ex-date" type="date" value="${todayISO()}" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+              <select id="budget-ex-who" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${owners.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}</select>
+            </div>
+            <input id="budget-ex-note" placeholder="Note (optionnel)" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white" />
+            <button type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter la dépense</button>
+          </form>
+          <div>${expHtml}</div>
+        </div>`;
+    }
+    const budgetSectionEl = document.getElementById('tab-budget');
+    if (budgetSectionEl) {
+      budgetSectionEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.budget) state.budget = normalizeBudget(null, todayISO());
+        if (e.target.id === 'budget-sub-form') {
+          const nom = String(document.getElementById('budget-sub-name').value || '').trim();
+          const montant = Number(document.getElementById('budget-sub-amount').value) || 0;
+          if (!nom || montant <= 0) { showToast('Nom et montant requis'); return; }
+          state.budget.abonnements.push({ id: `sub-${Date.now()}`, nom: nom.slice(0, 60), montant });
+          saveState(); renderBudget(); showToast('✓ Abonnement ajouté');
+        } else if (e.target.id === 'budget-expense-form') {
+          const montant = Number(document.getElementById('budget-ex-amount').value) || 0;
+          if (montant <= 0) { showToast('Montant requis'); return; }
+          state.budget.depenses.push({
+            id: `exp-${Date.now()}`, montant,
+            categorie: document.getElementById('budget-ex-category').value,
+            date: document.getElementById('budget-ex-date').value || todayISO(),
+            qui: document.getElementById('budget-ex-who').value,
+            note: String(document.getElementById('budget-ex-note').value || '').trim().slice(0, 120),
+          });
+          saveState(); renderBudget(); checkBudgetAlerts(); showToast('✓ Dépense ajoutée');
+        }
+      });
+      budgetSectionEl.addEventListener('click', (e) => {
+        const subDel = e.target.closest('button[data-budget-del-sub]');
+        const expDel = e.target.closest('button[data-budget-del-exp]');
+        if (subDel) {
+          state.budget.abonnements = state.budget.abonnements.filter((s) => s.id !== subDel.dataset.budgetDelSub);
+          saveState(); renderBudget(); showToast('Abonnement supprimé');
+        } else if (expDel) {
+          state.budget.depenses = state.budget.depenses.filter((d) => d.id !== expDel.dataset.budgetDelExp);
+          saveState(); renderBudget(); showToast('Dépense supprimée');
+        }
+      });
+      budgetSectionEl.addEventListener('change', (e) => {
+        const input = e.target.closest('input[data-budget-plafond]');
+        if (!input) return;
+        state.budget.plafonds = state.budget.plafonds || {};
+        state.budget.plafonds[input.dataset.budgetPlafond] = Math.max(0, Number(input.value) || 0);
+        saveState(); renderBudget(); checkBudgetAlerts();
+      });
+    }
     function renderNavigation() {
       try { renderTimerPill(); } catch {}
+      enforceAppMode();
+      const budgetNavBtn = document.querySelector('#bottom-nav [data-tab="budget"]');
+      if (budgetNavBtn) budgetNavBtn.classList.toggle('hidden', state.appMode === 'essentiel');
       document.querySelectorAll('.tab-section').forEach((sec) => sec.classList.toggle('hidden', sec.id !== `tab-${state.activeTab}`));
-      const revMap = { home: 'today', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings' };
+      const revMap = { home: 'today', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings', budget: 'budget' };
       document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
         const active = btn.dataset.tab === revMap[state.activeTab];
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('font-bold', active);
       });
+      if (state.activeTab === 'budget') renderBudget();
     }
 
     function matchesAgendaOnDate(ev, isoDate) {
@@ -4098,7 +4283,7 @@
 
     document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const map = { today: 'home', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings' };
+        const map = { today: 'home', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings', budget: 'budget' };
         state.activeTab = map[btn.dataset.tab] || 'home';
         saveState(); renderNavigation();
         if (state.activeTab === 'tasks') renderAllTasksPage();
@@ -5210,6 +5395,11 @@
     document.getElementById('cfg-text-size').addEventListener('change', (e) => { state.textSize = e.target.value; saveState(); applyComfortPrefs(); });
     document.getElementById('btn-toggle-contrast').addEventListener('click', () => { state.highContrast = !state.highContrast; saveState(); applyComfortPrefs(); });
     document.getElementById('btn-toggle-season')?.addEventListener('click', () => { state.seasonDecor = !state.seasonDecor; saveState(); applyComfortPrefs(); showToast(state.seasonDecor ? 'Ambiance saisonnière activée 🎨' : 'Ambiance saisonnière désactivée'); });
+    document.getElementById('btn-toggle-app-mode')?.addEventListener('click', () => {
+      state.appMode = state.appMode === 'essentiel' ? 'complet' : 'essentiel';
+      saveState(); syncComfortSettingsUI(); renderNavigation();
+      showToast(state.appMode === 'essentiel' ? '🎛 Mode Essentiel activé' : '🎛 Mode Complet activé');
+    });
     document.querySelectorAll('[data-accent-choice]').forEach((btn) => btn.addEventListener('click', () => { state.accentColor = btn.getAttribute('data-accent-choice'); saveState(); applyComfortPrefs(); }));
     document.getElementById('btn-reset-day-tasks').addEventListener('click', () => { pushUndoSnapshot(); state.tasks.forEach(t => { t.done = false; }); state.hugo.routines.forEach(r => { r.done = false; }); saveState(); renderDashboard(); renderAllTasksPage(); renderKidSpace(); showToast('Tâches du jour réinitialisées ✓'); });
     function closeWeekOccurrences() {

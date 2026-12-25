@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v5-6)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-0)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1315,6 +1315,8 @@
       </div>
     </section>
 
+    <section id="tab-budget" class="tab-section hidden flex-1 grid grid-cols-1 gap-3.5 items-start"></section>
+
     <section id="tab-timers" class="tab-section hidden flex-1 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-start"></section>
 
     <section id="tab-settings" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
@@ -1400,6 +1402,10 @@
           <div><div class="text-sm font-extrabold text-white">🎨 Ambiance saisonnière</div><div class="text-xs text-slate-400">Petites décorations qui changent selon la saison</div></div>
           <button id="btn-toggle-season" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Activé ✓</button>
         </div>
+        <div class="flex items-center justify-between gap-3 py-2 border-b border-white/10">
+          <div><div class="text-sm font-extrabold text-white">🎛 Mode Essentiel</div><div class="text-xs text-slate-400">Masque les modules avancés (ex. Budget) pour une interface épurée</div></div>
+          <button id="btn-toggle-app-mode" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Désactivé</button>
+        </div>
         <div class="py-2">
           <div class="text-sm font-extrabold text-white">🎨 Couleur d'accent</div>
           <div class="text-xs text-slate-400 mb-2">Change la couleur des boutons et éléments accentués. Le thème Nuit/Jour reste indépendant (bouton en haut de l'appli).</div>
@@ -1465,7 +1471,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v5.6</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.0</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1488,7 +1494,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v5.6</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.0</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Télécharger sauvegarde JSON</button>
@@ -1509,6 +1515,8 @@
       <button type="button" data-tab="agenda" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Agenda</button>
       <span>•</span>
       <button type="button" data-tab="stock" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Stock</button>
+      <span>•</span>
+      <button type="button" data-tab="budget" class="min-h-[44px] px-2 hover:text-white cursor-pointer">💶 Budget</button>
       <span>•</span>
       <button type="button" data-tab="timers" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Chronos</button>
       <span>•</span>
