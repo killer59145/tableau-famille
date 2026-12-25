@@ -367,3 +367,47 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.first.plafond, 100, 'Plafond Courses = 100 €');
   assertEqual(r.okCount, 0, 'Pas d alerte sans depassement');
 }
+
+// Centre financier v6.6 : courbe de performance, anneau de repartition, badges.
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      const months = [
+        { key: '2025-08', label: 'août', total: 100 },
+        { key: '2025-09', label: 'sept.', total: 200 },
+        { key: '2025-10', label: 'oct.', total: 150 },
+        { key: '2025-11', label: 'nov.', total: 300 },
+        { key: '2025-12', label: 'déc.', total: 250 },
+        { key: '2026-01', label: 'janv.', total: 400 },
+      ];
+      const perf = budgetPerformanceSvg(months);
+      const donut = budgetDonutSvg([
+        { label: 'Courses', value: 50, color: '#E7B958' },
+        { label: 'Cantine', value: 30, color: '#2DD4BF' },
+        { label: 'Autres', value: 20, color: '#60A5FA' },
+      ]);
+      const donutVide = budgetDonutSvg([{ label: 'Courses', value: 0, color: '#E7B958' }]);
+      return {
+        perfSvg: perf.startsWith('<svg'),
+        perfGold: perf.includes('stroke="#E7B958"'),
+        perfPolyline: perf.includes('<polyline'),
+        perfLabels: (perf.match(/text-anchor="middle"/g) || []).length,
+        donutSegments: (donut.match(/stroke-dasharray/g) || []).length,
+        donutSvg: donut.startsWith('<svg'),
+        donutVideSegments: (donutVide.match(/stroke-dasharray/g) || []).length,
+        badgeOver: budgetStatusBadge('over', 'dépassé'),
+        badgeOk: budgetStatusBadge('ok', 'ok'),
+      };
+    })()
+  `);
+  assert(r.perfSvg === true, 'Courbe de performance = SVG');
+  assert(r.perfGold === true, 'Courbe de performance en or');
+  assert(r.perfPolyline === true, 'Courbe de performance = ligne + aire');
+  assertEqual(r.perfLabels, 12, 'Courbe = 6 valeurs + 6 labels de mois');
+  assertEqual(r.donutSegments, 3, 'Anneau = 3 segments pour 3 categories');
+  assert(r.donutSvg === true, 'Anneau = SVG');
+  assertEqual(r.donutVideSegments, 0, 'Anneau vide = aucun segment coloré');
+  assert(r.badgeOver.includes('fin-badge-over') === true, 'Badge dépassement = rouge');
+  assert(r.badgeOk.includes('fin-badge-ok') === true, 'Badge ok = vert');
+}
