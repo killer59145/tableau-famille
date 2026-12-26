@@ -10,10 +10,10 @@
 <title>Scan courses</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0C1316;color:#E2E8EA;font:16px system-ui,sans-serif;padding:12px 16px 32px;max-width:560px;margin-inline:auto}
-h1{font-size:20px;margin:4px 0 12px;display:flex;align-items:center;gap:8px}
+body{margin:0;background:#0C1316;color:#E2E8EA;font:17px system-ui,sans-serif;padding:12px 16px 32px;max-width:560px;margin-inline:auto}
+h1{font-size:22px;margin:4px 0 12px;display:flex;align-items:center;gap:8px}
 h1 small{font-size:12px;color:#94a3b8}
-button,input{font:inherit;border-radius:12px;border:1px solid #ffffff22;min-height:48px;padding:0 14px}
+button,input{font:inherit;border-radius:12px;border:1px solid #ffffff22;min-height:52px;padding:0 14px}
 button{background:#1f2d31;color:#fff;font-weight:700;cursor:pointer}
 input{background:#182428;color:#fff;width:100%;min-width:0}
 .main{background:#00bba7;color:#04211d;width:100%}
@@ -21,28 +21,29 @@ input{background:#182428;color:#fff;width:100%;min-width:0}
 video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:#000;margin-bottom:8px}
 [hidden]{display:none!important}
 #msg{min-height:24px;color:#5eead4;font-weight:700;margin:8px 0}
-li{list-style:none;background:#111B1E;border-radius:14px;padding:8px;margin-top:8px}
+li{list-style:none;background:#111B1E;border-radius:14px;padding:10px;margin-top:8px}
 ul{padding:0}
 h2{font-size:15px;color:#94a3b8;margin:18px 0 0}
 h3{font-size:13px;text-transform:uppercase;color:#fcd34d;margin:12px 0 0}
-.load{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#1f2d31;font-weight:700;cursor:pointer}
-#shop button{display:block;width:100%;text-align:left;margin-top:6px}
+.load{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;background:#1f2d31;font-weight:700;cursor:pointer}
+#shop button{display:block;width:100%;text-align:left;margin-top:6px;min-height:52px}
 #shop button.done{text-decoration:line-through;color:#64748b}
-li button{min-height:40px;min-width:40px;padding:0}
+li button{min-height:44px;min-width:44px;padding:0}
 li b{min-width:28px;text-align:center}
 #last-scan{background:#111B1E;border:1px solid #00bba7;border-radius:16px;padding:14px;margin:8px 0}
 #last-scan .label{font-size:12px;color:#94a3b8;text-transform:uppercase}
-#last-name{font-size:22px;font-weight:800;margin:4px 0}
+#last-name{font-size:24px;font-weight:800;margin:4px 0}
 #last-qty{font-size:18px;font-weight:800;color:#5eead4}
 #shop-progress{margin:8px 0}
 #shop-progress-text{font-size:13px;font-weight:700;color:#94a3b8}
+#net-status{background:#f59e0b;color:#0C1316;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px}
 .progress{height:10px;background:#1f2d31;border-radius:6px;margin-top:4px;overflow:hidden}
 #shop-progress-bar{height:100%;background:#00bba7;width:0;transition:width .3s}
 .shop-item{display:flex;gap:6px;align-items:center;margin-top:6px}
 .shop-item .toggle{flex:1;text-align:left}
 .shop-item .toggle.done{text-decoration:line-through;color:#64748b}
 .shop-item .qty{display:flex;gap:4px;align-items:center}
-.shop-item .qty button{min-height:40px;min-width:40px;padding:0}
+.shop-item .qty button{min-height:44px;min-width:44px;padding:0}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px}
 .modal-box{background:#111B1E;border:1px solid #ffffff22;border-radius:18px;padding:20px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto}
 .modal-box p{color:#E2E8EA}
@@ -68,7 +69,7 @@ body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
 </style>
 </head>
 <body>
-<h1>🛒 Scan courses <small>v5</small><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
+<h1>🛒 Scan courses <small>v6</small><span id="net-status" hidden>📵 Hors-ligne</span><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
 <video id="video" playsinline muted hidden></video>
 <div class="row">
   <button id="cam" class="main">📷 Scanner avec la caméra</button>
@@ -169,6 +170,8 @@ function say(t){$('msg').textContent=t}
 
 /* ---------- Thème ---------- */
 function applyTheme(){document.body.classList.toggle('light',data.settings.theme==='light')}
+function updateNetStatus(){const el=$('net-status');if(el)el.hidden=navigator.onLine!==false}
+window.addEventListener('online',updateNetStatus);window.addEventListener('offline',updateNetStatus)
 
 /* ---------- Son & vibration ---------- */
 let audioCtx=null;
@@ -376,7 +379,7 @@ $('send').onclick=async()=>{
   }else download(file);
 };
 function download(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('Fichier enregistré dans les téléchargements.')}
-$('clear').onclick=()=>{if(confirm('Vider toute la liste ?')){const settings=data.settings,history=data.history;data=newList();data.settings=settings;data.history=history;save();render();say('')}};
+$('clear').onclick=()=>{if(confirm('Vider toute la liste ?')){archiveHistory();const settings=data.settings,history=data.history;data=newList();data.settings=settings;data.history=history;save();render();say('') }};
 
 /* ---------- Réglages ---------- */
 function syncSettingsUI(){
@@ -403,7 +406,7 @@ function renderHistory(){
   data.history.forEach((h,i)=>{
     const row=document.createElement('div');row.className='h-item';
     const label=document.createElement('span');
-    label.textContent=new Date(h.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' • '+h.items.reduce((a,x)=>a+x.qty,0)+' article(s)';
+    label.textContent=new Date(h.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' • '+h.items.reduce((a,x)=>a+x.qty,0)+' article(s) • '+(h.shop||[]).filter(x=>x.done).length+' acheté(s)';
     const load=document.createElement('button');load.textContent='Recharger';
     load.onclick=()=>{data.items=h.items.map(x=>({...x}));data.shop=(h.shop||[]).map(x=>({...x}));data.last=null;save();render();$('history-modal').hidden=true;say('Liste rechargée')};
     const del=document.createElement('button');del.textContent='Suppr.';
@@ -421,6 +424,7 @@ $('install').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt()
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 data.items.forEach(x=>{if(x.code&&!x.name)lookup(x)});
+updateNetStatus();
 render();
 </script>
 </body>
