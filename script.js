@@ -6424,6 +6424,52 @@
         return name ? [name, String(p.brands || '').split(',')[0].trim()].filter(Boolean).join(' · ').slice(0, 60) : '';
       } catch { lookupFailedAt = Date.now(); checkNetwork(); return ''; }
     }
+    let stockCameraStream = null;
+    let stockCameraTimer = null;
+    async function openStockCamera() {
+      const modal = document.getElementById('stock-camera-modal');
+      const video = document.getElementById('stock-camera-video');
+      if (!modal || !video) return;
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Scan caméra non disponible sur ce navigateur');
+        return;
+      }
+      try {
+        stockCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        video.srcObject = stockCameraStream;
+        await video.play();
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+        const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        const scanOnce = async () => {
+          if (!stockCameraStream) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length) {
+              const code = codes[0].rawValue;
+              closeStockCamera();
+              handleScan(code);
+              return;
+            }
+          } catch (e) { /* image non pret, on reessaie */ }
+          stockCameraTimer = setTimeout(scanOnce, 400);
+        };
+        scanOnce();
+      } catch (e) {
+        showToast('Impossible d’accéder à la caméra');
+        closeStockCamera();
+      }
+    }
+    function closeStockCamera() {
+      if (stockCameraTimer) { clearTimeout(stockCameraTimer); stockCameraTimer = null; }
+      if (stockCameraStream) {
+        stockCameraStream.getTracks().forEach((t) => t.stop());
+        stockCameraStream = null;
+      }
+      const modal = document.getElementById('stock-camera-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      const video = document.getElementById('stock-camera-video');
+      if (video) video.srcObject = null;
+    }
     function handleScan(raw) {
       const code = String(raw).replace(/\D/g, '');
       if (code.length < 8 || code.length > 14) { stockSay('Code non reconnu, scanne à nouveau.'); return; }
@@ -6680,6 +6726,8 @@
       document.getElementById('stock-scan-form').addEventListener('submit', (e) => {
         e.preventDefault(); const i = document.getElementById('stock-scan'); if (i.value) handleScan(i.value); i.value = '';
       });
+      document.getElementById('btn-stock-camera')?.addEventListener('click', openStockCamera);
+      document.getElementById('stock-camera-close')?.addEventListener('click', closeStockCamera);
       // Douchette sans « Entrée » alors que le champ de scan est sélectionné
       let fieldIdle = null;
       document.getElementById('stock-scan').addEventListener('input', (e) => {
