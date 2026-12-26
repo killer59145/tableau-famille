@@ -4583,11 +4583,50 @@
       updateTaskPlannerSummary();
     }
 
+    function splitTask(taskId, title1, title2) {
+      const t1 = String(title1 || '').trim().slice(0, 80);
+      const t2 = String(title2 || '').trim().slice(0, 80);
+      if (!t1 || !t2) return null;
+      const tasks = Array.isArray(state.tasks) ? state.tasks : [];
+      const task = tasks.find((x) => x.id === taskId);
+      if (!task || task.hugoRoutineId) return null;
+      const isoToday = todayISO();
+      const copy = JSON.parse(JSON.stringify(task));
+      copy.id = `t-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+      copy.title = t2;
+      copy.done = false;
+      copy.completions = {};
+      copy.createdDate = isoToday;
+      if (!copy.recurrence || copy.recurrence === 'once') copy.dueDate = isoToday;
+      const idx = tasks.findIndex((x) => x.id === taskId);
+      task.title = t1;
+      tasks.splice(idx + 1, 0, copy);
+      return copy;
+    }
+    function openSplitTaskModal(taskId) {
+      const task = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === taskId);
+      if (!task) return;
+      if (task.hugoRoutineId) { showToast('Les tâches de l’univers Hugo ne peuvent pas être scindées'); return; }
+      document.getElementById('split-task-id').value = task.id;
+      document.getElementById('split-title-1').value = task.title || '';
+      document.getElementById('split-title-2').value = '';
+      const planner = document.getElementById('task-planner-modal');
+      if (planner) { planner.classList.add('hidden'); planner.classList.remove('flex'); }
+      const m = document.getElementById('split-task-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('split-title-2').focus();
+    }
+    function closeSplitTaskModal() {
+      const m = document.getElementById('split-task-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
     function openTaskPlannerModal(existingTask = null, prefill = {}) {
       const modal = document.getElementById('task-planner-modal');
       const isoToday = todayISO();
       document.getElementById('tp-edit-id').value = existingTask ? existingTask.id : '';
       document.getElementById('tp-modal-title').textContent = existingTask ? 'Modifier la tâche' : 'Planifier une tâche';
+      const splitBtn = document.getElementById('tp-split');
+      if (splitBtn) splitBtn.classList.toggle('hidden', !existingTask);
       document.getElementById('tp-submit').textContent = existingTask ? 'Enregistrer ✓' : 'Enregistrer ✓';
       document.getElementById('tp-title').value = existingTask ? (existingTask.title || '') : (prefill.title || '');
       const initialOwner = existingTask ? (existingTask.owner || 'Famille') : (prefill.owner || 'Famille');
@@ -5250,6 +5289,23 @@
       showToast('⏸ Tâche mise en suspend');
     });
 
+    document.getElementById('tp-split')?.addEventListener('click', () => {
+      const id = document.getElementById('tp-edit-id').value;
+      if (id) openSplitTaskModal(id);
+    });
+    document.getElementById('split-cancel')?.addEventListener('click', () => {
+      const id = document.getElementById('split-task-id').value;
+      closeSplitTaskModal();
+      const task = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === id);
+      if (task) openTaskPlannerModal(task);
+    });
+    document.getElementById('split-confirm')?.addEventListener('click', () => {
+      const id = document.getElementById('split-task-id').value;
+      const copy = splitTask(id, document.getElementById('split-title-1').value, document.getElementById('split-title-2').value);
+      if (!copy) { showToast('Vérifie les deux noms de tâches'); return; }
+      saveState(); closeSplitTaskModal(); renderDashboard(); renderAllTasksPage();
+      showToast('✓ Tâche scindée en 2');
+    });
     document.getElementById('tp-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const title = document.getElementById('tp-title').value.trim();
