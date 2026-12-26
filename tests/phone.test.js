@@ -57,3 +57,13 @@ assert(/d\.type!=='courses-liste'/.test(inline[1]), 'Le telephone attend bien le
 assert(/data\?\.type !== 'scan-courses'/.test(tablet), 'La tablette attend bien le type scan-courses (import stock)');
 assert(/type: 'courses-liste'/.test(tablet), 'La tablette produit bien le type courses-liste (export liste)');
 assert(/data\.checked/.test(tablet) || /done\.has\(g\.id\)/.test(tablet), 'La tablette coche les articles a partir de checked');
+
+// v6 : hors-ligne renforce, interface cuisine, historique des achats.
+const sw = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8');
+assert(/mode === 'navigate'/.test(sw), 'Service worker : reseau d abord pour les pages');
+assert(/scan-courses-v6/.test(sw), 'Cache service worker mis a jour');
+assert(html.includes('id="net-status"') && /updateNetStatus/.test(inline[1]), 'Indicateur hors-ligne');
+assert(/min-height:52px/.test(html), 'Gros boutons pour la cuisine');
+assert(/archiveHistory\(\);const settings/.test(inline[1]), 'Archivage avant de vider la liste');
+assert(/acheté\(s\)/.test(inline[1]), 'Historique avec nombre d achates');
+assert(/<small>v6<\/small>/.test(html), 'Version mobile v6');
