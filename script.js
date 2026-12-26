@@ -6426,10 +6426,55 @@
     }
     let stockCameraStream = null;
     let stockCameraTimer = null;
-    async function openStockCamera() {
+    let stockCameraMulti = false;
+    let stockCameraBatch = [];
+    let stockCameraLastCode = '';
+    let stockCameraLastAt = 0;
+    function isValidScanCode(raw) {
+      const code = String(raw).replace(/\D/g, '');
+      return code.length >= 8 && code.length <= 14 ? code : null;
+    }
+    function addScannedCode(raw) {
+      const code = isValidScanCode(raw);
+      if (!code || !stockCameraMulti) return false;
+      stockCameraBatch.push(code);
+      updateStockCameraBatch();
+      return true;
+    }
+    function updateStockCameraBatch() {
+      const box = document.getElementById('stock-camera-batch');
+      const finishBtn = document.getElementById('stock-camera-finish');
+      if (box) box.innerHTML = stockCameraBatch.length ? stockCameraBatch.map((code, i) => {
+        const name = productMemory()[code]?.name || `Produit ${code}`;
+        return `<div class="py-0.5">${i + 1}. ${escapeHtml(name)} <span class="text-slate-400">${escapeHtml(code)}</span></div>`;
+      }).join('') : '<p class="text-slate-400">Aucun produit scanné pour le moment.</p>';
+      if (finishBtn) {
+        finishBtn.textContent = `✓ Terminer (${stockCameraBatch.length})`;
+        finishBtn.disabled = stockCameraBatch.length === 0;
+      }
+    }
+    function finishStockCamera() {
+      const batch = stockCameraBatch.slice();
+      closeStockCamera();
+      if (!batch.length) { showToast('Aucun produit scanné'); return; }
+      batch.forEach((code) => handleScan(code));
+      showToast(`✓ ${batch.length} produit(s) scanné(s)`);
+    }
+
+    async function openStockCamera(multi = false) {
       const modal = document.getElementById('stock-camera-modal');
       const video = document.getElementById('stock-camera-video');
       if (!modal || !video) return;
+      stockCameraMulti = multi;
+      stockCameraBatch = [];
+      stockCameraLastCode = '';
+      const batchBox = document.getElementById('stock-camera-batch');
+      const finishBtn = document.getElementById('stock-camera-finish');
+      if (batchBox) batchBox.classList.toggle('hidden', !multi);
+      if (finishBtn) finishBtn.classList.toggle('hidden', !multi);
+      const status = document.getElementById('stock-camera-status');
+      if (status) status.textContent = multi ? 'Mode multiple : scanne plusieurs produits, puis « Terminer ».' : 'Place le code-barres devant la caméra…';
+      updateStockCameraBatch();
       if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showToast('Scan caméra non disponible sur ce navigateur');
         return;
@@ -6446,9 +6491,13 @@
             const codes = await detector.detect(video);
             if (codes && codes.length) {
               const code = codes[0].rawValue;
-              closeStockCamera();
-              handleScan(code);
-              return;
+              const now = Date.now();
+              if (code !== stockCameraLastCode || now - stockCameraLastAt > 2000) {
+                stockCameraLastCode = code;
+                stockCameraLastAt = now;
+                if (stockCameraMulti) addScannedCode(code);
+                else { closeStockCamera(); handleScan(code); return; }
+              }
             }
           } catch (e) { /* image non pret, on reessaie */ }
           stockCameraTimer = setTimeout(scanOnce, 400);
@@ -6469,6 +6518,9 @@
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       const video = document.getElementById('stock-camera-video');
       if (video) video.srcObject = null;
+      stockCameraBatch = [];
+      stockCameraMulti = false;
+      stockCameraLastCode = '';
     }
     function handleScan(raw) {
       const code = String(raw).replace(/\D/g, '');
@@ -6726,8 +6778,10 @@
       document.getElementById('stock-scan-form').addEventListener('submit', (e) => {
         e.preventDefault(); const i = document.getElementById('stock-scan'); if (i.value) handleScan(i.value); i.value = '';
       });
-      document.getElementById('btn-stock-camera')?.addEventListener('click', openStockCamera);
+      document.getElementById('btn-stock-camera')?.addEventListener('click', () => openStockCamera(false));
+      document.getElementById('btn-stock-camera-multi')?.addEventListener('click', () => openStockCamera(true));
       document.getElementById('stock-camera-close')?.addEventListener('click', closeStockCamera);
+      document.getElementById('stock-camera-finish')?.addEventListener('click', finishStockCamera);
       // Douchette sans « Entrée » alors que le champ de scan est sélectionné
       let fieldIdle = null;
       document.getElementById('stock-scan').addEventListener('input', (e) => {
