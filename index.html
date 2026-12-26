@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-18)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-19)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -242,6 +242,25 @@
       <button type="button" id="stock-camera-close" class="w-full min-h-[44px] px-4 rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">Fermer</button>
     </div>
   </div>
+  <div id="split-task-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in">
+      <h3 class="font-display text-xl font-extrabold text-white">✂️ Scinder la tâche en 2</h3>
+      <input id="split-task-id" type="hidden" value="" />
+      <div>
+        <label for="split-title-1" class="block text-xs font-bold text-slate-400 mb-1">Première tâche</label>
+        <input id="split-title-1" type="text" maxlength="80" class="w-full min-h-[46px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+      </div>
+      <div>
+        <label for="split-title-2" class="block text-xs font-bold text-slate-400 mb-1">Deuxième tâche</label>
+        <input id="split-title-2" type="text" maxlength="80" placeholder="Ex. Mettre à sécher" class="w-full min-h-[46px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+      </div>
+      <p class="text-xs text-slate-400">Les deux tâches auront les mêmes règles (fréquence, moment, personne). La première garde l’historique.</p>
+      <div class="flex gap-2">
+        <button type="button" id="split-cancel" class="flex-1 min-h-[46px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Annuler</button>
+        <button type="button" id="split-confirm" class="flex-1 min-h-[46px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Scinder ✓</button>
+      </div>
+    </div>
+  </div>
   <div id="occurrence-owner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5">
     <div class="panel-card w-full max-w-sm p-5 space-y-4 pop-in">
       <h3 id="occurrence-owner-title" class="font-display text-lg font-extrabold text-white">Qui a fait la tâche ?</h3>
@@ -464,6 +483,7 @@
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+          <button id="tp-split" type="button" class="hidden min-h-[46px] px-4 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-extrabold text-xs sm:text-sm cursor-pointer">✂️ Scinder en 2</button>
           <button id="tp-cancel" type="button" class="min-h-[46px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-slate-200 cursor-pointer">Annuler</button>
           <button id="tp-submit" type="submit" class="min-h-[46px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer">Enregistrer ✓</button>
         </div>
@@ -1534,7 +1554,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.18</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.19</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1557,7 +1577,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.18</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.19</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
