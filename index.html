@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-16)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-17)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1099,6 +1099,7 @@
           <div id="groceries-list" class="space-y-1.5 max-h-[115px] overflow-y-auto custom-scroll pr-1"></div>
           <form id="grocery-add-form" class="flex items-center gap-2 pt-1.5 border-t border-white/[0.06]">
             <input id="grocery-add-input" type="text" placeholder="+ Ajouter aux courses..." required class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-white outline-none focus:border-amber-500/50" />
+            <select id="grocery-add-aisle" aria-label="Rayon" class="bg-white/5 border border-white/10 rounded-xl px-2 py-1.5 text-xs text-white outline-none shrink-0"><option value="">Rayon auto</option><option>Fruits &amp; légumes</option><option>Boulangerie</option><option>Viandes &amp; poissons</option><option>Frais</option><option>Surgelés</option><option>Épicerie salée</option><option>Épicerie sucrée</option><option>Boissons</option><option>Hygiène &amp; maison</option><option>Divers</option></select>
             <button type="submit" class="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0">+</button>
           </form>
         </section>
@@ -1244,6 +1245,7 @@
           <button id="btn-clear-checked-groceries" type="button" class="min-h-[34px] px-3 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-300 cursor-pointer">Nettoyer cochés</button>
         </div>
         <button id="btn-send-groceries" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Envoyer la liste au téléphone</button>
+        <label class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer flex items-center justify-center">📥 Recevoir une liste<input id="grocery-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label>
         <form id="grocery-form" class="flex items-center gap-2">
           <input id="grocery-input" type="text" maxlength="60" placeholder="Ex. Lait, pommes, pain..." class="flex-1 min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
           <button type="submit" class="min-h-[46px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs cursor-pointer">+ Ajouter</button>
@@ -1359,6 +1361,7 @@
           <div class="text-xs font-bold text-slate-400">Sans code-barres (fruits, pain...)</div>
           <input id="stock-manual-name" type="text" maxlength="60" required placeholder="Nom du produit" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
           <div class="flex gap-2"><select id="stock-manual-place" class="flex-1 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select>
+          <select id="stock-manual-unit" aria-label="Unité" class="min-h-[44px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option>pièce</option><option>paquet</option><option>sachet</option><option>boîte</option><option>bouteille</option><option>litre</option><option>kg</option></select>
           <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Ajouter</button></div>
         </form>
       </div>
@@ -1531,7 +1534,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.16</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.17</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1554,7 +1557,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.16</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.17</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>

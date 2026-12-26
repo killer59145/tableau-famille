@@ -200,9 +200,20 @@ $('load').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let d=null;try{d=JSON.parse(await f.text())}catch{}
   if(!d||d.type!=='courses-liste'||!Array.isArray(d.items))return say('Ce fichier n’est pas une liste de courses.');
-  const done=new Set((data.shop||[]).filter(x=>x.done).map(x=>x.id));
-  data.shop=d.items.slice(0,500).map(x=>({id:String(x.id),text:String(x.text),aisle:String(x.aisle),qty:1,done:done.has(String(x.id))}));
-  save();render();say('✓ '+data.shop.length+' article(s) à acheter');
+  if(!Array.isArray(data.shop))data.shop=[];
+  let added=0,updated=0,skipped=0;
+  d.items.slice(0,500).forEach((x,idx)=>{
+    const text=String(x.text||'').trim();if(!text)return;
+    const id=String(x.id||('r'+idx));
+    const done=Boolean(x.checked||x.done);
+    const existing=data.shop.find(s=>s.id===id||s.text.toLowerCase()===text.toLowerCase());
+    if(existing){if(done&&!existing.done){existing.done=true;updated++;}else skipped++;return;}
+    data.shop.push({id,text,aisle:String(x.aisle||'Divers'),qty:1,done});
+    added++;
+  });
+  const order={};data.shop.forEach(s=>{if(!(s.aisle in order))order[s.aisle]=Object.keys(order).length});
+  data.shop.sort((a,b)=>(order[a.aisle]??99)-(order[b.aisle]??99));
+  save();render();say('✓ '+added+' ajout(s) • '+updated+' mis à jour • '+skipped+' déjà présents');
 };
 
 function renderShop(){
@@ -358,7 +369,7 @@ $('send').onclick=async()=>{
   if(!n&&!c)return;
   if(!await confirmSend(n,c))return;
   archiveHistory();
-  const file=new File([JSON.stringify({type:'scan-courses',id:data.id,items:data.items,checked:(data.shop||[]).filter(x=>x.done).map(x=>x.id)})],'courses-scan.txt',{type:'text/plain'});
+  const file=new File([JSON.stringify({type:'scan-courses',id:data.id,items:data.items,checked:(data.shop||[]).filter(x=>x.done).map(x=>x.id),shop:(data.shop||[]).map(x=>({id:x.id,text:x.text,aisle:x.aisle,checked:!!x.done}))})],'courses-scan.txt',{type:'text/plain'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:'Liste de courses'});say('Envoyée. Vide la liste une fois importée.')}
     catch(e){if(e.name!=='AbortError')download(file)}
