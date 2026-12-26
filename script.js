@@ -5613,13 +5613,33 @@
       showToast('Planning repas vidé');
     });
 
-    function addGroceryItem(text) {
+    function addGroceryItem(text, aisle) {
       const clean = text.trim(); if (!clean) return;
       pushUndoSnapshot();
+      if (aisle && AISLES.includes(aisle)) { if (!state.aisles) state.aisles = {}; state.aisles[aisleKey(clean)] = aisle; }
       state.groceries.unshift({ id: `g-${Date.now()}`, text: clean, checked: false });
       saveState(); renderDashboard(); renderMealsAndGroceries();
     }
-    document.getElementById('grocery-add-form').addEventListener('submit', (e) => { e.preventDefault(); const i = document.getElementById('grocery-add-input'); addGroceryItem(i.value); i.value = ''; });
+    function mergeGroceryItems(remote) {
+      const report = { added: 0, updated: 0, skipped: 0 };
+      (Array.isArray(remote) ? remote : []).slice(0, 500).forEach((it, i) => {
+        const text = String(it.text || it.name || '').trim().slice(0, 120);
+        if (!text) return;
+        const key = aisleKey(text);
+        const existing = state.groceries.find((g) => aisleKey(g.text) === key);
+        const done = Boolean(it.checked || it.done);
+        if (existing) {
+          if (done && !existing.checked) { existing.checked = true; report.updated++; }
+          else report.skipped++;
+          return;
+        }
+        state.groceries.unshift({ id: `g-${Date.now()}-${i}`, text, checked: done });
+        if (it.aisle && AISLES.includes(it.aisle)) { if (!state.aisles) state.aisles = {}; state.aisles[aisleKey(text)] = it.aisle; }
+        report.added++;
+      });
+      return report;
+    }
+    document.getElementById('grocery-add-form').addEventListener('submit', (e) => { e.preventDefault(); const i = document.getElementById('grocery-add-input'); addGroceryItem(i.value, document.getElementById('grocery-add-aisle')?.value || ''); i.value = ''; });
     document.getElementById('grocery-form').addEventListener('submit', (e) => { e.preventDefault(); const i = document.getElementById('grocery-input'); addGroceryItem(i.value); i.value = ''; });
     document.getElementById('grocery-list').addEventListener('change', (e) => {
       const g = state.groceries.find((x) => x.id === e.target.dataset.aisle); if (!g) return;
@@ -5627,10 +5647,26 @@
       state.aisles[aisleKey(g.text)] = e.target.value; saveState(); renderDashboard(); renderMealsAndGroceries();
     });
     document.getElementById('btn-send-groceries').addEventListener('click', async () => {
-      const items = state.groceries.filter((g) => !g.checked).sort(byAisle).map((g) => ({ id: g.id, text: g.text, aisle: AISLES[aisleOf(g.text)] }));
+      const items = state.groceries.slice().sort(byAisle).map((g) => ({ id: g.id, text: g.text, aisle: AISLES[aisleOf(g.text)], checked: !!g.checked }));
       if (!items.length) { showToast('La liste de courses est vide'); return; }
-      const res = await shareTextFile('courses-liste.txt', JSON.stringify({ type: 'courses-liste', items }));
+      if (!state.groceryListId) state.groceryListId = `l${Date.now()}`;
+      const res = await shareTextFile('courses-liste.txt', JSON.stringify({ type: 'courses-liste', id: state.groceryListId, items }));
       if (res === 'downloaded') showToast('courses-liste.txt est dans Téléchargements');
+    });
+    document.getElementById('grocery-import')?.addEventListener('change', async (e) => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      let data; try { data = JSON.parse(await file.text()); } catch { data = null; }
+      if (!data || (!Array.isArray(data.items) && !Array.isArray(data.shop))) { showToast('Ce fichier n’est pas une liste de courses.'); return; }
+      let remote;
+      if (data.type === 'courses-liste') remote = data.items.map((it) => ({ text: it.text, aisle: it.aisle, checked: !!it.checked }));
+      else if (data.type === 'scan-courses') {
+        const src = Array.isArray(data.shop) && data.shop.length ? data.shop : data.items;
+        remote = src.map((it) => ({ text: it.text || it.name || (it.code ? `Produit ${it.code}` : ''), aisle: it.aisle, checked: !!(it.checked || it.done) }));
+      } else { showToast('Format de liste non reconnu.'); return; }
+      pushUndoSnapshot();
+      const report = mergeGroceryItems(remote);
+      saveState(); renderDashboard(); renderMealsAndGroceries();
+      showToast(`✓ ${report.added} ajout(s) · ${report.updated} mis à jour · ${report.skipped} déjà présents`);
     });
     document.getElementById('grocery-list').addEventListener('click', (e) => {
       const t = e.target.closest('[data-toggle-grocery]'), d = e.target.closest('[data-del-grocery]');
@@ -6341,6 +6377,7 @@
     // ---------- Stock des denrées ----------
     const PLACES = { frigo: 'Frigo', congel: 'Congélateur', placard: 'Placard' };
     const OPEN_DAYS = { frigo: 3, congel: 0, placard: 30 }; // valeurs de départ, modifiables produit par produit
+    const STOCK_UNITS = ['pièce', 'paquet', 'sachet', 'boîte', 'bouteille', 'litre', 'kg'];
     let stockMode = 'in';
     function stockList() { if (!Array.isArray(state.stock)) state.stock = []; return state.stock; }
     function productMemory() { if (!state.products || typeof state.products !== 'object') state.products = {}; return state.products; }
@@ -6364,20 +6401,25 @@
       b.textContent = `⚠️ ${n} à consommer`;
     }
     function newStockEntry(name, code, place, openDays) {
-      return { id: `s-${Date.now()}-${Math.floor(Math.random() * 1e6)}`, code, name, place, qty: 1, expiry: '', openedAt: '', openDays };
+      return { id: `s-${Date.now()}-${Math.floor(Math.random() * 1e6)}`, code, name, place, qty: 1, unit: 'pièce', expiry: '', openedAt: '', openDays };
     }
     function stockSay(msg) { document.getElementById('stock-last').textContent = msg; }
     // Un second achat rejoint le lot non daté et non ouvert ; sinon il forme un nouveau lot
-    function stockAdd(name, code, place) {
+    function stockAdd(name, code, place, unit) {
       const mem = productMemory()[code] || {};
       const label = mem.name || name;
       const same = stockList().find((x) => !x.openedAt && !x.expiry && x.name.toLowerCase() === label.toLowerCase());
       if (same) {
         same.qty += 1; if (!same.expiry && !productMemory()[productKey(same)]?.noDate) same.todo = true; same.codes = [...new Set([...lotCodes(same), code])].filter(Boolean); same.code = same.code || code;
+        if (unit && !same.unit) same.unit = unit;
         rememberCode(code, same); syncStockGrocery(same, false); return same;
       }
       const p = mem.place || place || 'placard';
       const entry = newStockEntry(label, code, p, mem.openDays ?? OPEN_DAYS[p]);
+      entry.unit = unit || mem.unit || 'pièce';
+      const pm = productMemory()[productKey(entry)] || {};
+      if (pm.photo) entry.photo = pm.photo;
+      if (pm.unit && !unit) entry.unit = pm.unit;
       if (!productMemory()[productKey(entry)]?.noDate) entry.todo = true;
       stockList().unshift(entry); if (!label.startsWith('Produit ')) rememberCode(code, entry);
       syncStockGrocery(entry, false); return entry;
@@ -6387,12 +6429,12 @@
     const productKey = (x) => `n:${x.name.trim().toLowerCase()}`;
     function stockAlertLevel(x) { const m = productMemory(); const a = m[productKey(x)]?.alert ?? m[x.code]?.alert; return Number.isFinite(a) ? a : 0; }
     const lotCodes = (x) => [...new Set([x.code, ...(x.codes || [])])].filter(Boolean);
-    function rememberCode(code, x) { if (code) productMemory()[code] = { ...productMemory()[code], name: x.name, place: x.place, openDays: x.openDays }; }
+    function rememberCode(code, x) { if (code) productMemory()[code] = { ...productMemory()[code], name: x.name, place: x.place, openDays: x.openDays, unit: x.unit }; }
     // Réunit les lignes fermées, de même nom, même emplacement et même date
     function mergeStock(x) {
       const twin = stockList().find((y) => y !== x && !x.openedAt && !y.openedAt && productKey(y) === productKey(x) && y.place === x.place && y.expiry === x.expiry);
       if (!twin) return;
-      twin.qty += x.qty; twin.codes = [...new Set([...lotCodes(twin), ...lotCodes(x)])]; twin.code = twin.code || x.code;
+      twin.qty += x.qty; if (x.photo && !twin.photo) twin.photo = x.photo; twin.codes = [...new Set([...lotCodes(twin), ...lotCodes(x)])]; twin.code = twin.code || x.code;
       state.stock = stockList().filter((y) => y !== x);
     }
     function stockTotal(x) { return stockList().filter((y) => productKey(y) === productKey(x)).reduce((n, y) => n + y.qty, 0); }
@@ -6546,6 +6588,27 @@
         if (list.length) { productMemory()[code] = { ...productMemory()[code], name }; stockSay(`✓ ${name}`); refreshStock(); }
       });
     }
+    function fileToPhotoDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('lecture'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('image'));
+          img.onload = () => {
+            const max = 160;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.6));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
     function renderStock() {
       renderStockAlert();
       const todoCount = stockList().filter((x) => x.todo).length;
@@ -6567,13 +6630,16 @@
       document.getElementById('stock-list').innerHTML = list.length ? list.map((x) => `
         <div data-stock="${escapeHtml(x.id)}" class="rounded-2xl border p-2.5 space-y-2 ${soon.has(x) ? 'border-rose-400/50 bg-rose-950/20' : 'border-white/10 bg-white/[0.03]'}">
           <div class="flex items-center gap-2">
+            ${x.photo ? `<img src="${x.photo}" alt="" class="w-10 h-10 rounded-lg shrink-0" style="object-fit:cover" />` : ''}
             <input data-f="name" value="${escapeHtml(x.name)}" maxlength="60" list="stock-names" aria-label="Nom" class="flex-1 min-w-0 ${inp} text-sm" />
             <button type="button" data-a="less" class="${btn}" aria-label="Un de moins">−</button>
-            <strong class="w-6 text-center text-white tabular-nums">${Number(x.qty) || 1}</strong>
+            <strong class="text-center text-white tabular-nums" style="min-width:3.5rem">${Number(x.qty) || 1} ${escapeHtml(x.unit || 'pièce')}</strong>
             <button type="button" data-a="more" class="${btn}" aria-label="Un de plus">+</button>
+            <label class="${btn}">📷<input type="file" accept="image/*" capture="environment" data-f="photo" class="hidden" /></label>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">
             <select data-f="place" aria-label="Emplacement" class="${inp}">${Object.entries(PLACES).map(([k, v]) => `<option value="${k}" ${k === x.place ? 'selected' : ''}>${v}</option>`).join('')}</select>
+            <select data-f="unit" aria-label="Unité" class="${inp}">${STOCK_UNITS.map((u) => `<option value="${u}" ${u === (x.unit || 'pièce') ? 'selected' : ''}>${u}</option>`).join('')}</select>
             <label>Date limite <input data-f="expiry" type="date" value="${escapeHtml(x.expiry)}" class="${inp}" /></label>
             <button type="button" data-a="week" class="${btn}">+1 sem.</button>
             <button type="button" data-a="month" class="${btn}">+1 mois</button>
@@ -6719,6 +6785,15 @@
         const x = find(el); if (!x) return;
         pushUndoSnapshot();
         const f = el.dataset.f;
+        if (f === 'photo') {
+          const file = el.files && el.files[0];
+          if (file) fileToPhotoDataUrl(file).then((dataUrl) => {
+            x.photo = dataUrl;
+            productMemory()[productKey(x)] = { ...productMemory()[productKey(x)], photo: dataUrl };
+            saveState(); renderStock(); showToast('✓ Photo ajoutée');
+          }).catch(() => showToast('Photo illisible'));
+          return;
+        }
         if (f === 'alert') {
           productMemory()[productKey(x)] = { ...productMemory()[productKey(x)], alert: Number(el.value) };
           syncStockGrocery(x, true); setTimeout(refreshStock, 0); return;
@@ -6772,7 +6847,7 @@
       document.getElementById('stock-manual-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const inp = document.getElementById('stock-manual-name'); const name = inp.value.trim(); if (!name) return;
-        pushUndoSnapshot(); stockAdd(name, '', document.getElementById('stock-manual-place').value);
+        pushUndoSnapshot(); stockAdd(name, '', document.getElementById('stock-manual-place').value, document.getElementById('stock-manual-unit')?.value);
         inp.value = ''; stockSay(`✓ ${name}`); refreshStock();
       });
       document.getElementById('stock-scan-form').addEventListener('submit', (e) => {
