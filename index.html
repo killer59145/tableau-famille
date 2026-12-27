@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-20)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-21)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1401,6 +1401,8 @@
 
     <section id="tab-timers" class="tab-section hidden flex-1 grid grid-cols-1 md:grid-cols-3 gap-3.5 items-start"></section>
 
+    <section id="tab-family" class="tab-section hidden flex-1 grid grid-cols-1 gap-3.5 items-start family-root"></section>
+
     <section id="tab-settings" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
       <div id="settings-tabs" class="fin-nav" style="grid-column:1/-1"></div>
       <details class="panel-card settings-disclosure" data-settings-group="affichage">
@@ -1554,7 +1556,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.20</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.21</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1577,7 +1579,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.20</strong> • Toutes les données (tâches, repas, courses, agenda, notes, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.21</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
@@ -1603,10 +1605,32 @@
       <span>•</span>
       <button type="button" data-tab="timers" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Chronos</button>
       <span>•</span>
+      <button type="button" data-tab="family" class="min-h-[44px] px-2 hover:text-white cursor-pointer">🏠 Maison &amp; famille</button>
+      <span>•</span>
       <button type="button" data-tab="settings" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Réglages</button>
     </footer>
   </div>
 
+  <div id="family-entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="family-entry-title">
+      <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in family-modal">
+        <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <h3 id="family-entry-title" class="font-display text-lg font-extrabold text-white">Carnet</h3>
+          <button id="family-entry-close" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer" aria-label="Fermer">✕</button>
+        </div>
+        <form id="family-entry-form" class="space-y-3">
+          <input id="family-entry-module" type="hidden" value="" />
+          <input id="family-entry-id" type="hidden" value="" />
+          <div id="family-entry-fields" class="space-y-3 family-form-fields"></div>
+          <div id="family-entry-photo-preview" class="hidden family-photo-preview"></div>
+          <div class="flex items-center gap-2">
+            <button id="family-entry-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Annuler</button>
+            <button id="family-entry-submit" type="submit" class="flex-1 min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Enregistrer ✓</button>
+          </div>
+        </form>
+      </div>
+  </div>
+
+  <section id="family-print-sheet" class="family-print-sheet hidden" aria-hidden="true"></section>
   <script src="script.js"></script>
 </body>
 </html>
