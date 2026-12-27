@@ -325,7 +325,7 @@
           const checkCircle = (on) => `<span class="w-9 h-9 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold ${on ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/30 text-transparent'}">✓</span>`;
           if (c) {
             const when = adv ? ' <span class="text-[11px] text-slate-400">(en avance)</span>' : '';
-            status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">${escapeHtml(c.by)} · fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))}${when}</span></span>`;
+            status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">${escapeHtml(profileLabel(c.by))} · fait le ${escapeHtml(String(c.at).slice(0, 10).split('-').reverse().join('/'))}${when}</span></span>`;
           } else if (iso === isoToday && t.done) {
             status = `<span class="flex items-center gap-2">${checkCircle(true)}<span class="text-xs font-bold text-emerald-300">fait</span></span>`;
           } else {
@@ -346,10 +346,11 @@
       const list = document.getElementById('occurrence-owner-list');
       if (list) {
         const owners = ownerNames();
-        list.innerHTML = owners.map((o) => `<button type="button" data-occ-owner="${escapeHtml(o)}" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">${escapeHtml(o)}</button>`).join('');
+        list.innerHTML = owners.map((o) => `<button type="button" data-occ-owner="${escapeHtml(o)}" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">${escapeHtml(profileLabel(o))}</button>`).join('');
       }
       const m = document.getElementById('occurrence-owner-modal');
       if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+      refreshProfileLabels();
     }
     function closeOccurrenceOwnerPicker() {
       pendingOccurrence = null;
@@ -482,15 +483,6 @@
           { key: 'notes', label: 'Notes', type: 'textarea', max: 800 },
         ],
       },
-      recipes: {
-        icon: '👩‍🍳', title: 'Recettes favorites', description: 'Les ingrédients, les étapes et la photo des plats préférés.',
-        fields: [
-          { key: 'name', label: 'Nom de la recette', type: 'text', required: true, max: 100 },
-          { key: 'ingredients', label: 'Ingrédients', type: 'textarea', required: true, max: 2000 },
-          { key: 'steps', label: 'Étapes', type: 'textarea', required: true, max: 3000 },
-          { key: 'photo', label: 'Photo', type: 'file' },
-        ],
-      },
       birthdays: {
         icon: '🎂', title: 'Anniversaires et cadeaux', description: 'Les dates, les idées et les cadeaux déjà achetés.',
         fields: [
@@ -513,7 +505,11 @@
         ],
       },
     };
-    const FAMILY_HUB_ORDER = ['maintenance', 'bills', 'contacts', 'recipes', 'birthdays', 'health'];
+    const FAMILY_HUB_ORDER = ['maintenance', 'bills', 'contacts', 'birthdays', 'health'];
+    const FAMILY_HUB_GROUPS = [
+      { id: 'maison', label: '🏠 Maison', keys: ['maintenance', 'bills'] },
+      { id: 'famille', label: '👥 Famille', keys: ['contacts', 'birthdays', 'health'] },
+    ];
 
     function emptyFamilyHub() {
       return Object.fromEntries(FAMILY_HUB_ORDER.map((key) => [key, []]));
@@ -547,6 +543,49 @@
         normalized[key] = list.slice(0, 100).map((raw, index) => normalizeFamilyEntry(key, raw, index)).filter(Boolean);
       });
       return normalized;
+    }
+    function dishIngredients(value) {
+      const list = Array.isArray(value) ? value : String(value || '').split(/[,;\n]/);
+      return [...new Set(list.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 25);
+    }
+    function normalizeDishes(parsed) {
+      const source = Array.isArray(parsed?.dishes) ? parsed.dishes : [];
+      const dishes = [];
+      source.forEach((raw, index) => {
+        if (!raw || typeof raw !== 'object') return;
+        const name = String(raw.name || '').trim().slice(0, 100);
+        if (!name) return;
+        dishes.push({
+          id: String(raw.id || `dish-${index + 1}`).slice(0, 100),
+          name,
+          ingredients: dishIngredients(raw.ingredients),
+          steps: String(raw.steps || '').slice(0, 3000),
+          photo: normalizeFamilyPhoto(raw.photo),
+        });
+      });
+      const recipes = parsed?.familyHub && Array.isArray(parsed.familyHub.recipes) ? parsed.familyHub.recipes : [];
+      recipes.forEach((raw, index) => {
+        if (!raw || typeof raw !== 'object') return;
+        const name = String(raw.name || '').trim().slice(0, 100);
+        if (!name) return;
+        const recipeId = `recipe-${String(raw.id || index + 1)}`.slice(0, 100);
+        const key = name.toLowerCase();
+        const dish = dishes.find((item) => item.id === recipeId || item.name.toLowerCase() === key);
+        if (dish) {
+          dish.ingredients = [...new Set([...dish.ingredients, ...dishIngredients(raw.ingredients)])].slice(0, 25);
+          if (!dish.steps && raw.steps) dish.steps = String(raw.steps).slice(0, 3000);
+          if (!dish.photo) dish.photo = normalizeFamilyPhoto(raw.photo);
+          return;
+        }
+        dishes.push({
+          id: recipeId,
+          name,
+          ingredients: dishIngredients(raw.ingredients),
+          steps: String(raw.steps || '').slice(0, 3000),
+          photo: normalizeFamilyPhoto(raw.photo),
+        });
+      });
+      return dishes.slice(0, 100);
     }
     function familyHubList(key) {
       if (!state.familyHub || typeof state.familyHub !== 'object' || Array.isArray(state.familyHub)) state.familyHub = emptyFamilyHub();
@@ -645,13 +684,15 @@
     function renderFamilyHub() {
       const root = document.getElementById('tab-family');
       if (!root) return;
+      const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab) || FAMILY_HUB_GROUPS[0];
       root.innerHTML = `
         <div class="panel-card family-intro p-4">
           <h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2>
-          <p class="family-description">Six carnets pour garder la maison et la vie de famille au même endroit. Tout est enregistré automatiquement sur cette tablette, même sans Internet.</p>
+          <p class="family-description">Les carnets de la maison et de la famille, rangés en deux espaces. Tout est enregistré automatiquement sur cette tablette, même sans Internet.</p>
         </div>
+        <div class="fin-nav family-hub-nav" role="tablist">${FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" class="fin-nav-btn${familyHubTab === item.id ? ' fin-active' : ''}">${item.label}</button>`).join('')}</div>
         <div class="family-grid">
-          ${FAMILY_HUB_ORDER.map((key) => {
+          ${group.keys.map((key) => {
             const config = FAMILY_HUB_MODULES[key];
             const entries = familyHubList(key);
             return `<section class="panel-card family-card p-4">
@@ -660,12 +701,7 @@
               <div class="family-list">${entries.length ? entries.map((entry) => familyEntryHtml(key, entry)).join('') : '<p class="family-empty">Aucun élément pour le moment.</p>'}</div>
             </section>`;
           }).join('')}
-        </div>
-        <section class="panel-card family-planning p-4">
-          <h2 class="family-card-title">🖨 Planning imprimable</h2>
-          <p class="family-description">Les tâches, les repas et les rendez-vous du jour sur une page à afficher sur le frigo.</p>
-          <div class="family-planning-controls"><input id="family-planning-date" type="date" value="${escapeHtml(familyPlanningDate)}" class="family-input" aria-label="Date du planning" /><button type="button" class="family-small-button" data-family-print>🖨 Imprimer le planning</button></div>
-        </section>`;
+        </div>`;
     }
     function updateFamilyPhotoPreview() {
       const box = document.getElementById('family-entry-photo-preview');
@@ -693,44 +729,13 @@
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       familyEditorPhoto = '';
     }
-    function familyPlanningTaskDone(task, iso) {
-      return isTaskRecurring(task) ? isOccurrenceDone(task, iso) : Boolean(task.done);
-    }
-    function buildFamilyPlanningHtml(iso = todayISO()) {
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? String(iso) : todayISO();
-      const parsed = parseISODateLocal(date);
-      const dayIdx = parsed.getDay() === 0 ? 6 : parsed.getDay() - 1;
-      const dateLabel = parsed.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter((task) => task && isTaskScheduledToday(task, dayIdx, date));
-      const meals = Array.isArray(state.meals) ? state.meals : [];
-      const meal = meals.find((item) => item.day === DAYS_FULL[dayIdx]) || {};
-      const events = (Array.isArray(state.agenda) ? state.agenda : []).filter((event) => event && matchesAgendaOnDate(event, date)).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
-      const health = familyHubList('health').filter((entry) => entry.date === date);
-      const section = (title, rows, empty) => `<section class="print-section"><h2>${title}</h2>${rows.length ? `<div class="print-list">${rows.join('')}</div>` : `<p class="print-empty">${empty}</p>`}</section>`;
-      const taskRows = tasks.map((task) => `<div class="print-item"><span>${familyPlanningTaskDone(task, date) ? '☑' : '☐'}</span> ${escapeHtml(task.title)}${task.owner ? ` <span class="print-muted">(${escapeHtml(task.owner)})</span>` : ''}</div>`);
-      const mealRows = [
-        `<div class="print-item"><strong>Déjeuner :</strong> ${escapeHtml(meal.lunch || 'Non prévu')}</div>`,
-        `<div class="print-item"><strong>Dîner :</strong> ${escapeHtml(meal.dinner || 'Non prévu')}</div>`,
-      ];
-      const eventRows = events.map((event) => `<div class="print-item"><strong>${escapeHtml(event.time || 'Journée')}</strong> ${escapeHtml(event.title)}${event.who ? ` <span class="print-muted">(${escapeHtml(event.who)})</span>` : ''}</div>`);
-      const healthRows = health.map((entry) => `<div class="print-item"><strong>${escapeHtml(entry.time || 'Journée')}</strong> ${escapeHtml(entry.name)} <span class="print-muted">(${escapeHtml(entry.person)}${entry.contact ? ` • ${escapeHtml(entry.contact)}` : ''})</span></div>`);
-      return `<div class="print-header"><h1>Planning de la maison</h1><div class="print-date">${escapeHtml(dateLabel)}</div></div><div class="print-grid">${section('✅ Tâches', taskRows, 'Aucune tâche prévue.')}${section('🍽 Repas', mealRows, 'Repas non renseignés.')}${section('📅 Rendez-vous', eventRows, 'Aucun rendez-vous.')}${section('🩺 Santé', healthRows, 'Aucun rendez-vous santé.')}</div>`;
-    }
-    function printFamilyPlanning() {
-      const input = document.getElementById('family-planning-date');
-      if (input?.value) familyPlanningDate = input.value;
-      const sheet = document.getElementById('family-print-sheet');
-      if (!sheet) return;
-      sheet.innerHTML = buildFamilyPlanningHtml(familyPlanningDate);
-      window.print();
-    }
-
     let familyEditorPhoto = '';
-    let familyPlanningDate = todayISO();
+    let familyHubTab = 'maison';
 
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.familyHubTab) { familyHubTab = button.dataset.familyHubTab; renderFamilyHub(); return; }
       if (button.dataset.familyAdd) { openFamilyEditor(button.dataset.familyAdd); return; }
       if (button.dataset.familyEdit) { openFamilyEditor(button.dataset.familyEdit, button.dataset.familyId || ''); return; }
       if (button.dataset.familyDelete) {
@@ -745,10 +750,6 @@
         if (toggleFamilyFlag(button.dataset.familyModule, button.dataset.familyId, button.dataset.familyToggle)) { saveState(); renderFamilyHub(); }
         return;
       }
-      if (button.dataset.familyPrint !== undefined) printFamilyPlanning();
-    });
-    document.getElementById('tab-family')?.addEventListener('change', (event) => {
-      if (event.target.id === 'family-planning-date') familyPlanningDate = event.target.value || todayISO();
     });
     document.getElementById('family-entry-cancel')?.addEventListener('click', closeFamilyEditor);
     document.getElementById('family-entry-close')?.addEventListener('click', closeFamilyEditor);
@@ -791,7 +792,7 @@
       mealsNext: [], mealsWeek: '', aisles: {},
       stock: [],
       products: {},
-      familyHub: { maintenance: [], bills: [], contacts: [], recipes: [], birthdays: [], health: [] },
+      familyHub: { maintenance: [], bills: [], contacts: [], birthdays: [], health: [] },
       mealTip: 'Prévoir d’allumer le four à 19h15',
       missionIndex: 0,
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
@@ -799,6 +800,7 @@
       customMissions: [],
       dog: { lastWalkAt: null, lastBy: null },
       customMembers: [],
+      profileNames: {},
       lastTaskDate: todayISO(),
       history: {},
       lastBilanNudge: '',
@@ -1067,6 +1069,7 @@
         lastTaskDate: parsed.lastTaskDate || isoToday,
         tasks: normalizedTasks,
         familyHub: normalizeFamilyHub(parsed.familyHub),
+        dishes: normalizeDishes(parsed),
         history: (parsed.history && typeof parsed.history === 'object' && !Array.isArray(parsed.history)) ? parsed.history : {},
         missions: normalizeMissions(parsed),
         parentPin: /^\d{4}$/.test(String(parsed.parentPin || '')) ? String(parsed.parentPin) : undefined,
@@ -1084,6 +1087,7 @@
         budget: normalizeBudget(parsed.budget, isoToday),
         accentColor: ['teal', 'rose', 'amber'].includes(parsed.accentColor) ? parsed.accentColor : 'teal',
         customMembers: normalizeCustomMembers(parsed.customMembers),
+        profileNames: normalizeProfileNames(parsed.profileNames),
         notes: typeof parsed.notes === 'string' ? parsed.notes : '',
         noteList: (() => {
           const list = normalizeNoteList(parsed.noteList);
@@ -1409,6 +1413,23 @@
     function customNames() { return customMembers().map((m) => m.name); }
     function isCustomMember(name) { return customMembers().some((m) => m.name === name); }
     function memberColor(name) { const m = customMembers().find((x) => x.name === name); return m ? m.color : null; }
+    function profileLabel(name) {
+      const key = String(name || '');
+      return state?.profileNames?.[key] || key;
+    }
+    function renameFixedOwner(key, value) {
+      if (!['Papa', 'Maman', 'Hugo'].includes(key)) return false;
+      const name = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (!name) { showToast('Donne un prénom'); return false; }
+      const previous = profileLabel(key);
+      const labels = FIXED_OWNERS.filter((owner) => owner !== key).map((owner) => profileLabel(owner)).concat(customNames());
+      if (labels.some((label) => String(label).toLowerCase() === name.toLowerCase())) { showToast('Ce nom existe déjà'); return false; }
+      if (!state.profileNames || typeof state.profileNames !== 'object') state.profileNames = {};
+      state.profileNames[key] = name;
+      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll();
+      showToast(`✓ ${previous} est maintenant affiché comme ${name}`);
+      return true;
+    }
     function ownerNames() { return [...FIXED_OWNERS, ...customNames()]; }
     function selectOwnerNames() { return ['Famille', 'Papa', 'Maman', 'Hugo', ...customNames()]; }
     function badgeClass(name) {
@@ -1422,6 +1443,15 @@
     function pillStyle(name) { const c = memberColor(name); return c ? `background:${c}26;color:${c};` : ''; }
     function barClass(name) { return { Papa: 'bg-blue-600', Maman: 'bg-pink-600', Hugo: 'bg-amber-500', Famille: 'bg-teal-600' }[name] || ''; }
     function barStyleInline(name) { const c = memberColor(name); return c ? `background:${c};` : ''; }
+    function normalizeProfileNames(input) {
+      const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+      const output = {};
+      ['Papa', 'Maman', 'Hugo'].forEach((key) => {
+        const value = String(source[key] || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+        if (value) output[key] = value;
+      });
+      return output;
+    }
     function normalizeCustomMembers(list) {
       if (!Array.isArray(list)) return [];
       const seen = new Set(['papa', 'maman', 'hugo', 'famille']);
@@ -1685,7 +1715,7 @@
         html += `<div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2"><div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Par personne</div>` +
           Object.keys(rep.people).filter((k) => rep.people[k].p > 0).map((k) => {
             const v = rep.people[k];
-            return `<div class="flex items-center gap-2"><span class="w-20 text-sm font-bold text-white">${escapeHtml(k)}</span><div class="flex-1 h-3 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${barClass(k)}" style="width:${pct(v.d, v.p)}%;${barStyleInline(k)}"></div></div><span class="w-24 text-right text-sm tabular-nums text-slate-200">${v.d} / ${v.p} • ${pct(v.d, v.p)} %</span></div>`;
+            return `<div class="flex items-center gap-2"><span class="w-20 text-sm font-bold text-white">${escapeHtml(profileLabel(k))}</span><div class="flex-1 h-3 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${barClass(k)}" style="width:${pct(v.d, v.p)}%;${barStyleInline(k)}"></div></div><span class="w-24 text-right text-sm tabular-nums text-slate-200">${v.d} / ${v.p} • ${pct(v.d, v.p)} %</span></div>`;
           }).join('') + `</div>`;
         if (rep.topMissed.length) {
           html += `<div class="rounded-xl bg-white/[0.03] border border-white/10 p-3"><div class="text-xs font-extrabold uppercase tracking-wider text-rose-300 mb-2">À améliorer : tâches les plus oubliées</div><ul class="space-y-1">` +
@@ -2025,12 +2055,13 @@
       const t = state.tasks.find(x => x.id === reassignTaskId); if (!t) return;
       const iso = todayISO(); const eff = getEffectiveTaskOwner(t, iso); const base = t.owner || 'Famille';
       document.getElementById('ra-task').textContent = t.title;
-      document.getElementById('ra-owners').innerHTML = ownerNames().map((o) => `<button type="button" data-ra-owner="${escapeHtml(o)}" class="min-h-[54px] rounded-xl font-extrabold text-base cursor-pointer border-2 ${o === eff ? 'border-amber-300 ring-2 ring-white/60' : 'border-transparent'} ${badgeClass(o)}" style="${badgeStyle(o)}">${escapeHtml(o)}${o === eff ? ' ✓' : ''}</button>`).join('');
+      document.getElementById('ra-owners').innerHTML = ownerNames().map((o) => `<button type="button" data-ra-owner="${escapeHtml(o)}" class="min-h-[54px] rounded-xl font-extrabold text-base cursor-pointer border-2 ${o === eff ? 'border-amber-300 ring-2 ring-white/60' : 'border-transparent'} ${badgeClass(o)}" style="${badgeStyle(o)}">${escapeHtml(profileLabel(o))}${o === eff ? ' ✓' : ''}</button>`).join('');
       const overridden = Boolean(t.ownerOverrides && t.ownerOverrides[iso]);
       const recurringTask = isTaskRecurring(t);
-      document.getElementById('ra-note').textContent = recurringTask ? `Valable uniquement aujourd’hui : la récurrence et le responsable habituel (${base}) ne changent pas.` : `Cette tâche ne revient pas : le responsable change définitivement (actuellement ${base}).`;
+      document.getElementById('ra-note').textContent = recurringTask ? `Valable uniquement aujourd’hui : la récurrence et le responsable habituel (${profileLabel(base)}) ne changent pas.` : `Cette tâche ne revient pas : le responsable change définitivement (actuellement ${profileLabel(base)}).`;
       const rb = document.getElementById('ra-reset');
-      rb.classList.toggle('hidden', !recurringTask || !overridden); rb.textContent = `↩ Revenir à ${base}`; rb.dataset.raOwner = base;
+      rb.classList.toggle('hidden', !recurringTask || !overridden); rb.textContent = `↩ Revenir à ${profileLabel(base)}`; rb.dataset.raOwner = base;
+      refreshProfileLabels();
     }
     function reassignTaskToday(taskId, newOwner) {
       const t = state.tasks.find(x => x.id === taskId); if (!t || !ownerNames().includes(newOwner)) return;
@@ -2048,7 +2079,7 @@
         if (hadHugo && !isHugoInvolved(t) && t.hugoRoutineId) { state.hugo.routines = state.hugo.routines.filter(r => r.id !== t.hugoRoutineId); delete t.hugoRoutineId; }
         syncHugoTasksBidirectional('tasks');
         saveState(); closeReassign(); renderAll();
-        showToast(`↔ « ${t.title} » : ${newOwner}`);
+        showToast(`↔ « ${t.title} » : ${profileLabel(newOwner)}`);
         return;
       }
       const hadStars = (t.done && before === 'Hugo' && isHugoInvolved(t)) ? getHugoTaskStars(t) : 0;
@@ -2061,7 +2092,7 @@
       if (newStars !== hadStars) addHugoStars(newStars - hadStars, 0, 0, 0);
       syncHugoTasksBidirectional('tasks');
       saveState(); closeReassign(); renderAll();
-      showToast(`↔ « ${t.title} » : ${newOwner} aujourd’hui`);
+      showToast(`↔ « ${t.title} » : ${profileLabel(newOwner)} aujourd’hui`);
     }
     document.getElementById('reassign-modal').addEventListener('click', (e) => {
       if (e.target.id === 'reassign-modal' || e.target.closest('#ra-close')) { closeReassign(); return; }
@@ -2427,7 +2458,7 @@
       const persons = ['Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
       persons.forEach((who) => {
         const plafond = Number((budget.plafondsPersonnels || {})[who]) || 0;
-        check(`perso:${who}`, budgetAlertLevelFor(plafond, budgetPersonnelTotal(budget, who, monthKey)), who, budgetPersonnelTotal(budget, who, monthKey), plafond);
+        check(`perso:${who}`, budgetAlertLevelFor(plafond, budgetPersonnelTotal(budget, who, monthKey)), profileLabel(who), budgetPersonnelTotal(budget, who, monthKey), plafond);
       });
     }
     // ---------- Budget v2 : individualisation, filtres, mois, CSV ----------
@@ -2516,9 +2547,9 @@
         lines.push(`- ${c.label} : ${fmtEUR(spent)} (${budgetPct(spent, variables)} %)`);
       });
       lines.push('Par personne :');
-      owners.forEach((who) => lines.push(`- ${who} : ${fmtEUR(budgetPersonnelTotal(budget, who, monthKey))}`));
+      owners.forEach((who) => lines.push(`- ${profileLabel(who)} : ${fmtEUR(budgetPersonnelTotal(budget, who, monthKey))}`));
       lines.push(`Abonnements (${(budget.abonnements || []).length}) : ${fmtEUR(fixes)}/mois`);
-      (budget.abonnements || []).forEach((s) => lines.push(`- ${s.nom} : ${fmtEUR(s.montant)} (${s.qui || 'Famille'})`));
+      (budget.abonnements || []).forEach((s) => lines.push(`- ${s.nom} : ${fmtEUR(s.montant)} (${profileLabel(s.qui || 'Famille')})`));
       lines.push(`Épargne globale : ${fmtEUR(savings.epargne)} / ${fmtEUR(savings.cible)} (${savings.pct} %)`);
       const alerts = budgetAlerts(budget, monthKey, owners);
       lines.push(alerts.length ? `Alertes : ${alerts.length}` : 'Alertes : aucune');
@@ -2565,7 +2596,7 @@
       const whoSel = document.getElementById('budget-edit-who');
       if (whoSel) {
         const owners = ['Papa', 'Maman', 'Famille', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
-        whoSel.innerHTML = owners.map((o) => `<option value="${escapeHtml(o)}" ${o === d.qui ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+        whoSel.innerHTML = owners.map((o) => `<option value="${escapeHtml(o)}" ${o === d.qui ? 'selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('');
       }
       const m = document.getElementById('budget-edit-modal');
       if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
@@ -2586,7 +2617,7 @@
       const whoSel = document.getElementById('budget-sub-edit-who');
       if (whoSel) {
         const owners = ['Famille', 'Papa', 'Maman', ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
-        whoSel.innerHTML = owners.map((o) => `<option value="${escapeHtml(o)}" ${o === (s.qui || 'Famille') ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+        whoSel.innerHTML = owners.map((o) => `<option value="${escapeHtml(o)}" ${o === (s.qui || 'Famille') ? 'selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('');
       }
       const m = document.getElementById('budget-sub-edit-modal');
       if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
@@ -2632,13 +2663,13 @@
         <button type="button" data-budget-shift="${key}" data-delta="1" aria-label="Page suivante" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">›</button>
       </div>`;
       const catOptions = (selected) => cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
-      const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
+      const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('');
       const typeBadge = (t) => t === 'personnelle' ? budgetStatusBadge('warn', '👤 perso') : budgetStatusBadge('ok', '🏠 famille');
       const kpiCard = (label, value, gold) => `<div class="fin-card"><div class="fin-kpi-label">${label}</div><div class="fin-kpi-value${gold ? ' fin-gold' : ''}">${value}</div></div>`;
       const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr>
             <td class="fin-muted" style="white-space:nowrap">${escapeHtml(String(d.date).split('-').reverse().join('/'))}</td>
             <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}</td>
-            <td>${escapeHtml(d.qui)}</td>
+            <td>${escapeHtml(profileLabel(d.qui))}</td>
             <td>${typeBadge(d.type)}</td>
             <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</td>
             ${withActions ? `<td><span class="flex gap-1">
@@ -2650,7 +2681,7 @@
             <td>${escapeHtml(s.nom)}</td>
             <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(s.montant)}/mois</td>
             <td>${typeBadge(s.type)}</td>
-            <td>${escapeHtml(s.qui || 'Famille')}</td>
+            <td>${escapeHtml(profileLabel(s.qui || 'Famille'))}</td>
             <td><span class="flex gap-1">
               <button type="button" data-budget-edit-sub="${escapeHtml(s.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
               <button type="button" data-budget-del-sub="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
@@ -2664,7 +2695,7 @@
       const personRows = owners.map((who) => {
         const spent = budgetPersonnelTotal(budget, who, monthKey);
         const pct = budgetPct(spent, variables);
-        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(who)}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
+        return `<div class="py-1"><div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-200">${escapeHtml(profileLabel(who))}</span><span class="fin-muted text-xs">${fmtEUR(spent)} · ${pct} %</span></div><div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full bg-amber-500" style="width:${pct}%"></div></div></div>`;
       }).join('');
       const plafondsHtml = catsPage.items.map((c) => {
         const plafond = Number((budget.plafonds || {})[c.id]) || 0;
@@ -2690,7 +2721,7 @@
         const over = budgetPersonalOverspend(budget, who, monthKey);
         return `<div class="py-1.5 border-b border-white/[0.06] last:border-0">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-bold text-white">${escapeHtml(who)}</span>
+            <span class="text-sm font-bold text-white">${escapeHtml(profileLabel(who))}</span>
             <span class="text-xs ${over ? 'text-rose-300' : 'fin-muted'}">${fmtEUR(spent)}${plafond > 0 ? ` / ${fmtEUR(plafond)}` : ''}</span>
           </div>
           ${plafond > 0 ? `<div class="h-2 w-full overflow-hidden rounded-full bg-white/10 mt-1"><div class="h-2 rounded-full ${over ? 'bg-rose-500' : 'bg-teal-500'}" style="width:${pct}%"></div></div>` : ''}
@@ -2753,7 +2784,7 @@
               </select>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <select id="budget-sub-who" aria-label="Qui" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${['Famille', ...owners].map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}</select>
+              <select id="budget-sub-who" aria-label="Qui" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white">${['Famille', ...owners].map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(profileLabel(o))}</option>`).join('')}</select>
               <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Ajouter</button>
             </div>
           </form>`;
@@ -2769,7 +2800,7 @@
         <div><div class="fin-kpi-label">Plus cher</div><div class="text-sm font-extrabold text-white">${escapeHtml(maxMonth.label)} ${fmtEUR(maxMonth.total)}</div></div>
         <div><div class="fin-kpi-label">Dépenses</div><div class="text-sm font-extrabold text-white">${monthExpAll.length}</div></div>
       </div>`;
-      const recentRows = recentExp.length ? recentExp.map((d) => `<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-xs text-slate-200">${escapeHtml(budgetCatLabel(budget, d.categorie))} · ${escapeHtml(d.qui)}</span><span class="fin-gold text-xs" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</span></div>`).join('') : '<p class="fin-muted text-xs">Aucune dépense ce mois-ci.</p>';
+      const recentRows = recentExp.length ? recentExp.map((d) => `<div class="flex items-center justify-between gap-2 py-0.5"><span class="text-xs text-slate-200">${escapeHtml(budgetCatLabel(budget, d.categorie))} · ${escapeHtml(profileLabel(d.qui))}</span><span class="fin-gold text-xs" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</span></div>`).join('') : '<p class="fin-muted text-xs">Aucune dépense ce mois-ci.</p>';
       const overviewPage = `
         <div class="fin-overview">
           <div class="fin-root">
@@ -2817,7 +2848,7 @@
           <div class="grid grid-cols-2 gap-2" style="margin-bottom:10px">
             <select data-budget-filter-qui aria-label="Filtrer par personne" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
               <option value="all">Toutes les personnes</option>
-              ${owners.map((o) => `<option value="${escapeHtml(o)}"${o === budgetFilterQui ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+              ${owners.map((o) => `<option value="${escapeHtml(o)}"${o === budgetFilterQui ? ' selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('')}
             </select>
             <select data-budget-filter-cat aria-label="Filtrer par catégorie" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
               <option value="all">Toutes les catégories</option>
@@ -3142,6 +3173,7 @@
       if (state.activeTab === 'budget') renderBudget();
       if (state.activeTab === 'settings') renderSettingsTabs();
       if (state.activeTab === 'family') renderFamilyHub();
+      refreshProfileLabels();
     }
 
     function matchesAgendaOnDate(ev, isoDate) {
@@ -3218,14 +3250,14 @@
       document.getElementById('tomorrow-date').textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
       const lines = state.agenda.filter((e) => matchesAgendaOnDate(e, iso))
         .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-        .map((e) => `📅 <strong>${escapeHtml(e.time || '--:--')}</strong> ${escapeHtml(e.title)} <span class="text-slate-400">(${escapeHtml(e.who || 'Famille')})</span>`);
+        .map((e) => `📅 <strong>${escapeHtml(e.time || '--:--')}</strong> ${escapeHtml(e.title)} <span class="text-slate-400">(${escapeHtml(profileLabel(e.who || 'Famille'))})</span>`);
       // Seulement ce qui sort de l'ordinaire : les tâches de tous les jours sont déjà connues
       state.tasks.filter((t) => {
         if (isTaskSuspendedOnDate(t, iso)) return false;
         if (!isTaskRecurring(t)) return !t.done && getTaskTargetDate(t) === iso;
         if (t.recurrence === 'daily' || (t.recurrence === 'weekdays_custom' && (t.days || []).length === 7)) return false;
         return matchesRecurrenceOnDate(t, iso);
-      }).forEach((t) => lines.push(`✓ ${escapeHtml(t.title)} <span class="text-slate-400">(${escapeHtml(getEffectiveTaskOwner(t, iso))})</span>`));
+      }).forEach((t) => lines.push(`✓ ${escapeHtml(t.title)} <span class="text-slate-400">(${escapeHtml(profileLabel(getEffectiveTaskOwner(t, iso)))})</span>`));
       const meal = (todayDayIndex() === 6 ? state.mealsNext?.[0] : state.meals[todayDayIndex() + 1]) || {};
       const real = (v) => v && !['Déjeuner maison', 'Soupe & tartines'].includes(v.trim()) ? v.trim() : '';
       const meals = [real(meal.lunch) && `midi : ${escapeHtml(real(meal.lunch))}`, real(meal.dinner) && `soir : ${escapeHtml(real(meal.dinner))}`].filter(Boolean);
@@ -3352,7 +3384,7 @@
             advBadge.className = 'inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold shrink-0 cursor-pointer';
             const planned = advWeek ? ` · pour le ${advWeek.iso.split('-').reverse().join('/')}` : '';
             advBadge.textContent = '⏩';
-            advBadge.title = `Fait en avance par ${adv.by}${planned}`;
+            advBadge.title = `Fait en avance par ${profileLabel(adv.by)}${planned}`;
             left.appendChild(advBadge);
           }
         }
@@ -3360,7 +3392,7 @@
         { badge.type = 'button'; badge.title = recurring ? 'Réattribuer pour aujourd’hui' : 'Changer le responsable'; badge.addEventListener('click', () => openReassign(t.id)); }
         badge.className = `w-fit inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[13px] leading-tight font-bold shrink-0 cursor-pointer min-h-[32px] ${overriddenToday ? 'ring-2 ring-amber-300' : ''} ${badgeClass(effOwner)}`;
         badge.style.cssText = badgeStyle(effOwner);
-        badge.textContent = recurring ? `${effOwner}*` : effOwner;
+        badge.textContent = recurring ? `${profileLabel(effOwner)}*` : profileLabel(effOwner);
         left.append(chk, badge);
         if (overdue) {
           const lateBadge = document.createElement('span');
@@ -3439,7 +3471,7 @@
       const ssAgendaEl = document.getElementById('ss-next-agenda');
       if (ssAgendaEl) {
         ssAgendaEl.innerHTML = todayEvs.length
-          ? todayEvs.slice(0, 3).map(ev => `<div class="truncate">${escapeHtml(ev.time || '--:--')} • ${escapeHtml(ev.title)} (${escapeHtml(ev.who || 'Famille')})</div>`).join('')
+          ? todayEvs.slice(0, 3).map(ev => `<div class="truncate">${escapeHtml(ev.time || '--:--')} • ${escapeHtml(ev.title)} (${escapeHtml(profileLabel(ev.who || 'Famille'))})</div>`).join('')
           : 'Aucun RDV aujourd’hui';
       }
 
@@ -3460,7 +3492,7 @@
         const pill = document.createElement('span');
         pill.className = `px-1.5 py-0.5 rounded text-[12px] font-bold ${badgeClass(e.who || 'Famille')}`;
         pill.style.cssText = badgeStyle(e.who || 'Famille');
-        pill.textContent = e.who || 'Famille';
+        pill.textContent = profileLabel(e.who || 'Famille');
         const rm = document.createElement('button');
         rm.type = 'button';
         rm.className = 'text-slate-500 hover:text-rose-400 text-xs cursor-pointer';
@@ -3622,7 +3654,7 @@
               <span class="text-sm font-extrabold text-white truncate">${escapeHtml(ev.title)}</span>
               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-extrabold border ${catInfo.cls}">${escapeHtml(catInfo.badge)}</span>
             </div>
-            <div class="text-[13px] font-bold text-slate-400 mt-0.5">${escapeHtml(iso.split('-').reverse().join('/'))} • ${escapeHtml(ev.time || '--:--')} • ${escapeHtml(ev.who)}${ev.recurrence && ev.recurrence !== 'once' ? ' • ' + escapeHtml((ev.recurrence === 'weekly' ? 'Toutes les semaines' : ev.recurrence === 'biweekly' ? 'Toutes les 2 semaines' : 'Tous les mois')) : ''}</div>
+            <div class="text-[13px] font-bold text-slate-400 mt-0.5">${escapeHtml(iso.split('-').reverse().join('/'))} • ${escapeHtml(ev.time || '--:--')} • ${escapeHtml(profileLabel(ev.who))}${ev.recurrence && ev.recurrence !== 'once' ? ' • ' + escapeHtml((ev.recurrence === 'weekly' ? 'Toutes les semaines' : ev.recurrence === 'biweekly' ? 'Toutes les 2 semaines' : 'Tous les mois')) : ''}</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-edit-agenda="${ev.id}" class="min-h-[32px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-300 cursor-pointer">Modifier</button>
@@ -4820,10 +4852,10 @@
           schedText = document.getElementById('tp-month-last')?.checked ? 'Le dernier jour du mois' : (md >= 29 ? `Le ${md} du mois (ou le dernier jour)` : `Le ${md} du mois`);
         }
       }
-      const rotText = (tpMode === 'rec' && tpRotationEnabled && tpRotationOwners.length) ? ` • 🔄 ${tpRotationOwners.join('→')}` : '';
+      const rotText = (tpMode === 'rec' && tpRotationEnabled && tpRotationOwners.length) ? ` • 🔄 ${tpRotationOwners.map((person) => profileLabel(person)).join('→')}` : '';
       const suspText = tpSuspendEnabled ? ' • ⏸ Suspendue' : '';
       const sumEl = document.getElementById('tp-summary-text');
-      if (sumEl) sumEl.textContent = `${schedText} • ${momentLabel} • ${owner}${starBonus}${rotText}${suspText}`;
+      if (sumEl) sumEl.textContent = `${schedText} • ${momentLabel} • ${profileLabel(owner)}${starBonus}${rotText}${suspText}`;
     }
 
     function renderTaskPlannerSubUI() {
@@ -4878,7 +4910,7 @@
         tpRotationOwners.forEach((person, idx) => {
           const pill = document.createElement('span');
           pill.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-xs font-extrabold text-white';
-          pill.innerHTML = `${idx + 1}. ${escapeHtml(person)} ${tpRotationOwners.length > 1 ? `<button type="button" data-rot-rm="${idx}" class="text-rose-300 hover:text-rose-200 ml-1 cursor-pointer">✕</button>` : ''}`;
+          pill.innerHTML = `${idx + 1}. ${escapeHtml(profileLabel(person))} ${tpRotationOwners.length > 1 ? `<button type="button" data-rot-rm="${idx}" class="text-rose-300 hover:text-rose-200 ml-1 cursor-pointer">✕</button>` : ''}`;
           rotOrderEl.appendChild(pill);
         });
         rotOrderEl.querySelectorAll('[data-rot-rm]').forEach((b) => {
@@ -4893,7 +4925,7 @@
       }
       if (rotStartSel) {
         const prevVal = Number(rotStartSel.value) || 0;
-        rotStartSel.innerHTML = tpRotationOwners.map((person, idx) => `<option value="${idx}">${idx + 1}er : ${escapeHtml(person)}</option>`).join('');
+        rotStartSel.innerHTML = tpRotationOwners.map((person, idx) => `<option value="${idx}">${idx + 1}er : ${escapeHtml(profileLabel(person))}</option>`).join('');
         rotStartSel.value = String(Math.min(prevVal, Math.max(0, tpRotationOwners.length - 1)));
       }
 
@@ -4908,6 +4940,7 @@
       syncOwnerAndMomentPills();
       syncMoreOptionsUI();
       updateTaskPlannerSummary();
+      refreshProfileLabels();
     }
 
     function splitTask(taskId, title1, title2) {
@@ -5038,7 +5071,7 @@
       dPlus7.setDate(dPlus7.getDate() + 7);
       const isoPlus7 = new Date(dPlus7.getTime() - dPlus7.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       document.getElementById('ts-task-id').value = task.id;
-      document.getElementById('ts-task-name').textContent = `${task.title} (${task.owner || 'Famille'})`;
+      document.getElementById('ts-task-name').textContent = `${task.title} (${profileLabel(task.owner || 'Famille')})`;
       document.getElementById('ts-from').value = task.suspendFrom || isoToday;
       document.getElementById('ts-return').value = task.suspendReturnDate || isoPlus7;
       const modal = document.getElementById('task-suspend-modal');
@@ -5174,7 +5207,7 @@
         const ownerBadge = document.createElement('span');
         ownerBadge.className = `px-2 py-0.5 rounded text-[13px] font-bold ${badgeClass(effOwner)}`;
         ownerBadge.style.cssText = badgeStyle(effOwner);
-        ownerBadge.textContent = effOwner;
+        ownerBadge.textContent = profileLabel(effOwner);
         const titleSpan = document.createElement('span');
         titleSpan.className = `text-sm font-extrabold ${t.done ? 'line-through text-slate-400' : 'text-white'}`;
         titleSpan.textContent = t.title;
@@ -5182,7 +5215,7 @@
         if (t.ownerOverrides && t.ownerOverrides[isoToday]) {
           const ovPill = document.createElement('span');
           ovPill.className = 'px-2 py-0.5 rounded-full text-[13px] font-extrabold bg-sky-500/20 text-sky-200 border border-sky-400/40';
-          ovPill.textContent = `↔ Aujourd’hui seulement (habituel : ${t.owner || 'Famille'})`;
+          ovPill.textContent = `↔ Aujourd’hui seulement (habituel : ${profileLabel(t.owner || 'Famille')})`;
           topLine.appendChild(ovPill);
         }
         if (effOwner === 'Hugo') {
@@ -5331,6 +5364,7 @@
       renderKidSpace();
       syncFamilyChallenge();
       syncUndoButton();
+      refreshProfileLabels();
     }
 
     // ---------- Veille ----------
@@ -5865,7 +5899,11 @@
     const byAisle = (a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)) || aisleOf(a.text) - aisleOf(b.text);
 
     // ---------- Bibliothèque de plats ----------
-    function dishList() { if (!Array.isArray(state.dishes)) state.dishes = []; return state.dishes; }
+    function dishList() {
+      if (!Array.isArray(state.dishes)) state.dishes = [];
+      state.dishes.forEach((dish) => { if (dish && !Array.isArray(dish.ingredients)) dish.ingredients = dishIngredients(dish.ingredients); });
+      return state.dishes;
+    }
     const plain = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').trim();
     const singular = (t) => plain(t).split(/\s+/).map((w) => w.replace(/(?<=..)[sx]$/, '')).join(' ');
     const findDish = (name) => dishList().find((d) => plain(d.name) === plain(name));
@@ -5879,8 +5917,8 @@
         return match && (!stockLimit(x) || stockLimit(x) >= today);
       });
     }
-    const dishMissing = (d) => d.ingredients.filter((i) => !stockFor(i).length);
-    const dishUrgent = (d) => { const soon = new Set(stockSoon()); return d.ingredients.filter((i) => stockFor(i).some((x) => soon.has(x))); };
+    const dishMissing = (d) => (Array.isArray(d.ingredients) ? d.ingredients : []).filter((i) => !stockFor(i).length);
+    const dishUrgent = (d) => { const soon = new Set(stockSoon()); return (Array.isArray(d.ingredients) ? d.ingredients : []).filter((i) => stockFor(i).some((x) => soon.has(x))); };
     function addMissingToGroceries(dish) {
       const toAdd = (dish.ingredients.length ? dishMissing(dish) : [dish.name])
         .filter((i) => !state.groceries.some((g) => !g.checked && singular(g.text) === singular(i)));
@@ -5891,19 +5929,27 @@
       showToast(`Ajouté aux courses : ${toAdd.join(', ')}`);
     }
     let editingDish = '';
+    let editingDishPhoto = '';
+    function updateDishPhotoPreview() {
+      const box = document.getElementById('dish-photo-preview');
+      if (!box) return;
+      box.innerHTML = editingDishPhoto ? `<img src="${escapeHtml(editingDishPhoto)}" alt="Aperçu de la recette" />` : '';
+      box.classList.toggle('hidden', !editingDishPhoto);
+    }
     function renderDishes() {
       const dishes = dishList().map((d) => ({ d, urgent: dishUrgent(d) }))
         .sort((a, b) => b.urgent.length - a.urgent.length || a.d.name.localeCompare(b.d.name, 'fr'));
       document.getElementById('dish-names').innerHTML = dishes.map(({ d }) => `<option value="${escapeHtml(d.name)}"></option>`).join('');
       const btn = 'min-h-[44px] px-2 rounded-lg bg-white/10 text-xs font-extrabold text-white cursor-pointer';
       const sel = 'min-h-[44px] px-1 rounded-lg bg-[#182428] border border-white/10 text-xs font-bold text-white';
-      document.getElementById('dish-list').innerHTML = dishes.length ? dishes.map(({ d, urgent }) => `
+      document.getElementById('dish-list').innerHTML = dishes.length ? dishes.map(({ d, urgent }) => {
+        const photo = d.photo ? `<img class="dish-photo" src="${escapeHtml(d.photo)}" alt="" />` : '';
+        const steps = d.steps ? `<details class="dish-recipe-details"><summary>Voir les étapes</summary><p>${escapeHtml(d.steps)}</p></details>` : '';
+        return `
         <div data-dish="${escapeHtml(d.id)}" class="rounded-2xl border p-2 space-y-1.5 ${urgent.length ? 'border-rose-400/50 bg-rose-950/20' : 'border-white/10 bg-white/[0.03]'}">
-          <div class="flex items-center justify-between gap-2">
-            <strong class="text-sm text-white">${escapeHtml(d.name)}</strong>
-            <span class="text-xs font-extrabold ${urgent.length ? 'text-rose-300' : 'text-teal-300'}">${urgent.length ? '⚠️ Utilise ce qui périme' : (d.ingredients.length && !dishMissing(d).length ? '✓ Tout est en stock' : '')}</span>
-          </div>
+          <div class="flex items-center gap-2">${photo}<div class="min-w-0"><strong class="text-sm text-white">${escapeHtml(d.name)}</strong><div class="text-xs font-extrabold ${urgent.length ? 'text-rose-300' : 'text-teal-300'}">${urgent.length ? '⚠️ Utilise ce qui périme' : (d.ingredients.length && !dishMissing(d).length ? '✓ Tout est en stock' : '')}</div></div></div>
           <div class="flex flex-wrap gap-1.5">${d.ingredients.map((i) => `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${stockFor(i).length ? 'bg-teal-500/20 text-teal-200' : 'bg-white/10 text-slate-300'}">${stockFor(i).length ? '✓ ' : ''}${escapeHtml(i)}</span>`).join('') || '<span class="text-xs text-slate-400">Sans ingrédients</span>'}</div>
+          ${steps}
           <div class="flex flex-wrap items-center gap-1.5">
             <select data-day aria-label="Jour" class="${sel}">${[state.meals, state.mealsNext].map((week, w) => `<optgroup label="${w ? 'Semaine prochaine' : 'Cette semaine'}">${week.map((m, i) => `<option value="${w}-${i}" ${!w && i === todayDayIndex() ? 'selected' : ''}>${escapeHtml(m.day)}${w ? ' +1' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
             <select data-slot aria-label="Repas" class="${sel}"><option value="dinner">Soir</option><option value="lunch">Midi</option></select>
@@ -5912,28 +5958,52 @@
             <button type="button" data-a="edit" class="${btn}" aria-label="Modifier">✎</button>
             <button type="button" data-a="del" class="${btn}" aria-label="Supprimer">✕</button>
           </div>
-        </div>`).join('') : '<div class="text-sm text-slate-400">Ajoute vos plats habituels : ils seront proposés dans le planning.</div>';
+        </div>`;
+      }).join('') : '<div class="text-sm text-slate-400">Ajoute vos plats habituels : ils seront proposés dans le planning.</div>';
     }
     (function setupDishes() {
       const form = document.getElementById('dish-form');
-      const name = document.getElementById('dish-name'); const ing = document.getElementById('dish-ingredients');
-      form.addEventListener('submit', (e) => {
+      const name = document.getElementById('dish-name');
+      const ing = document.getElementById('dish-ingredients');
+      const steps = document.getElementById('dish-steps');
+      const photoInput = document.getElementById('dish-photo');
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const title = name.value.trim(); if (!title) return;
-        const ingredients = [...new Set(ing.value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))].slice(0, 25);
+        const ingredients = dishIngredients(ing.value);
+        const stepText = steps.value.trim();
+        let photo = editingDishPhoto;
+        const file = photoInput.files && photoInput.files[0];
+        if (file) {
+          try { photo = await fileToPhotoDataUrl(file); }
+          catch { showToast('Photo illisible'); return; }
+        }
         pushUndoSnapshot();
         const d = dishList().find((x) => x.id === editingDish) || findDish(title);
-        if (d) { d.name = title; d.ingredients = ingredients; }
-        else dishList().push({ id: `d-${Date.now()}`, name: title, ingredients });
-        editingDish = ''; form.reset(); saveState(); renderMealsAndGroceries(); showToast('Plat enregistré ✓');
+        if (d) { d.name = title; d.ingredients = ingredients; d.steps = stepText; if (photo) d.photo = photo; }
+        else dishList().push({ id: `d-${Date.now()}`, name: title, ingredients, steps: stepText, photo });
+        editingDish = ''; editingDishPhoto = ''; form.reset(); updateDishPhotoPreview();
+        saveState(); renderMealsAndGroceries(); showToast('Recette enregistrée ✓');
+      });
+      photoInput.addEventListener('change', () => {
+        const file = photoInput.files && photoInput.files[0];
+        if (!file) return;
+        fileToPhotoDataUrl(file).then((dataUrl) => { editingDishPhoto = dataUrl; updateDishPhotoPreview(); showToast('✓ Photo prête à enregistrer'); }).catch(() => showToast('Photo illisible'));
       });
       document.getElementById('dish-list').addEventListener('click', (e) => {
         const b = e.target.closest('[data-a]'); if (!b) return;
         const box = b.closest('[data-dish]'); const d = dishList().find((x) => x.id === box.dataset.dish); if (!d) return;
         const a = b.dataset.a;
         if (a === 'shop') addMissingToGroceries(d);
-        if (a === 'edit') { editingDish = d.id; name.value = d.name; ing.value = d.ingredients.join(', '); name.scrollIntoView({ block: 'center' }); }
-        if (a === 'del') { pushUndoSnapshot(); state.dishes = dishList().filter((x) => x !== d); if (editingDish === d.id) { editingDish = ''; form.reset(); } saveState(); renderMealsAndGroceries(); showToast('Plat supprimé (↶ pour annuler)'); }
+        if (a === 'edit') {
+          editingDish = d.id; name.value = d.name; ing.value = d.ingredients.join(', '); steps.value = d.steps || '';
+          editingDishPhoto = d.photo || ''; updateDishPhotoPreview(); name.scrollIntoView({ block: 'center' });
+        }
+        if (a === 'del') {
+          pushUndoSnapshot(); state.dishes = dishList().filter((x) => x !== d);
+          if (editingDish === d.id) { editingDish = ''; editingDishPhoto = ''; form.reset(); updateDishPhotoPreview(); }
+          saveState(); renderMealsAndGroceries(); showToast('Plat supprimé (↶ pour annuler)');
+        }
         if (a === 'plan') {
           const [w, i] = box.querySelector('[data-day]').value.split('-').map(Number); const week = w ? state.mealsNext : state.meals; const slot = box.querySelector('[data-slot]').value;
           pushUndoSnapshot(); week[i][slot] = d.name; mealWeekShown = w; saveState(); renderDashboard(); renderMealsAndGroceries();
@@ -7302,12 +7372,27 @@
     // ---------- PWA : installation et hors-ligne (fin) ----------
 
     // ---------- Contrôles des responsables et gestion des profils ----------
+    function refreshProfileLabels() {
+      if (typeof document.querySelectorAll !== 'function') return;
+      document.querySelectorAll('select option').forEach((option) => {
+        if (FIXED_OWNERS.includes(option.value)) option.textContent = profileLabel(option.value);
+      });
+      document.querySelectorAll('[data-filter], [data-tp-owner-val], [data-rot-add], [data-occ-owner], [data-ra-owner]').forEach((element) => {
+        const key = element.dataset.filter || element.dataset.tpOwnerVal || element.dataset.rotAdd || element.dataset.occOwner || element.dataset.raOwner;
+        if (!FIXED_OWNERS.includes(key)) return;
+        const label = profileLabel(key);
+        if (element.hasAttribute('data-rot-add')) element.textContent = `+ ${label}`;
+        else if (element.hasAttribute('data-ra-owner') && element.textContent.startsWith('↩')) element.textContent = `↩ Revenir à ${label}`;
+        else if (element.hasAttribute('data-ra-owner')) element.textContent = `${label}${element.textContent.includes('✓') ? ' ✓' : ''}`;
+        else element.textContent = label;
+      });
+    }
     function fillSelectOptions(id, names, allLabel) {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
       const items = (allLabel ? [{ v: 'all', t: allLabel }] : []).concat(names.map((n) => ({ v: n, t: n })));
-      sel.innerHTML = items.map((it) => `<option value="${escapeHtml(it.v)}">${escapeHtml(it.t)}</option>`).join('');
+      sel.innerHTML = items.map((it) => `<option value="${escapeHtml(it.v)}">${escapeHtml(it.v === 'all' ? it.t : profileLabel(it.v))}</option>`).join('');
       sel.value = items.some((it) => it.v === prev) ? prev : items[0].v;
     }
     function renderOwnerControls() {
@@ -7321,13 +7406,13 @@
       fillSelectOptions('note-author', names);
       const pills = document.getElementById('tp-owner-pills');
       if (pills) {
-        pills.innerHTML = names.map((n) => `<button type="button" data-tp-owner-val="${escapeHtml(n)}" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">${escapeHtml(n)}</button>`).join('');
+        pills.innerHTML = names.map((n) => `<button type="button" data-tp-owner-val="${escapeHtml(n)}" class="min-h-[44px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition border">${escapeHtml(profileLabel(n))}</button>`).join('');
         syncOwnerAndMomentPills();
       }
       const fp = document.getElementById('filter-pills');
       if (fp) {
         fp.innerHTML = ['all', ...names].map((n) => {
-          const label = n === 'all' ? 'Tous' : n;
+          const label = n === 'all' ? 'Tous' : profileLabel(n);
           const cls = FILTER_STYLES[n] || 'text-white';
           const ring = currentFilter === n ? 'ring-2 ring-white/60' : '';
           return `<button type="button" data-filter="${escapeHtml(n)}" class="px-2.5 py-1 rounded-lg ${cls} ${ring} cursor-pointer" style="${n === 'all' ? '' : pillStyle(n)}">${escapeHtml(label)}</button>`;
@@ -7335,13 +7420,21 @@
       }
       const ra = document.getElementById('tp-rot-add-list');
       if (ra) {
-        ra.innerHTML = ownerNames().map((n) => `<button type="button" data-rot-add="${escapeHtml(n)}" class="px-2.5 py-1 rounded-lg ${PILL_STYLES[n] || 'text-white'} text-xs font-bold cursor-pointer" style="${pillStyle(n)}">+ ${escapeHtml(n)}</button>`).join('');
+        ra.innerHTML = ownerNames().map((n) => `<button type="button" data-rot-add="${escapeHtml(n)}" class="px-2.5 py-1 rounded-lg ${PILL_STYLES[n] || 'text-white'} text-xs font-bold cursor-pointer" style="${pillStyle(n)}">+ ${escapeHtml(profileLabel(n))}</button>`).join('');
       }
+      refreshProfileLabels();
     }
     function renderProfilesUI() {
       const fixed = document.getElementById('profiles-fixed');
       if (fixed) {
-        fixed.innerHTML = FIXED_OWNERS.map((n) => `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeClass(n)}" style="${badgeStyle(n)}">${escapeHtml(n)}</span>`).join('');
+        fixed.innerHTML = FIXED_OWNERS.map((name) => {
+          const label = profileLabel(name);
+          const editable = ['Papa', 'Maman', 'Hugo'].includes(name);
+          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeClass(name)}" style="${badgeStyle(name)}">${escapeHtml(label)}</span>
+            ${editable ? `<input data-profile-name-input="${name}" value="${escapeHtml(label)}" maxlength="20" aria-label="Nouveau prénom pour ${escapeHtml(label)}" class="min-h-[40px] px-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-white" /><button type="button" data-rename-profile="${name}" class="min-h-[40px] px-2 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Renommer</button>` : ''}
+          </div>`;
+        }).join('');
       }
       const list = document.getElementById('profiles-custom');
       if (list) {
@@ -7360,7 +7453,8 @@
       const name = nameEl.value.trim().replace(/\s+/g, ' ').slice(0, 20);
       if (!name) { showToast('Donne un nom au membre'); return; }
       const key = name.toLowerCase();
-      if (FIXED_OWNERS.some((n) => n.toLowerCase() === key) || customNames().some((n) => n.toLowerCase() === key)) { showToast('Ce nom existe déjà'); return; }
+      const labels = FIXED_OWNERS.concat(FIXED_OWNERS.map((n) => profileLabel(n)), customNames());
+      if (labels.some((label) => String(label).toLowerCase() === key)) { showToast('Ce nom existe déjà'); return; }
       if (!Array.isArray(state.customMembers)) state.customMembers = [];
       state.customMembers.push({ name, color: colorEl.value });
       nameEl.value = '';
@@ -7391,6 +7485,13 @@
       showToast(`${name} supprimé`);
     }
     document.getElementById('btn-add-profile')?.addEventListener('click', addCustomMember);
+    document.getElementById('profiles-fixed')?.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-rename-profile]');
+      if (!button) return;
+      const key = button.dataset.renameProfile;
+      const input = document.querySelector(`[data-profile-name-input="${key}"]`);
+      renameFixedOwner(key, input?.value);
+    });
     document.getElementById('profile-new-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCustomMember(); });
     document.getElementById('profiles-custom')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-profile-delete]');
@@ -7746,7 +7847,7 @@
         const key = `${ev.id}|${iso}`;
         if (agendaReminded.has(key)) return;
         agendaReminded.add(key);
-        showToast(`⏰ ${ev.title} dans ${mins} min${ev.who ? ` • ${ev.who}` : ''}`);
+        showToast(`⏰ ${ev.title} dans ${mins} min${ev.who ? ` • ${profileLabel(ev.who)}` : ''}`);
         playReminderChime();
       });
     }

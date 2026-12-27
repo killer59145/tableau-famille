@@ -1,18 +1,25 @@
 const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('./helpers');
 
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const js = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
 assert(html.includes('id="tab-family"'), 'Le nouvel onglet Maison & famille doit exister');
 assert(html.includes('data-tab="family"'), 'Le bouton de navigation Maison & famille doit exister');
 assert(html.includes('id="family-entry-modal"'), 'La modale des carnets doit exister');
-assert(html.includes('id="family-print-sheet"'), 'La feuille de planning imprimable doit exister');
+assert(!html.includes('family-print-sheet'), 'L’impression du planning doit être supprimée');
+assert(!js.includes('printFamilyPlanning'), 'Le code d’impression doit être supprimé');
+assert(html.includes('meals-lower-grid'), 'La page Repas doit avoir une structure réorganisée');
+assert(html.includes('id="dish-steps"') && html.includes('id="dish-photo"'), 'Les recettes doivent avoir des étapes et une photo dans Repas');
+assert((html.match(/<details open class="panel-card settings-disclosure"/g) || []).length >= 7, 'Les blocs des réglages doivent être ouverts');
 
 {
   const { sandbox } = createSandbox({ storedState: { tasks: [] } });
   const result = runApp(sandbox, `;(() => ({
     keys: Object.keys(state.familyHub).sort().join(','),
+    groups: FAMILY_HUB_GROUPS.map((group) => group.id).join(','),
     maintenance: Array.isArray(state.familyHub.maintenance),
   }))()`);
-  assertEqual(result.keys, 'bills,birthdays,contacts,health,maintenance,recipes', 'Tous les carnets doivent être initialisés');
+  assertEqual(result.keys, 'bills,birthdays,contacts,health,maintenance', 'Les cinq carnets restants doivent être initialisés');
+  assertEqual(result.groups, 'maison,famille', 'Maison & famille doit avoir deux sous-onglets');
   assert(result.maintenance, 'Une ancienne sauvegarde doit recevoir un carnet d’entretien vide');
 }
 
@@ -46,53 +53,71 @@ assert(html.includes('id="family-print-sheet"'), 'La feuille de planning imprima
 {
   const { sandbox } = createSandbox();
   const result = runApp(sandbox, `;(() => {
-    state.familyHub = emptyFamilyHub();
-    const photo = 'data:image/jpeg;base64,AAAA';
-    const recipe = upsertFamilyEntry('recipes', '', { name: 'Soupe', ingredients: 'Légumes', steps: 'Cuire' }, photo);
-    const edited = upsertFamilyEntry('recipes', recipe.id, { name: 'Soupe aux légumes', ingredients: 'Légumes', steps: 'Cuire doucement' });
-    return { photoKept: edited.photo === photo, name: edited.name, count: state.familyHub.recipes.length };
+    const recipe = { id: 'r1', name: 'Soupe', ingredients: 'Légumes\\nCarottes', steps: 'Cuire doucement', photo: 'data:image/jpeg;base64,AAAA' };
+    const first = normalizeDishes({ dishes: [], familyHub: { recipes: [recipe] } });
+    const second = normalizeDishes({ dishes: first, familyHub: { recipes: [recipe] } });
+    const unsafe = normalizeDishes({ dishes: [{ id: 'd1', name: 'Plat', ingredients: [], photo: 'javascript:alert(1)' }] });
+    return {
+      count: first.length,
+      id: first[0]?.id,
+      ingredients: first[0]?.ingredients.join('|'),
+      steps: first[0]?.steps,
+      photo: first[0]?.photo,
+      idempotent: second.length === 1,
+      unsafePhoto: unsafe[0]?.photo,
+    };
   })()`);
-  assert(result.photoKept, 'Modifier une recette sans changer sa photo doit la conserver');
-  assertEqual(result.name, 'Soupe aux légumes', 'La modification d’une fiche doit être enregistrée');
-  assertEqual(result.count, 1, 'La modification ne doit pas créer de doublon');
+  assertEqual(result.count, 1, 'Une recette doit être migrée vers les plats');
+  assertEqual(result.id, 'recipe-r1', 'La migration doit conserver un identifiant stable');
+  assertEqual(result.ingredients, 'Légumes|Carottes', 'Les ingrédients migrés doivent devenir une liste');
+  assertEqual(result.steps, 'Cuire doucement', 'Les étapes de la recette doivent être conservées');
+  assertEqual(result.photo, 'data:image/jpeg;base64,AAAA', 'La photo de la recette doit être conservée');
+  assert(result.idempotent, 'La migration ne doit pas créer de doublon');
+  assertEqual(result.unsafePhoto, '', 'Une photo de plat importée doit être sûre');
 }
 
 {
   const fixture = {
-    tasks: [],
-    familyHub: {
-      recipes: [{ id: 'r1', name: 'Soupe', ingredients: 'Légumes', steps: 'Cuire', photo: 'data:image/jpeg;base64,AAAA' }],
-      health: [{ id: 'h1', person: 'Hugo', name: 'Contrôle', date: '2026-12-28', contact: '06 12 34 56 78', notes: 'À noter' }],
-    },
+    tasks: [{ id: 't1', title: 'Tâche', owner: 'Papa', recurrence: 'once', done: false }],
+    profileNames: { Papa: 'Père', Hugo: 'Lucas' },
+    familyHub: { bills: [{ id: 'b1', name: 'Eau', amount: '30', paid: true }] },
+    dishes: [{ id: 'd1', name: 'Soupe', ingredients: ['Légumes'], steps: 'Cuire', photo: 'data:image/jpeg;base64,AAAA' }],
   };
   const { sandbox } = createSandbox({ storedState: fixture });
   const result = runApp(sandbox, `;(() => {
     const copy = normalizeImportedState(JSON.parse(JSON.stringify(state)));
-    return { recipe: copy.familyHub.recipes[0]?.name, health: copy.familyHub.health[0]?.name, photo: copy.familyHub.recipes[0]?.photo };
+    return {
+      papa: copy.profileNames.Papa,
+      hugo: copy.profileNames.Hugo,
+      owner: copy.tasks.find((task) => task.id === 't1')?.owner,
+      label: profileLabel('Papa'),
+      bill: copy.familyHub.bills[0]?.name,
+      dish: copy.dishes[0]?.name,
+      steps: copy.dishes[0]?.steps,
+    };
   })()`);
-  assertEqual(result.recipe, 'Soupe', 'Les recettes doivent survivre à une sauvegarde/import');
-  assertEqual(result.health, 'Contrôle', 'Le carnet de santé doit survivre à une sauvegarde/import');
-  assertEqual(result.photo, 'data:image/jpeg;base64,AAAA', 'La photo doit survivre à une sauvegarde/import');
+  assertEqual(result.papa, 'Père', 'Le nouveau prénom de Papa doit survivre à la sauvegarde');
+  assertEqual(result.hugo, 'Lucas', 'Le nouveau prénom de Hugo doit survivre à la sauvegarde');
+  assertEqual(result.owner, 'Papa', 'Le renommage ne doit pas modifier le responsable enregistré');
+  assertEqual(result.label, 'Père', 'Le nom affiché doit utiliser le nouvel alias');
+  assertEqual(result.bill, 'Eau', 'Les carnets doivent survivre à la sauvegarde');
+  assertEqual(result.dish, 'Soupe', 'Les recettes doivent survivre à la sauvegarde');
+  assertEqual(result.steps, 'Cuire', 'Les étapes doivent survivre à la sauvegarde');
 }
 
 {
-  const { sandbox } = createSandbox();
+  const { sandbox } = createSandbox({ storedState: { tasks: [{ id: 't1', title: 'Tâche', owner: 'Papa' }] } });
   const result = runApp(sandbox, `;(() => {
-    const iso = '2026-12-28';
-    state.tasks = [{ id: 'p1', title: 'Tâche <urgent>', owner: 'Papa', recurrence: 'once', dueDate: iso, done: false }];
-    state.meals = [{ day: 'Lundi', lunch: 'Pâtes < Maison', dinner: 'Soupe' }];
-    state.agenda = [{ id: 'a1', title: 'Dentiste', date: iso, time: '09:30', who: 'Hugo', recurrence: 'once' }];
-    state.familyHub = emptyFamilyHub();
-    upsertFamilyEntry('health', '', { person: 'Hugo', name: 'Contrôle', date: iso, time: '10:00', contact: '06 12 34 56 78', notes: '' });
-    const planning = buildFamilyPlanningHtml(iso);
-    return {
-      task: planning.includes('Tâche &lt;urgent&gt;'),
-      meal: planning.includes('Pâtes &lt; Maison'),
-      event: planning.includes('Dentiste'),
-      health: planning.includes('Contrôle'),
-      escaped: !planning.includes('<urgent>'),
-    };
+    renderOwnerControls = () => {};
+    renderProfilesUI = () => {};
+    renderAll = () => {};
+    const duplicate = renameFixedOwner('Papa', 'Maman');
+    const changed = renameFixedOwner('Papa', 'Père');
+    return { duplicate, changed, label: profileLabel('Papa'), owner: state.tasks.find((task) => task.id === 't1')?.owner, saved: JSON.parse(localStorage.getItem(STORAGE_KEY)).profileNames.Papa };
   })()`);
-  assert(result.task && result.meal && result.event && result.health, 'Le planning doit contenir tâches, repas, rendez-vous et santé');
-  assert(result.escaped, 'Le planning doit échapper le contenu saisi');
+  assertEqual(result.duplicate, false, 'Un prénom déjà utilisé doit être refusé');
+  assertEqual(result.changed, true, 'Le renommage d’un profil doit fonctionner');
+  assertEqual(result.label, 'Père', 'Le nouveau prénom doit être affiché');
+  assertEqual(result.owner, 'Papa', 'Le renommage doit conserver l’identifiant interne');
+  assertEqual(result.saved, 'Père', 'Le nouveau prénom doit être sauvegardé');
 }
