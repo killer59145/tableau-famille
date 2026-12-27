@@ -345,7 +345,7 @@
       if (title) title.textContent = `Qui a fait « ${t.title} » ?`;
       const list = document.getElementById('occurrence-owner-list');
       if (list) {
-        const owners = [...FIXED_OWNERS.filter((o) => o !== 'Hugo'), ...normalizeCustomMembers(state.customMembers).map((m) => m.name)];
+        const owners = ownerNames();
         list.innerHTML = owners.map((o) => `<button type="button" data-occ-owner="${escapeHtml(o)}" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">${escapeHtml(o)}</button>`).join('');
       }
       const m = document.getElementById('occurrence-owner-modal');
