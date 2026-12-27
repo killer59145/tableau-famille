@@ -177,3 +177,72 @@ const weeklyTask = {
   assert(r.advanceWeek, 'La completion doit etre detectee dans la semaine');
   assert(r.doneHome, 'La tache doit etre comptee como faite sur le dashboard');
 }
+
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      state.tasks = [{ id: 'aerer', title: 'Aérer les pièces et faire les lits', owner: 'Papa', recurrence: 'weekly_interval', intervalWeeks: 1, done: false, createdDate: todayISO() }];
+      state.customMembers = [{ name: 'Léa', color: '#ff0000' }];
+      const elements = {
+        'occurrence-owner-title': { textContent: '' },
+        'occurrence-owner-list': { innerHTML: '' },
+        'occurrence-owner-modal': { classList: { add() {}, remove() {} } },
+      };
+      document = { getElementById: (id) => elements[id] || null };
+      openOccurrenceOwnerPicker('aerer', todayISO());
+      renderDashboard = () => {};
+      renderAllTasksPage = () => {};
+      renderWeekOccurrences = () => {};
+      showToast = () => {};
+      saveState = () => true;
+      pushUndoSnapshot = () => {};
+      const ok = completeOccurrenceInAdvance('aerer', todayISO(), 'Hugo');
+      return {
+        html: elements['occurrence-owner-list'].innerHTML,
+        ok,
+        by: state.tasks[0].completions[todayISO()].by,
+      };
+    })()
+  `);
+  assert(r.html.includes('data-occ-owner="Hugo"'), 'Hugo doit pouvoir être choisi comme executant');
+  assert(r.html.includes('data-occ-owner="Maman"'), 'Maman doit rester disponible');
+  assert(r.html.includes('data-occ-owner="Léa"'), 'Les profils personnalisés doivent rester disponibles');
+  assert(r.ok, 'La completion par Hugo doit réussir');
+  assertEqual(r.by, 'Hugo', 'La personne ayant fait la tache doit être Hugo');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => {
+      renderAll = () => {};
+      saveState = () => true;
+      closeReassign = () => {};
+      addHugoStars = () => {};
+      pushUndoSnapshot = () => {};
+      const iso = todayISO();
+      const make = (id, owner) => ({ id, title: 'Aérer les pièces et faire les lits', owner, recurrence: 'weekly_interval', intervalWeeks: 1, startDate: '2026-01-01', done: false, completions: {} });
+      state.tasks = [make('papa', 'Papa'), make('hugo', 'Hugo')];
+      state.hugo.routines = [];
+      reassignTaskToday('papa', 'Hugo');
+      const papaToHugo = getEffectiveTaskOwner(state.tasks[0], iso);
+      reassignTaskToday('hugo', 'Papa');
+      const hugoToPapa = getEffectiveTaskOwner(state.tasks[1], iso);
+      return {
+        papaToHugo,
+        hugoToPapa,
+        papaBase: state.tasks[0].owner,
+        hugoBase: state.tasks[1].owner,
+        papaOverride: state.tasks[0].ownerOverrides && state.tasks[0].ownerOverrides[iso],
+        hugoOverride: state.tasks[1].ownerOverrides && state.tasks[1].ownerOverrides[iso],
+      };
+    })()
+  `);
+  assertEqual(r.papaToHugo, 'Hugo', 'Papa → Hugo doit changer l’executant du jour');
+  assertEqual(r.hugoToPapa, 'Papa', 'Hugo → Papa doit changer l’executant du jour');
+  assertEqual(r.papaBase, 'Papa', 'La tache Papa doit garder son responsable habituel');
+  assertEqual(r.hugoBase, 'Hugo', 'La tache Hugo doit garder son responsable habituel');
+  assertEqual(r.papaOverride, 'Hugo', 'La exception Papa → Hugo doit être enregistrée');
+  assertEqual(r.hugoOverride, 'Papa', 'La exception Hugo → Papa doit être enregistrée');
+}
