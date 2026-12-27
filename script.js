@@ -450,6 +450,330 @@
         : { kind: entry.kind === 'milestone' ? 'milestone' : 'final', label: entry.label || 'Récompense', detail: entry.detail || '', starsLabel: entry.starsLabel || '', date: entry.date || new Date().toLocaleDateString('fr-FR') });
     }
 
+    const FAMILY_HUB_MODULES = {
+      maintenance: {
+        icon: '🔧', title: 'Entretien de la maison', description: 'Appareils, garanties, réparations, notes et photos.',
+        fields: [
+          { key: 'name', label: 'Appareil ou élément', type: 'text', required: true, max: 100, placeholder: 'Ex. Chaudière' },
+          { key: 'category', label: 'Type', type: 'text', max: 80, placeholder: 'Ex. Chauffage' },
+          { key: 'warranty', label: 'Garantie / date de fin', type: 'text', max: 100, placeholder: 'Ex. 12/2027' },
+          { key: 'lastService', label: 'Dernier entretien', type: 'date' },
+          { key: 'nextService', label: 'Prochain entretien', type: 'date' },
+          { key: 'notes', label: 'Réparations et notes', type: 'textarea', max: 1200 },
+          { key: 'photo', label: 'Photo', type: 'file' },
+        ],
+      },
+      bills: {
+        icon: '🧾', title: 'Factures de la maison', description: 'Électricité, eau, gaz, internet et statut de paiement.',
+        fields: [
+          { key: 'name', label: 'Facture', type: 'text', required: true, max: 80, placeholder: 'Ex. Électricité' },
+          { key: 'amount', label: 'Montant (€)', type: 'number', required: true, min: '0', step: '0.01', max: 30, placeholder: 'Ex. 84.50' },
+          { key: 'dueDate', label: 'Échéance', type: 'date' },
+          { key: 'paid', label: 'Facture payée', type: 'checkbox' },
+          { key: 'notes', label: 'Notes', type: 'textarea', max: 500 },
+        ],
+      },
+      contacts: {
+        icon: '📇', title: "Carnet d'adresses", description: 'Médecins, artisans, famille et numéros utiles.',
+        fields: [
+          { key: 'name', label: 'Nom / cabinet', type: 'text', required: true, max: 100 },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Médecin', 'Plombier', 'Famille', 'Autre'] },
+          { key: 'phone', label: 'Téléphone', type: 'tel', max: 40, placeholder: 'Ex. 06 12 34 56 78' },
+          { key: 'notes', label: 'Notes', type: 'textarea', max: 800 },
+        ],
+      },
+      recipes: {
+        icon: '👩‍🍳', title: 'Recettes favorites', description: 'Les ingrédients, les étapes et la photo des plats préférés.',
+        fields: [
+          { key: 'name', label: 'Nom de la recette', type: 'text', required: true, max: 100 },
+          { key: 'ingredients', label: 'Ingrédients', type: 'textarea', required: true, max: 2000 },
+          { key: 'steps', label: 'Étapes', type: 'textarea', required: true, max: 3000 },
+          { key: 'photo', label: 'Photo', type: 'file' },
+        ],
+      },
+      birthdays: {
+        icon: '🎂', title: 'Anniversaires et cadeaux', description: 'Les dates, les idées et les cadeaux déjà achetés.',
+        fields: [
+          { key: 'person', label: 'Prénom / personne', type: 'text', required: true, max: 100 },
+          { key: 'date', label: 'Date', type: 'date', required: true },
+          { key: 'gift', label: 'Idée de cadeau', type: 'textarea', max: 1000 },
+          { key: 'bought', label: 'Cadeau déjà acheté', type: 'checkbox' },
+          { key: 'notes', label: 'Notes', type: 'textarea', max: 800 },
+        ],
+      },
+      health: {
+        icon: '🩺', title: 'Santé de la famille', description: 'Rendez-vous, contacts et notes importantes, sauvegardés localement.',
+        fields: [
+          { key: 'person', label: 'Personne', type: 'text', required: true, max: 100 },
+          { key: 'name', label: 'Rendez-vous ou sujet', type: 'text', required: true, max: 120 },
+          { key: 'date', label: 'Date', type: 'date' },
+          { key: 'time', label: 'Heure', type: 'time' },
+          { key: 'contact', label: 'Contact / téléphone', type: 'text', max: 120 },
+          { key: 'notes', label: 'Notes importantes', type: 'textarea', max: 1500 },
+        ],
+      },
+    };
+    const FAMILY_HUB_ORDER = ['maintenance', 'bills', 'contacts', 'recipes', 'birthdays', 'health'];
+
+    function emptyFamilyHub() {
+      return Object.fromEntries(FAMILY_HUB_ORDER.map((key) => [key, []]));
+    }
+    function normalizeFamilyPhoto(value) {
+      const photo = String(value || '');
+      return photo.length <= 500000 && /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(photo) ? photo : '';
+    }
+    function normalizeFamilyEntry(moduleKey, raw, index = 0) {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      if (!config || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+      const entry = { id: String(raw.id || `${moduleKey}-${index + 1}`).slice(0, 100) };
+      config.fields.forEach((field) => {
+        if (field.key === 'photo') {
+          entry.photo = normalizeFamilyPhoto(raw.photo);
+          return;
+        }
+        let value = raw[field.key];
+        if (field.type === 'checkbox') value = value === true || value === 1 || value === 'true' || value === 'on';
+        else if (value === undefined || value === null) value = '';
+        else value = String(value).slice(0, field.max || (field.type === 'textarea' ? 3000 : 200));
+        entry[field.key] = value;
+      });
+      return entry;
+    }
+    function normalizeFamilyHub(input) {
+      const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+      const normalized = emptyFamilyHub();
+      FAMILY_HUB_ORDER.forEach((key) => {
+        const list = Array.isArray(source[key]) ? source[key] : [];
+        normalized[key] = list.slice(0, 100).map((raw, index) => normalizeFamilyEntry(key, raw, index)).filter(Boolean);
+      });
+      return normalized;
+    }
+    function familyHubList(key) {
+      if (!state.familyHub || typeof state.familyHub !== 'object' || Array.isArray(state.familyHub)) state.familyHub = emptyFamilyHub();
+      if (!Array.isArray(state.familyHub[key])) state.familyHub[key] = [];
+      return state.familyHub[key];
+    }
+    function newFamilyId(moduleKey) {
+      return `${moduleKey}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    }
+    function validateFamilyEntry(moduleKey, entry) {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      if (!config || !entry) return false;
+      return config.fields.filter((field) => field.required).every((field) => {
+        if (field.type === 'checkbox') return true;
+        if (field.type === 'number') return entry[field.key] !== '' && Number.isFinite(Number(entry[field.key]));
+        return String(entry[field.key] || '').trim().length > 0;
+      });
+    }
+    function upsertFamilyEntry(moduleKey, id, values, photo) {
+      if (!FAMILY_HUB_MODULES[moduleKey]) return null;
+      const list = familyHubList(moduleKey);
+      const existing = id ? list.find((entry) => entry.id === id) : null;
+      if (id && !existing) return null;
+      const entry = normalizeFamilyEntry(moduleKey, { ...(existing || {}), ...(values || {}) }, list.length);
+      if (!validateFamilyEntry(moduleKey, entry)) return null;
+      entry.id = existing ? existing.id : newFamilyId(moduleKey);
+      entry.photo = normalizeFamilyPhoto(photo === undefined ? (existing?.photo || '') : photo);
+      if (existing) Object.assign(existing, entry);
+      else list.unshift(entry);
+      return entry;
+    }
+    function deleteFamilyEntry(moduleKey, id) {
+      const list = familyHubList(moduleKey);
+      const index = list.findIndex((entry) => entry.id === id);
+      if (index < 0) return false;
+      list.splice(index, 1);
+      return true;
+    }
+    function toggleFamilyFlag(moduleKey, id, field) {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      if (!config || !config.fields.some((item) => item.key === field && item.type === 'checkbox')) return false;
+      const entry = familyHubList(moduleKey).find((item) => item.id === id);
+      if (!entry) return false;
+      entry[field] = !entry[field];
+      return true;
+    }
+    function familyEntryTitle(moduleKey, entry) {
+      if (moduleKey === 'birthdays') return entry.person || 'Anniversaire';
+      if (moduleKey === 'health') return [entry.person, entry.name].filter(Boolean).join(' — ') || 'Santé';
+      return entry.name || FAMILY_HUB_MODULES[moduleKey].title;
+    }
+    function familyFormatDate(value) {
+      const date = String(value || '');
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split('-').reverse().join('/') : date;
+    }
+    function familyFieldValue(field, value) {
+      if (field.type === 'checkbox') return value ? 'Oui' : 'Non';
+      if (field.key === 'amount') return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)} €` : String(value || '');
+      if (field.type === 'date') return familyFormatDate(value);
+      return String(value || '');
+    }
+    function familyEntryDetailsHtml(moduleKey, entry) {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      return config.fields.filter((field) => !['photo', 'name', 'person'].includes(field.key)).map((field) => {
+        const value = entry[field.key];
+        if (field.type !== 'checkbox' && (value === '' || value === undefined || value === null)) return '';
+        return `<div class="family-meta-item"><span class="family-meta-label">${escapeHtml(field.label)}</span><strong>${escapeHtml(familyFieldValue(field, value))}</strong></div>`;
+      }).join('');
+    }
+    function familyEntryHtml(moduleKey, entry) {
+      const photo = entry.photo ? `<img class="family-photo" src="${escapeHtml(entry.photo)}" alt="" />` : '';
+      const details = familyEntryDetailsHtml(moduleKey, entry);
+      let toggle = '';
+      if (moduleKey === 'bills') toggle = `<button type="button" class="family-small-button" data-family-toggle="paid" data-family-module="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">${entry.paid ? '✅ Payée' : '⏳ Marquer payée'}</button>`;
+      if (moduleKey === 'birthdays') toggle = `<button type="button" class="family-small-button" data-family-toggle="bought" data-family-module="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">${entry.bought ? '🎁 Cadeau acheté' : '🎁 Marquer acheté'}</button>`;
+      return `<article class="family-entry">
+        <div class="family-entry-head">${photo}<div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(familyEntryTitle(moduleKey, entry))}</h3></div></div>
+        ${details ? `<div class="family-entry-meta">${details}</div>` : ''}
+        <div class="family-entry-actions">${toggle}<button type="button" class="family-small-button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Modifier</button><button type="button" class="family-danger-button" data-family-delete="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Supprimer</button></div>
+      </article>`;
+    }
+    function familyFieldHtml(field, entry) {
+      const value = entry[field.key] ?? '';
+      const id = `family-field-${field.key}`;
+      const required = field.required ? 'required' : '';
+      const label = `<label class="family-field-label" for="${id}">${escapeHtml(field.label)}${field.required ? ' *' : ''}</label>`;
+      if (field.type === 'checkbox') return `<label class="family-check" for="${id}"><input id="${id}" data-family-field="${field.key}" type="checkbox" ${value ? 'checked' : ''} /><span>${escapeHtml(field.label)}</span></label>`;
+      if (field.type === 'textarea') return `<div class="family-field">${label}<textarea id="${id}" data-family-field="${field.key}" class="family-input family-textarea" maxlength="${field.max || 3000}" ${required}>${escapeHtml(value)}</textarea></div>`;
+      if (field.type === 'select') return `<div class="family-field">${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
+      if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="image/*" class="family-input" /></div>`;
+      const min = field.min !== undefined ? `min="${escapeHtml(field.min)}"` : '';
+      const step = field.step !== undefined ? `step="${escapeHtml(field.step)}"` : '';
+      const placeholder = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
+      return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="${field.type}" value="${escapeHtml(value)}" maxlength="${field.max || 200}" ${min} ${step} ${placeholder} class="family-input" ${required} /></div>`;
+    }
+    function renderFamilyHub() {
+      const root = document.getElementById('tab-family');
+      if (!root) return;
+      root.innerHTML = `
+        <div class="panel-card family-intro p-4">
+          <h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2>
+          <p class="family-description">Six carnets pour garder la maison et la vie de famille au même endroit. Tout est enregistré automatiquement sur cette tablette, même sans Internet.</p>
+        </div>
+        <div class="family-grid">
+          ${FAMILY_HUB_ORDER.map((key) => {
+            const config = FAMILY_HUB_MODULES[key];
+            const entries = familyHubList(key);
+            return `<section class="panel-card family-card p-4">
+              <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><button type="button" class="family-small-button" data-family-add="${key}">+ Ajouter</button></div>
+              <p class="family-description">${escapeHtml(config.description)}</p>
+              <div class="family-list">${entries.length ? entries.map((entry) => familyEntryHtml(key, entry)).join('') : '<p class="family-empty">Aucun élément pour le moment.</p>'}</div>
+            </section>`;
+          }).join('')}
+        </div>
+        <section class="panel-card family-planning p-4">
+          <h2 class="family-card-title">🖨 Planning imprimable</h2>
+          <p class="family-description">Les tâches, les repas et les rendez-vous du jour sur une page à afficher sur le frigo.</p>
+          <div class="family-planning-controls"><input id="family-planning-date" type="date" value="${escapeHtml(familyPlanningDate)}" class="family-input" aria-label="Date du planning" /><button type="button" class="family-small-button" data-family-print>🖨 Imprimer le planning</button></div>
+        </section>`;
+    }
+    function updateFamilyPhotoPreview() {
+      const box = document.getElementById('family-entry-photo-preview');
+      if (!box) return;
+      box.innerHTML = familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : '';
+      box.classList.toggle('hidden', !familyEditorPhoto);
+    }
+    function openFamilyEditor(moduleKey, id = '') {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      if (!config) return;
+      const entry = id ? familyHubList(moduleKey).find((item) => item.id === id) : null;
+      if (id && !entry) return;
+      document.getElementById('family-entry-module').value = moduleKey;
+      document.getElementById('family-entry-id').value = entry?.id || '';
+      document.getElementById('family-entry-title').textContent = `${entry ? 'Modifier' : 'Ajouter'} : ${config.title}`;
+      document.getElementById('family-entry-submit').textContent = entry ? 'Enregistrer les modifications ✓' : 'Ajouter au carnet ✓';
+      document.getElementById('family-entry-fields').innerHTML = config.fields.map((field) => familyFieldHtml(field, entry || {})).join('');
+      familyEditorPhoto = entry?.photo || '';
+      updateFamilyPhotoPreview();
+      const modal = document.getElementById('family-entry-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeFamilyEditor() {
+      const modal = document.getElementById('family-entry-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      familyEditorPhoto = '';
+    }
+    function familyPlanningTaskDone(task, iso) {
+      return isTaskRecurring(task) ? isOccurrenceDone(task, iso) : Boolean(task.done);
+    }
+    function buildFamilyPlanningHtml(iso = todayISO()) {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? String(iso) : todayISO();
+      const parsed = parseISODateLocal(date);
+      const dayIdx = parsed.getDay() === 0 ? 6 : parsed.getDay() - 1;
+      const dateLabel = parsed.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter((task) => task && isTaskScheduledToday(task, dayIdx, date));
+      const meals = Array.isArray(state.meals) ? state.meals : [];
+      const meal = meals.find((item) => item.day === DAYS_FULL[dayIdx]) || {};
+      const events = (Array.isArray(state.agenda) ? state.agenda : []).filter((event) => event && matchesAgendaOnDate(event, date)).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+      const health = familyHubList('health').filter((entry) => entry.date === date);
+      const section = (title, rows, empty) => `<section class="print-section"><h2>${title}</h2>${rows.length ? `<div class="print-list">${rows.join('')}</div>` : `<p class="print-empty">${empty}</p>`}</section>`;
+      const taskRows = tasks.map((task) => `<div class="print-item"><span>${familyPlanningTaskDone(task, date) ? '☑' : '☐'}</span> ${escapeHtml(task.title)}${task.owner ? ` <span class="print-muted">(${escapeHtml(task.owner)})</span>` : ''}</div>`);
+      const mealRows = [
+        `<div class="print-item"><strong>Déjeuner :</strong> ${escapeHtml(meal.lunch || 'Non prévu')}</div>`,
+        `<div class="print-item"><strong>Dîner :</strong> ${escapeHtml(meal.dinner || 'Non prévu')}</div>`,
+      ];
+      const eventRows = events.map((event) => `<div class="print-item"><strong>${escapeHtml(event.time || 'Journée')}</strong> ${escapeHtml(event.title)}${event.who ? ` <span class="print-muted">(${escapeHtml(event.who)})</span>` : ''}</div>`);
+      const healthRows = health.map((entry) => `<div class="print-item"><strong>${escapeHtml(entry.time || 'Journée')}</strong> ${escapeHtml(entry.name)} <span class="print-muted">(${escapeHtml(entry.person)}${entry.contact ? ` • ${escapeHtml(entry.contact)}` : ''})</span></div>`);
+      return `<div class="print-header"><h1>Planning de la maison</h1><div class="print-date">${escapeHtml(dateLabel)}</div></div><div class="print-grid">${section('✅ Tâches', taskRows, 'Aucune tâche prévue.')}${section('🍽 Repas', mealRows, 'Repas non renseignés.')}${section('📅 Rendez-vous', eventRows, 'Aucun rendez-vous.')}${section('🩺 Santé', healthRows, 'Aucun rendez-vous santé.')}</div>`;
+    }
+    function printFamilyPlanning() {
+      const input = document.getElementById('family-planning-date');
+      if (input?.value) familyPlanningDate = input.value;
+      const sheet = document.getElementById('family-print-sheet');
+      if (!sheet) return;
+      sheet.innerHTML = buildFamilyPlanningHtml(familyPlanningDate);
+      window.print();
+    }
+
+    let familyEditorPhoto = '';
+    let familyPlanningDate = todayISO();
+
+    document.getElementById('tab-family')?.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.familyAdd) { openFamilyEditor(button.dataset.familyAdd); return; }
+      if (button.dataset.familyEdit) { openFamilyEditor(button.dataset.familyEdit, button.dataset.familyId || ''); return; }
+      if (button.dataset.familyDelete) {
+        const moduleKey = button.dataset.familyDelete;
+        const entry = familyHubList(moduleKey).find((item) => item.id === button.dataset.familyId);
+        if (entry && window.confirm(`Supprimer « ${familyEntryTitle(moduleKey, entry)} » ?`)) {
+          deleteFamilyEntry(moduleKey, button.dataset.familyId); saveState(); renderFamilyHub(); showToast('✓ Élément supprimé');
+        }
+        return;
+      }
+      if (button.dataset.familyToggle) {
+        if (toggleFamilyFlag(button.dataset.familyModule, button.dataset.familyId, button.dataset.familyToggle)) { saveState(); renderFamilyHub(); }
+        return;
+      }
+      if (button.dataset.familyPrint !== undefined) printFamilyPlanning();
+    });
+    document.getElementById('tab-family')?.addEventListener('change', (event) => {
+      if (event.target.id === 'family-planning-date') familyPlanningDate = event.target.value || todayISO();
+    });
+    document.getElementById('family-entry-cancel')?.addEventListener('click', closeFamilyEditor);
+    document.getElementById('family-entry-close')?.addEventListener('click', closeFamilyEditor);
+    document.getElementById('family-entry-fields')?.addEventListener('change', (event) => {
+      const input = event.target;
+      if (input.dataset.familyField !== 'photo') return;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      fileToPhotoDataUrl(file).then((dataUrl) => { familyEditorPhoto = dataUrl; updateFamilyPhotoPreview(); showToast('✓ Photo prête à enregistrer'); }).catch(() => showToast('Photo illisible'));
+    });
+    document.getElementById('family-entry-form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const moduleKey = document.getElementById('family-entry-module').value;
+      const id = document.getElementById('family-entry-id').value;
+      const values = {};
+      document.querySelectorAll('#family-entry-fields [data-family-field]').forEach((field) => {
+        if (field.dataset.familyField === 'photo') return;
+        values[field.dataset.familyField] = field.type === 'checkbox' ? field.checked : field.value;
+      });
+      const entry = upsertFamilyEntry(moduleKey, id, values, familyEditorPhoto);
+      if (!entry) { showToast('⚠️ Remplis les champs obligatoires'); return; }
+      if (!saveState()) return;
+      closeFamilyEditor(); renderFamilyHub(); showToast('✓ Enregistré sur cette tablette');
+    });
+
     const DEFAULT_STATE = {
       activeTab: 'home',
       appMode: 'complet',
@@ -467,6 +791,7 @@
       mealsNext: [], mealsWeek: '', aisles: {},
       stock: [],
       products: {},
+      familyHub: { maintenance: [], bills: [], contacts: [], recipes: [], birthdays: [], health: [] },
       mealTip: 'Prévoir d’allumer le four à 19h15',
       missionIndex: 0,
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
@@ -741,6 +1066,7 @@
         ...parsed,
         lastTaskDate: parsed.lastTaskDate || isoToday,
         tasks: normalizedTasks,
+        familyHub: normalizeFamilyHub(parsed.familyHub),
         history: (parsed.history && typeof parsed.history === 'object' && !Array.isArray(parsed.history)) ? parsed.history : {},
         missions: normalizeMissions(parsed),
         parentPin: /^\d{4}$/.test(String(parsed.parentPin || '')) ? String(parsed.parentPin) : undefined,
@@ -2807,7 +3133,7 @@
       const budgetNavBtn = document.querySelector('#bottom-nav [data-tab="budget"]');
       if (budgetNavBtn) budgetNavBtn.classList.toggle('hidden', state.appMode === 'essentiel');
       document.querySelectorAll('.tab-section').forEach((sec) => sec.classList.toggle('hidden', sec.id !== `tab-${state.activeTab}`));
-      const revMap = { home: 'today', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings', budget: 'budget' };
+      const revMap = { home: 'today', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings', budget: 'budget', family: 'family' };
       document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
         const active = btn.dataset.tab === revMap[state.activeTab];
         btn.classList.toggle('text-white', active);
@@ -2815,6 +3141,7 @@
       });
       if (state.activeTab === 'budget') renderBudget();
       if (state.activeTab === 'settings') renderSettingsTabs();
+      if (state.activeTab === 'family') renderFamilyHub();
     }
 
     function matchesAgendaOnDate(ev, isoDate) {
@@ -5096,7 +5423,7 @@
 
     document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const map = { today: 'home', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings', budget: 'budget' };
+        const map = { today: 'home', tasks: 'tasks', meals: 'meals', agenda: 'agenda', stock: 'stock', timers: 'timers', settings: 'settings', budget: 'budget', family: 'family' };
         state.activeTab = map[btn.dataset.tab] || 'home';
         saveState(); renderNavigation();
         if (state.activeTab === 'tasks') renderAllTasksPage();
