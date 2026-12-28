@@ -61,9 +61,12 @@ assert(/data\.checked/.test(tablet) || /done\.has\(g\.id\)/.test(tablet), 'La ta
 // v6 : hors-ligne renforce, interface cuisine, historique des achats.
 const sw = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8');
 assert(/mode === 'navigate'/.test(sw), 'Service worker : reseau d abord pour les pages');
-assert(/scan-courses-v6/.test(sw), 'Cache service worker mis a jour');
+assert(/scan-courses-v7/.test(sw), 'Cache service worker mis a jour');
 assert(html.includes('id="net-status"') && /updateNetStatus/.test(inline[1]), 'Indicateur hors-ligne');
 assert(/min-height:52px/.test(html), 'Gros boutons pour la cuisine');
-assert(/archiveHistory\(\);const settings/.test(inline[1]), 'Archivage avant de vider la liste');
+assert(/archiveHistory\(\);data\.items=\[\]/.test(inline[1]), 'Archivage avant de vider les scans');
 assert(/acheté\(s\)/.test(inline[1]), 'Historique avec nombre d achates');
-assert(/<small>v6<\/small>/.test(html), 'Version mobile v6');
+assert(/<small>v7<\/small>/.test(html), 'Version mobile v7');
+assert(html.includes('id="clear"') && html.includes('Vider les scans'), 'Bouton visible pour vider les scans');
+assert(/data\.items=\[\];data\.last=null;data\.id=/.test(inline[1]), 'Vidage des scans avec nouveau lot');
+assert(/La liste de courses sera conservée/.test(inline[1]), 'Le vidage conserve la liste de courses');

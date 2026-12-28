@@ -903,12 +903,21 @@
       while (keys.length > keep) delete targetState.history[keys.shift()];
     }
     // ---------- Repas : cette semaine et la suivante ----------
+    function isRealMeal(v) { return Boolean(v && v.trim()) && !['Déjeuner maison', 'Soupe & tartines'].includes(v.trim()); }
     function blankMeals(model) { return model.map((m) => ({ day: m.day, lunch: '', dinner: '' })); }
     function rollMealWeeks(target, iso) {
       const d = parseISODateLocal(iso); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
       const monday = isoFromDate(d);
       if (!Array.isArray(target.mealsNext) || target.mealsNext.length !== 7) target.mealsNext = blankMeals(target.meals);
       if (!target.mealsWeek || target.mealsWeek >= monday) { target.mealsWeek = target.mealsWeek || monday; return false; }
+      // Mémoire des repas passés (90 jours), pour le tableau de bord
+      const limit = parseISODateLocal(monday); limit.setDate(limit.getDate() - 90);
+      const served = [];
+      target.meals.forEach((m, i) => {
+        const day = parseISODateLocal(target.mealsWeek); day.setDate(day.getDate() + i);
+        [m.lunch, m.dinner].filter(isRealMeal).forEach((name) => served.push({ date: isoFromDate(day), name: name.trim() }));
+      });
+      target.mealLog = [...(Array.isArray(target.mealLog) ? target.mealLog : []), ...served].filter((x) => x.date >= isoFromDate(limit));
       target.meals = diffDaysISO(monday, target.mealsWeek) === 7 ? target.mealsNext : blankMeals(target.meals);
       target.mealsNext = blankMeals(target.meals);
       target.mealsWeek = monday;
@@ -2144,17 +2153,18 @@
     });
 
     // ---------- Gestion et programmation des missions (page Tâches) ----------
-    let tasksPageView = 'tasks';
+    let tasksPageView = 'bord';
     function resetMissionTimerToCurrent() {
       missionRunning = false; if (missionInt) { clearInterval(missionInt); missionInt = null; } missionEndAt = null;
       missionSec = (getCurrentMission().min || 7) * 60;
     }
     function setTasksPageView(v) {
       tasksPageView = v;
-      document.getElementById('all-tasks-list').classList.toggle('hidden', v !== 'tasks');
-      document.getElementById('all-tasks-count').classList.toggle('hidden', v !== 'tasks');
+      document.getElementById('tab-tasks').dataset.view = v;
+      document.getElementById('tasks-dash').classList.toggle('hidden', v !== 'bord');
+      document.getElementById('tasks-liste').classList.toggle('hidden', v !== 'tasks');
       document.getElementById('missions-page').classList.toggle('hidden', v !== 'missions');
-      [['tpv-tasks', 'tasks'], ['tpv-missions', 'missions']].forEach(([id, key]) => {
+      [['tpv-bord', 'bord'], ['tpv-tasks', 'tasks'], ['tpv-missions', 'missions']].forEach(([id, key]) => {
         const b = document.getElementById(id); const on = key === v;
         b.className = `min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer ${on ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-white hover:bg-white/20'}`;
         b.setAttribute('aria-selected', String(on));
@@ -2265,6 +2275,7 @@
         }
       });
       box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'm-new-title') document.getElementById('m-add').click(); });
+      document.getElementById('tpv-bord').addEventListener('click', () => setTasksPageView('bord'));
       document.getElementById('tpv-tasks').addEventListener('click', () => setTasksPageView('tasks'));
       document.getElementById('tpv-missions').addEventListener('click', () => setTasksPageView('missions'));
       document.getElementById('kid-cfg-open-missions').addEventListener('click', () => {
@@ -2272,7 +2283,7 @@
         closeKidSpace();
         document.querySelector('#bottom-nav [data-tab="tasks"]')?.click(); setTasksPageView('missions');
       });
-      setTasksPageView('tasks');
+      setTasksPageView('bord');
     })();
 
     (function setupShopSettings() {
@@ -3525,11 +3536,180 @@
       }
     }
 
+    // ---------- Repas : tableau de bord et onglets ----------
+    function setMealsView(view) {
+      document.getElementById('tab-meals').dataset.view = view;
+      document.querySelectorAll('.pd-tabs [data-meals-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mealsView === view)));
+      sizeMealsDash();
+    }
+    let dashWeek = 0;
+    function pdDonut(rows, center, caption) {
+      const total = rows.reduce((n, r) => n + r[1], 0);
+      let offset = 25;
+      const arcs = rows.filter((r) => r[1]).map(([, n, color]) => {
+        const pct = (n / total) * 100;
+        const arc = `<circle cx="21" cy="21" r="15.915" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${offset}"></circle>`;
+        offset -= pct; return arc;
+      }).join('');
+      return `<div class="pd-donut"><svg viewBox="0 0 42 42" role="img" aria-label="${escapeHtml(caption)}">
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(148,163,184,.25)" stroke-width="7"></circle>${arcs}
+          <text x="21" y="23.5" text-anchor="middle" fill="currentColor" font-size="7" font-weight="900">${center}</text></svg>
+        <ul>${rows.map(([label, n, color]) => `<li><i style="background:${color}"></i><span>${escapeHtml(label)}</span><b>${n}</b></li>`).join('')}</ul></div>`;
+    }
+    function computeMealsStats() {
+      const planned = (week) => (week || []).reduce((n, m) => n + [m.lunch, m.dinner].filter(isRealMeal).length, 0);
+      const open = state.groceries.filter((g) => !g.checked).sort(byAisle);
+      const aisles = new Map();
+      open.forEach((g) => { const a = AISLES[aisleOf(g.text)]; aisles.set(a, (aisles.get(a) || []).concat(g.text)); });
+      return {
+        thisWeek: planned(state.meals), nextWeek: planned(state.mealsNext),
+        aisles: [...aisles], remaining: open.length,
+        dishes: (state.dishes || []).map((d) => ({ name: d.name, missing: dishMissing(d), urgent: dishUrgent(d), count: d.ingredients.length }))
+          .sort((a, b) => b.urgent.length - a.urgent.length || a.missing.length - b.missing.length),
+      };
+    }
+    function renderMealsDash() {
+      const s = computeMealsStats();
+      const card = (title, view, action, body, cls = '') => `<div class="panel-card pd-chart ${cls}"><div class="pd-head"><h3>${title}</h3><button type="button" data-meals-view="${view}">${action} →</button></div>${body}</div>`;
+      const week = dashWeek ? (state.mealsNext || []) : state.meals;
+      const meal = (v) => (isRealMeal(v) ? escapeHtml(v) : '<span class="pd-empty">—</span>');
+      const menu = `<div class="pd-weekbtns">${['Cette semaine', 'Semaine prochaine'].map((l, w) => `<button type="button" data-dash-week="${w}" aria-pressed="${dashWeek === w}">${l} (${w ? s.nextWeek : s.thisWeek}/14)</button>`).join('')}</div>
+        <table class="pd-menu"><thead><tr><th>Jour</th><th>Midi</th><th>Soir</th></tr></thead><tbody>${week.map((m, i) => `<tr class="${!dashWeek && i === todayDayIndex() ? 'pd-today' : ''}"><th>${escapeHtml(m.day)}</th><td>${meal(m.lunch)}</td><td>${meal(m.dinner)}</td></tr>`).join('')}</tbody></table>`;
+      const fill = dashWeek ? s.nextWeek : s.thisWeek;
+      // Articles dans l'ordre des rayons, sans leurs titres
+      const courses = s.aisles.length
+        ? `<ul class="pd-shoplist">${s.aisles.flatMap(([, items]) => items).map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>`
+        : '<p class="pd-empty">Rien à acheter.</p>';
+      const dishes = s.dishes.length
+        ? `<div class="pd-list">${s.dishes.slice(0, 4).map((d) => `<p><b>${escapeHtml(d.name)}</b> <span class="${d.urgent.length ? 'pd-bad' : ''}">${d.urgent.length ? `à cuisiner vite (${escapeHtml(d.urgent.join(', '))})` : (!d.count ? 'sans ingrédients' : (d.missing.length ? `manque : ${escapeHtml(d.missing.join(', '))}` : '✓ tout en stock'))}</span></p>`).join('')}</div>`
+        : '<p class="pd-empty">Ajoutez vos plats habituels pour voir ce qu’il est possible de cuisiner.</p>';
+      document.getElementById('meals-dash').innerHTML = `
+        ${card('Menus', 'planning', 'Modifier', menu, 'pd-main')}
+        ${card('Remplissage du planning', 'planning', 'Compléter', pdDonut([['Repas prévus', fill, '#14b8a6'], ['À prévoir', 14 - fill, '#475569']], `${Math.round((fill / 14) * 100)}%`, 'Part des repas prévus'), 'pd-fill')}
+        ${card(`Courses · ${s.remaining} à acheter`, 'courses', 'Gérer', courses, 'pd-shop')}
+        ${card('Plats et possibilités', 'plats', 'Voir', dishes, 'pd-dishes')}`;
+      sizeMealsDash();
+    }
+    // Hauteur libre calculée depuis l'écran : la position du menu dépend du contenu, pas fiable
+    function pageRoom(page, nav) {
+      let below = nav.offsetHeight + 8;
+      for (let el = nav.parentElement, n = 0; el && el !== document.documentElement && n < 8 && typeof getComputedStyle === 'function'; el = el.parentElement, n++) {
+        const cs = getComputedStyle(el); below += parseFloat(cs.paddingBottom) + parseFloat(cs.marginBottom);
+      }
+      return Math.floor(window.innerHeight - (page.getBoundingClientRect().top + window.scrollY) - below);
+    }
+    // Chaque onglet de Repas tient entre les onglets et le menu du bas
+    function sizeMealsDash() {
+      const page = document.getElementById('tab-meals'); const nav = document.getElementById('bottom-nav');
+      if (!page?.offsetParent || !nav) return;
+      const h = pageRoom(page, nav);
+      const fits = window.innerWidth > window.innerHeight && window.innerWidth >= 900 && h > 300;
+      page.classList.toggle('mv-fit', fits); page.style.height = fits ? `${h}px` : '';
+    }
+    window.addEventListener('resize', sizeMealsDash);
+    // Quitter puis revenir sur Repas rouvre toujours le tableau de bord
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#bottom-nav [data-tab], [data-jump-tab]')) return;
+      setMealsView('bord'); closeDishModal(); mealTarget = null; renderMealsDash(); setTimeout(sizeMealsDash, 0);
+    });
+    // Stock : tableau de bord à chaque retour, une page sans défilement en paysage
+    function setStockView(v) {
+      document.getElementById('tab-stock').dataset.view = v;
+      document.getElementById('stock-dash').classList.toggle('hidden', v !== 'bord');
+      document.getElementById('stock-liste').classList.toggle('hidden', v !== 'liste');
+      document.querySelectorAll('[data-sk-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skView === v)));
+    }
+    function closeStockModal() { document.getElementById('stock-modal')?.classList.add('hidden'); }
+    function sizeStock() {
+      const page = document.getElementById('tab-stock'); const nav = document.getElementById('bottom-nav');
+      if (!page?.offsetParent || !nav) return;
+      const h = pageRoom(page, nav);
+      const fits = window.innerWidth > window.innerHeight && window.innerWidth >= 900 && h > 300;
+      page.classList.toggle('sk-fit', fits); page.style.height = fits ? `${h}px` : '';
+    }
+    window.addEventListener('resize', sizeStock);
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#bottom-nav [data-tab], [data-jump-tab]')) return;
+      setStockView('bord'); closeStockModal(); stockEditId = ''; stockMerging = false; stockPicked.clear(); renderStock(); setTimeout(sizeStock, 0);
+    });
+    document.getElementById('tab-stock').addEventListener('click', (e) => {
+      const v = e.target.closest('[data-sk-view]'); if (v) { setStockView(v.dataset.skView); return; }
+      const buyDelete = e.target.closest('[data-sk-buy-delete]');
+      if (buyDelete) { removeGroceryItem(buyDelete.dataset.skBuyDelete); return; }
+      const f = e.target.closest('[data-sk-find]');
+      if (f) { document.getElementById('stock-search').value = f.dataset.skFind; document.getElementById('stock-filter').value = 'all'; setStockView('liste'); renderStock(); return; }
+      const chip = e.target.closest('[data-sk-chip]');
+      if (chip) { document.getElementById('stock-filter').value = chip.dataset.skChip; renderStock(); return; }
+      const by = e.target.closest('[data-sk-by]');
+      if (by) { stockBy = by.dataset.skBy; document.getElementById('stock-filter').value = 'all'; renderStock(); return; }
+      if (e.target.closest('#btn-stock-merge')) { stockMerging = !stockMerging; stockPicked.clear(); document.getElementById('stock-merge-name').value = ''; renderStock(); return; }
+      const open = e.target.closest('[data-sk-open]');
+      if (open) {
+        const id = open.dataset.skOpen;
+        if (!stockMerging) stockEditId = id;
+        else {
+          if (stockPicked.has(id)) stockPicked.delete(id); else stockPicked.add(id);
+          const name = document.getElementById('stock-merge-name');
+          if (!name.value) name.value = stockList().find((x) => x.id === id)?.name || '';
+        }
+        renderStock(); return;
+      }
+      if (e.target.closest('#stock-edit-close') || e.target.id === 'stock-edit') { stockEditId = ''; renderStock(); return; }
+      if (e.target.closest('#btn-stock-add')) document.getElementById('stock-modal').classList.remove('hidden');
+      if (e.target.closest('#stock-add-cancel') || e.target.id === 'stock-modal') closeStockModal();
+    });
+    // En revenant sur « Produits » par l'onglet, la recherche repart de zéro
+    document.querySelector('[data-sk-view="bord"]')?.addEventListener('click', () => { document.getElementById('stock-search').value = ''; document.getElementById('stock-filter').value = 'all'; renderStock(); });
+    document.getElementById('stock-manual-form').addEventListener('submit', closeStockModal);
+    document.getElementById('stock-import').addEventListener('change', closeStockModal);
+    document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; closeStockModal(); if (stockEditId) { stockEditId = ''; renderStock(); } });
+    setStockView('bord');
+    // Agenda : saisie, calendrier et liste tiennent sur un écran en paysage
+    function sizeAgenda() {
+      const page = document.getElementById('tab-agenda'); const nav = document.getElementById('bottom-nav');
+      if (!page?.offsetParent || !nav) return;
+      const h = pageRoom(page, nav);
+      const fits = window.innerWidth > window.innerHeight && window.innerWidth >= 900 && h > 300;
+      page.classList.toggle('ag-fit', fits); page.style.height = fits ? `${h}px` : '';
+    }
+    // Tâches : une page sans défilement en paysage, tableau de bord à chaque retour
+    function sizeTasks() {
+      const page = document.getElementById('tab-tasks'); const nav = document.getElementById('bottom-nav');
+      if (!page?.offsetParent || !nav) return;
+      const h = pageRoom(page, nav);
+      const fits = window.innerWidth > window.innerHeight && window.innerWidth >= 900 && h > 300;
+      page.classList.toggle('tk-fit', fits); page.style.height = fits ? `${h}px` : '';
+    }
+    window.addEventListener('resize', sizeTasks);
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#bottom-nav [data-tab], [data-jump-tab]')) return;
+      setTasksPageView('bord'); setTimeout(sizeTasks, 0);
+    });
+    document.getElementById('tasks-dash').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tk-bulk]');
+      if (b) { document.getElementById(`btn-bulk-overdue-${b.dataset.tkBulk}`).click(); return; }
+      const c = e.target.closest('[data-tk-check]'); if (!c) return;
+      const t = state.tasks.find((x) => String(x.id) === c.dataset.tkCheck); if (t) toggleTaskCheck(t, e);
+    });
+    window.addEventListener('resize', sizeAgenda);
+    document.addEventListener('click', (e) => { if (e.target.closest('#bottom-nav, [data-jump-tab]')) setTimeout(sizeAgenda, 0); });
+    window.addEventListener('resize', sizeMealsDash);
+    // Recalcule quand la page devient visible
+    document.getElementById('bottom-nav').addEventListener('click', () => setTimeout(sizeMealsDash, 0));
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-jump-tab="meals"]')) setTimeout(sizeMealsDash, 0); });
+    document.getElementById('tab-meals').addEventListener('click', (e) => {
+      const w = e.target.closest('[data-dash-week]'); if (w) { dashWeek = Number(w.dataset.dashWeek); renderMealsDash(); return; }
+      const b = e.target.closest('[data-meals-view]'); if (b) { setMealsView(b.dataset.mealsView); if (b.dataset.mealsView === 'bord') renderMealsDash(); }
+    });
+    setMealsView('bord');
+
     let mealWeekShown = 0;
     const shownMeals = () => (mealWeekShown ? state.mealsNext : state.meals);
     function renderMealsAndGroceries() {
       if (!state.mealsWeek || !state.mealsNext?.length) rollMealWeeks(state, todayISO());
       renderDishes();
+      renderMealsDash();
+      renderMealSuggestions();
       const grid = document.getElementById('meals-week-grid');
       grid.innerHTML = '';
       const todayIdx = todayDayIndex();
@@ -3561,6 +3741,7 @@
 
       const gList = document.getElementById('grocery-list');
       gList.innerHTML = '';
+      const gCols = document.createElement('div'); gCols.className = 'pm-cols'; gList.appendChild(gCols);
       let lastGroup = null;
       state.groceries.slice().sort(byAisle).forEach((g) => {
         const group = g.checked ? 'Dans le caddie' : AISLES[aisleOf(g.text)];
@@ -3568,7 +3749,7 @@
           lastGroup = group;
           const head = document.createElement('div');
           head.className = 'pt-1 text-xs font-extrabold uppercase text-amber-300'; head.textContent = group;
-          gList.appendChild(head);
+          gCols.appendChild(head);
         }
         const row = document.createElement('div');
         row.className = 'rounded-xl bg-white/[0.03] px-3 py-2 flex items-center justify-between gap-2';
@@ -3580,7 +3761,7 @@
           ${g.checked ? '' : `<select data-aisle="${escapeHtml(g.id)}" aria-label="Changer de rayon" style="width:5rem" class="min-h-[36px] rounded-lg bg-[#182428] border border-white/10 text-xs text-slate-300"><option value="" selected hidden>Rayon</option>${AISLES.map((a) => `<option>${a}</option>`).join('')}</select>`}
           <button type="button" data-del-grocery="${g.id}" class="text-xs font-bold text-slate-500 hover:text-rose-400 cursor-pointer">✕</button>
         `;
-        gList.appendChild(row);
+        gCols.appendChild(row);
       });
       renderMealSuggestions();
     }
@@ -5085,12 +5266,45 @@
       modal.classList.remove('flex');
     }
 
+    function toggleTaskCheck(t, e) {
+      const isoToday = todayISO();
+      if (getEffectiveTaskOwner(t, isoToday) === 'Hugo') toggleHugoTaskDone(t, !t.done, e);
+      else if (getTaskCompletions(t)[isoToday] || getAdvanceThisWeek(t, isoToday)) showToast('✓ Déjà fait pour cette semaine');
+      else { pushUndoSnapshot(); t.done = !t.done; saveState(); renderDashboard(); renderAllTasksPage(); }
+    }
+    function renderTasksDash() {
+      const root = document.getElementById('tasks-dash');
+      if (!root) return;
+      const isoToday = todayISO(); const dayIdx = todayDayIndex();
+      const momentOrder = { matin: 0, jour: 1, soir: 2 };
+      const momentLabels = { matin: 'Matin', jour: 'Journée', soir: 'Soir' };
+      const list = getHomeTasks(isoToday, dayIdx); // même liste que la page Aujourd’hui
+      const isDone = (t) => isTaskDoneForHome(t, isoToday);
+      const late = list.filter((t) => !isDone(t) && isTaskOverdue(t, isoToday));
+      const done = list.filter(isDone).length;
+      const rank = (t) => (isDone(t) ? 2 : (isTaskOverdue(t, isoToday) ? 0 : 1)) * 10 + (momentOrder[normalizeMoment(t.moment)] ?? 1);
+      const owners = ['Famille', 'Papa', 'Maman', 'Hugo'];
+      list.forEach((t) => { const o = getEffectiveTaskOwner(t, isoToday); if (!owners.includes(o)) owners.push(o); });
+      const people = owners.map((o) => {
+        const mine = list.filter((t) => getEffectiveTaskOwner(t, isoToday) === o).sort((a, b) => rank(a) - rank(b));
+        const rows = mine.map((t) => `<button type="button" class="tk-task${isDone(t) ? ' tk-done' : ''}${!isDone(t) && isTaskOverdue(t, isoToday) ? ' tk-late' : ''}" data-tk-check="${escapeHtml(String(t.id))}" aria-pressed="${isDone(t)}"><i>✓</i><span>${escapeHtml(t.title)}</span>${o === 'Hugo' ? `<em class="tk-stars">+${getHugoTaskStars(t)} ⭐</em>` : ''}<small>${!isDone(t) && isTaskOverdue(t, isoToday) ? 'En retard' : momentLabels[normalizeMoment(t.moment)] || 'Journée'}</small></button>`).join('');
+        return `<div class="panel-card tk-person"><div class="pd-head"><h3><span class="tk-name ${badgeClass(o)}" style="${badgeStyle(o)}">${escapeHtml(profileLabel(o))}</span></h3><b>${mine.filter(isDone).length}/${mine.length}</b></div><div class="tk-tasks custom-scroll">${rows || '<p class="pd-empty">Rien aujourd’hui.</p>'}</div></div>`;
+      }).join('');
+      const donut = pdDonut([['Faites', done, '#14b8a6'], ['À faire', list.length - done - late.length, '#64748b'], ['En retard', late.length, '#fb7185']], list.length ? `${Math.round((done / list.length) * 100)}%` : '—', 'Avancement de la journée');
+      const lateBody = late.length
+        ? `<div class="pd-list">${late.map((t) => `<p><b>${escapeHtml(t.title)}</b> · ${escapeHtml(profileLabel(getEffectiveTaskOwner(t, isoToday)))}</p>`).join('')}</div><div class="tk-bulk"><button type="button" data-tk-bulk="today">→ Aujourd’hui</button><button type="button" data-tk-bulk="tomorrow">→ Demain</button></div>`
+        : '<p class="pd-empty">Aucun retard ✓</p>';
+      root.innerHTML = `<div class="tk-people">${people}</div><div class="tk-side">
+        <div class="panel-card tk-progress"><div class="pd-head"><h3>Journée</h3><b>${done}/${list.length}</b></div>${donut}</div>
+        <div class="panel-card tk-overdue"><div class="pd-head"><h3>En retard · ${late.length}</h3></div>${lateBody}</div></div>`;
+    }
     function renderAllTasksPage() {
       const listEl = document.getElementById('all-tasks-list');
       const countEl = document.getElementById('all-tasks-count');
       const summaryEl = document.getElementById('all-tasks-summary');
       const bulkEl = document.getElementById('all-tasks-bulk-actions');
       if (!listEl || !countEl) return;
+      renderTasksDash();
 
       const statusFilter = document.getElementById('all-tasks-filter-status')?.value || 'all';
       const ownerFilter = document.getElementById('all-tasks-filter-owner')?.value || 'all';
@@ -5108,14 +5322,7 @@
       const doneCount = allTasks.filter(t => t.done).length;
 
       if (summaryEl) {
-        summaryEl.innerHTML = `
-          <div class="flex justify-between"><span>Total tâches :</span><strong class="text-white">${allTasks.length}</strong></div>
-          <div class="flex justify-between"><span>En retard :</span><strong class="${overdueCount ? 'text-rose-300' : 'text-slate-300'}">${overdueCount}</strong></div>
-          <div class="flex justify-between"><span>Aujourd’hui :</span><strong class="text-teal-300">${todayCount}</strong></div>
-          <div class="flex justify-between"><span>À venir / Futures :</span><strong class="text-amber-300">${futureCount}</strong></div>
-          <div class="flex justify-between"><span>Récurrentes :</span><strong class="text-sky-300">${recurringCount}</strong></div>
-          <div class="flex justify-between"><span>Terminées :</span><strong class="text-emerald-300">${doneCount}</strong></div>
-        `;
+        summaryEl.innerHTML = `<span>Total <strong>${allTasks.length}</strong></span><span>En retard <strong class="${overdueCount ? 'text-rose-300' : ''}">${overdueCount}</strong></span><span>Aujourd’hui <strong>${todayCount}</strong></span><span>À venir <strong>${futureCount}</strong></span><span>Récurrentes <strong>${recurringCount}</strong></span><span>Terminées <strong>${doneCount}</strong></span>`;
       }
       if (bulkEl) bulkEl.classList.toggle('hidden', overdueCount === 0);
 
@@ -5185,19 +5392,7 @@
         chk.type = 'button';
         chk.className = `w-9 h-9 mt-0.5 sm:mt-0 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold cursor-pointer ${t.done ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/30 text-transparent hover:border-white/60'}`;
         chk.textContent = '✓';
-        chk.addEventListener('click', (e) => {
-          if (effOwner === 'Hugo') {
-            toggleHugoTaskDone(t, !t.done, e);
-          } else if (getTaskCompletions(t)[isoToday] || getAdvanceThisWeek(t, isoToday)) {
-            showToast('✓ Déjà fait pour cette semaine');
-          } else {
-            pushUndoSnapshot();
-            t.done = !t.done;
-            saveState();
-            renderDashboard();
-            renderAllTasksPage();
-          }
-        });
+        chk.addEventListener('click', (e) => toggleTaskCheck(t, e));
 
         const body = document.createElement('div');
         body.className = 'min-w-0 flex-1 space-y-1';
@@ -5494,6 +5689,7 @@
       state.activeTab = 'tasks';
       const stSel = document.getElementById('all-tasks-filter-status');
       if (stSel) stSel.value = 'overdue';
+      setTasksPageView('tasks');
       saveState();
       renderNavigation();
       renderAllTasksPage();
@@ -5983,8 +6179,14 @@
         if (d) { d.name = title; d.ingredients = ingredients; d.steps = stepText; if (photo) d.photo = photo; }
         else dishList().push({ id: `d-${Date.now()}`, name: title, ingredients, steps: stepText, photo });
         editingDish = ''; editingDishPhoto = ''; form.reset(); updateDishPhotoPreview();
-        saveState(); renderMealsAndGroceries(); showToast('Recette enregistrée ✓');
+        saveState(); closeDishModal(); renderMealsAndGroceries(); showToast('Recette enregistrée ✓');
       });
+      const modal = document.getElementById('dish-modal');
+      document.getElementById('dish-add').addEventListener('click', () => {
+        editingDish = ''; editingDishPhoto = ''; form.reset(); updateDishPhotoPreview(); modal.classList.remove('hidden'); name.focus();
+      });
+      document.getElementById('dish-cancel').addEventListener('click', closeDishModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeDishModal(); });
       photoInput.addEventListener('change', () => {
         const file = photoInput.files && photoInput.files[0];
         if (!file) return;
@@ -5997,7 +6199,7 @@
         if (a === 'shop') addMissingToGroceries(d);
         if (a === 'edit') {
           editingDish = d.id; name.value = d.name; ing.value = d.ingredients.join(', '); steps.value = d.steps || '';
-          editingDishPhoto = d.photo || ''; updateDishPhotoPreview(); name.scrollIntoView({ block: 'center' });
+          editingDishPhoto = d.photo || ''; updateDishPhotoPreview(); document.getElementById('dish-modal').classList.remove('hidden');
         }
         if (a === 'del') {
           pushUndoSnapshot(); state.dishes = dishList().filter((x) => x !== d);
@@ -6029,6 +6231,10 @@
     }
     document.getElementById('btn-home-lunch-to-grocery')?.addEventListener('click', () => addMealItemToGroceries(document.getElementById('meal-lunch')?.value, 'Midi'));
     document.getElementById('btn-home-dinner-to-grocery')?.addEventListener('click', () => addMealItemToGroceries(document.getElementById('meal-dinner')?.value, 'Soir'));
+    document.getElementById('meals-week-grid').addEventListener('focusin', (e) => {
+      if (e.target.dataset.mealSlot === undefined) return;
+      mealTarget = { w: mealWeekShown, i: Number(e.target.dataset.mealIdx), slot: e.target.dataset.mealSlot }; showMealTarget();
+    });
     document.getElementById('meals-week-grid').addEventListener('input', (e) => {
       const idx = e.target.dataset.mealIdx, slot = e.target.dataset.mealSlot;
       if (idx !== undefined && slot) { shownMeals()[Number(idx)][slot] = e.target.value; saveState(); renderDashboard(); }
@@ -6056,7 +6262,7 @@
       renderDashboard();
       showToast('Repas génériques nettoyés');
     });
-    [0, 1].forEach((w) => document.getElementById(`meal-week-${w}`).addEventListener('click', () => { mealWeekShown = w; renderMealsAndGroceries(); }));
+    [0, 1].forEach((w) => document.getElementById(`meal-week-${w}`).addEventListener('click', () => { mealTarget = null; mealWeekShown = w; renderMealsAndGroceries(); }));
     document.getElementById('btn-clear-week-meals')?.addEventListener('click', () => {
       pushUndoSnapshot();
       shownMeals().forEach((m) => { m.lunch = ''; m.dinner = ''; });
@@ -6124,7 +6330,7 @@
     document.getElementById('grocery-list').addEventListener('click', (e) => {
       const t = e.target.closest('[data-toggle-grocery]'), d = e.target.closest('[data-del-grocery]');
       if (t) { const it = state.groceries.find(x => x.id === t.dataset.toggleGrocery); if (it) { it.checked = !it.checked; saveState(); renderDashboard(); renderMealsAndGroceries(); } }
-      if (d) { pushUndoSnapshot(); state.groceries = state.groceries.filter(x => x.id !== d.dataset.delGrocery); saveState(); renderDashboard(); renderMealsAndGroceries(); }
+      if (d) removeGroceryItem(d.dataset.delGrocery);
     });
     document.getElementById('btn-clear-checked-groceries').addEventListener('click', () => { pushUndoSnapshot(); state.groceries = state.groceries.filter(x => !x.checked); saveState(); renderDashboard(); renderMealsAndGroceries(); });
 
@@ -6832,6 +7038,7 @@
     const OPEN_DAYS = { frigo: 3, congel: 0, placard: 30 }; // valeurs de départ, modifiables produit par produit
     const STOCK_UNITS = ['pièce', 'paquet', 'sachet', 'boîte', 'bouteille', 'litre', 'kg'];
     let stockMode = 'in';
+    let stockBy = 'place'; let stockEditId = ''; let stockMerging = false; const stockPicked = new Set();
     function stockList() { if (!Array.isArray(state.stock)) state.stock = []; return state.stock; }
     function productMemory() { if (!state.products || typeof state.products !== 'object') state.products = {}; return state.products; }
     function addDaysISO(iso, n) { const d = parseISODateLocal(iso); d.setDate(d.getDate() + n); return isoFromDate(d); }
@@ -6858,37 +7065,134 @@
     }
     function stockSay(msg) { document.getElementById('stock-last').textContent = msg; }
     // Un second achat rejoint le lot non daté et non ouvert ; sinon il forme un nouveau lot
+    function normalizeBarcode(value) {
+      return String(value || '').replace(/\D/g, '');
+    }
+    function isGenericStockName(name, code) {
+      const label = String(name || '').trim();
+      return !label || label === `Produit ${code}` || /^Produit\s+\d+$/i.test(label);
+    }
+    function preferredStockName(entries) {
+      const labels = entries.map((x) => String(x.name || '').trim()).filter(Boolean);
+      return labels.find((label) => !/^Produit\s+\d+$/i.test(label)) || labels[0] || '';
+    }
     function stockAdd(name, code, place, unit) {
-      const mem = productMemory()[code] || {};
-      const label = mem.name || name;
-      const same = stockList().find((x) => !x.openedAt && !x.expiry && x.name.toLowerCase() === label.toLowerCase());
+      const barcode = normalizeBarcode(code);
+      const mem = barcode ? productMemory()[barcode] || {} : {};
+      const supplied = String(name || '').trim();
+      const rememberedKnown = mem.name && !isGenericStockName(mem.name, barcode) ? mem.name : '';
+      const suppliedKnown = supplied && !isGenericStockName(supplied, barcode) ? supplied : '';
+      const label = rememberedKnown || suppliedKnown || mem.name || supplied || (barcode ? `Produit ${barcode}` : '');
+      const codeMatch = barcode ? stockList().find((x) => lotCodes(x).includes(barcode)) : null;
+      const twins = stockList().filter((x) => x.name.trim().toLowerCase() === label.trim().toLowerCase());
+      const same = codeMatch || twins.find((x) => x.place === (mem.place || place)) || twins[0];
       if (same) {
-        same.qty += 1; if (!same.expiry && !productMemory()[productKey(same)]?.noDate) same.todo = true; same.codes = [...new Set([...lotCodes(same), code])].filter(Boolean); same.code = same.code || code;
-        if (unit && !same.unit) same.unit = unit;
-        rememberCode(code, same); syncStockGrocery(same, false); return same;
+        if (codeMatch && isGenericStockName(same.name, barcode) && label && !isGenericStockName(label, barcode)) renameStock(same, label);
+        same.qty += 1;
+        if (!same.expiry && !productMemory()[productKey(same)]?.noDate) same.todo = true;
+        same.codes = [...new Set([...lotCodes(same), barcode].filter(Boolean))];
+        same.code = same.code || barcode;
+        if (unit && (!same.unit || same.unit === 'pièce')) same.unit = unit;
+        rememberCode(barcode, same); syncStockGrocery(same, false); return same;
       }
       const p = mem.place || place || 'placard';
-      const entry = newStockEntry(label, code, p, mem.openDays ?? OPEN_DAYS[p]);
+      const entry = newStockEntry(label, barcode, p, mem.openDays ?? OPEN_DAYS[p]);
       entry.unit = unit || mem.unit || 'pièce';
       const pm = productMemory()[productKey(entry)] || {};
       if (pm.photo) entry.photo = pm.photo;
       if (pm.unit && !unit) entry.unit = pm.unit;
       if (!productMemory()[productKey(entry)]?.noDate) entry.todo = true;
-      stockList().unshift(entry); if (!label.startsWith('Produit ')) rememberCode(code, entry);
+      stockList().unshift(entry); if (!isGenericStockName(label, barcode)) rememberCode(barcode, entry);
       syncStockGrocery(entry, false); return entry;
     }
     // Seuil d'alerte, mémorisé par produit : -1 = achat ponctuel, 0 = quand il n'y en a plus
     // Le nom est celui de la famille : plusieurs marques nommées « Eau » comptent ensemble
     const productKey = (x) => `n:${x.name.trim().toLowerCase()}`;
     function stockAlertLevel(x) { const m = productMemory(); const a = m[productKey(x)]?.alert ?? m[x.code]?.alert; return Number.isFinite(a) ? a : 0; }
-    const lotCodes = (x) => [...new Set([x.code, ...(x.codes || [])])].filter(Boolean);
+    const lotCodes = (x) => [...new Set([x.code, ...(x.codes || [])].map(normalizeBarcode).filter(Boolean))];
+    function associatedStockCodes(x) {
+      const codes = new Set(lotCodes(x));
+      const name = x.name.trim().toLowerCase();
+      Object.entries(productMemory()).forEach(([key, value]) => {
+        if (!key.startsWith('n:') && value?.name?.trim().toLowerCase() === name) codes.add(key);
+      });
+      return [...codes].filter(Boolean).sort();
+    }
     function rememberCode(code, x) { if (code) productMemory()[code] = { ...productMemory()[code], name: x.name, place: x.place, openDays: x.openDays, unit: x.unit }; }
     // Réunit les lignes fermées, de même nom, même emplacement et même date
-    function mergeStock(x) {
-      const twin = stockList().find((y) => y !== x && !x.openedAt && !y.openedAt && productKey(y) === productKey(x) && y.place === x.place && y.expiry === x.expiry);
-      if (!twin) return;
-      twin.qty += x.qty; if (x.photo && !twin.photo) twin.photo = x.photo; twin.codes = [...new Set([...lotCodes(twin), ...lotCodes(x)])]; twin.code = twin.code || x.code;
-      state.stock = stockList().filter((y) => y !== x);
+    function mergeStock(x, anyPlace) {
+      const codes = lotCodes(x);
+      const twins = stockList().filter((y) => {
+        if (y === x) return false;
+        const sharedCode = codes.some((code) => lotCodes(y).includes(code));
+        const sameFamily = productKey(y) === productKey(x) && (anyPlace || y.place === x.place);
+        const compatibleUnit = (y.unit === 'kg') === (x.unit === 'kg');
+        return sharedCode || (sameFamily && compatibleUnit);
+      });
+      if (!twins.length) return x;
+      const previousKeys = new Set([x, ...twins].map(productKey));
+      const keep = twins[0];
+      const gone = [x, ...twins.slice(1)];
+      gone.forEach((y) => {
+        keep.qty += y.qty; if (y.photo && !keep.photo) keep.photo = y.photo;
+        keep.expiry = [keep.expiry, y.expiry].filter(Boolean).sort()[0] || '';
+        if (y.openedAt && (!keep.openedAt || y.openedAt < keep.openedAt)) { keep.openedAt = y.openedAt; keep.openDays = y.openDays; }
+        keep.codes = [...new Set([...lotCodes(keep), ...lotCodes(y)])]; keep.code = keep.code || y.code;
+        if (y.todo) keep.todo = true;
+      });
+      keep.name = preferredStockName([keep, ...gone]) || keep.name.trim();
+      if (keep.unit === 'pièce') {
+        const unit = [keep, ...gone].map((y) => y.unit).find((value) => value && value !== 'pièce');
+        if (unit) keep.unit = unit;
+      }
+      state.stock = stockList().filter((y) => !gone.includes(y));
+      const newKey = productKey(keep);
+      state.groceries.forEach((g) => {
+        if (!g.checked && previousKeys.has(g.stockKey)) { g.stockKey = newKey; g.text = keep.name; }
+      });
+      const seen = new Set();
+      state.groceries = state.groceries.filter((g) => {
+        if (g.checked || !g.stockKey) return true;
+        if (seen.has(g.stockKey)) return false;
+        seen.add(g.stockKey); return true;
+      });
+      lotCodes(keep).forEach((c) => rememberCode(c, keep));
+      return keep;
+    }
+    // Réunit les doublons déjà enregistrés
+    function mergeDuplicates() {
+      const initial = stockList().length;
+      let before;
+      do {
+        before = stockList().length;
+        stockList().slice().forEach((x) => { if (stockList().includes(x)) mergeStock(x); });
+      } while (stockList().length !== before);
+      if (stockList().length !== initial) saveState();
+    }
+    // Renommer : les codes-barres, les réglages et la liste de courses suivent le nouveau nom
+    function renameStock(x, name) {
+      const oldKey = productKey(x); const oldName = x.name.trim().toLowerCase();
+      x.name = name.trim().slice(0, 60) || x.name;
+      const newKey = productKey(x); const mem = productMemory();
+      lotCodes(x).forEach((c) => rememberCode(c, x));
+      if (newKey === oldKey) return;
+      const kept = Object.fromEntries(Object.entries(mem[oldKey] || {}).filter(([, v]) => v !== undefined));
+      mem[newKey] = { ...kept, ...mem[newKey] };
+      if (!stockList().some((y) => productKey(y) === oldKey)) {
+        Object.keys(mem).forEach((c) => { if (!c.startsWith('n:') && mem[c]?.name?.trim().toLowerCase() === oldName) mem[c] = { ...mem[c], name: x.name }; });
+        state.groceries.forEach((g) => { if (!g.checked && g.stockKey === oldKey) { g.stockKey = newKey; g.text = x.name; } });
+        const seen = new Set();
+        state.groceries = state.groceries.filter((g) => { if (g.checked || !g.stockKey) return true; if (seen.has(g.stockKey)) return false; seen.add(g.stockKey); return true; });
+      }
+    }
+    function mergeSelected(lines, name) {
+      if (!lines.length) return null;
+      const main = lines.slice().sort((a, b) => b.qty - a.qty)[0];
+      lines.forEach((x) => renameStock(x, name));
+      lines.forEach((x) => { x.place = main.place; });
+      const kept = mergeStock(main, true);
+      syncStockGrocery(kept, false);
+      return kept;
     }
     function stockTotal(x) { return stockList().filter((y) => productKey(y) === productKey(x)).reduce((n, y) => n + y.qty, 0); }
     // Ajoute aux courses au seuil ; retire l'ajout automatique non coché quand le stock remonte
@@ -6904,8 +7208,25 @@
     }
     function stockRemoveOne(entry) {
       entry.qty -= 1;
+      entry.openedAt = ''; // l'unité entamée part en premier
       if (entry.qty <= 0) state.stock = stockList().filter((x) => x !== entry);
       return syncStockGrocery(entry, true);
+    }
+    function setStockQuantity(x, value, unit) {
+      const qty = Math.max(1, Math.min(999, parseInt(value, 10) || 1));
+      x.qty = qty;
+      if (unit && STOCK_UNITS.includes(unit)) x.unit = unit;
+      lotCodes(x).forEach((code) => rememberCode(code, x));
+      return x;
+    }
+    function removeGroceryItem(id) {
+      const item = state.groceries.find((g) => g.id === id);
+      if (!item) return false;
+      pushUndoSnapshot();
+      state.groceries = state.groceries.filter((g) => g.id !== id);
+      saveState(); renderDashboard(); renderMealsAndGroceries(); renderStockDash();
+      showToast(`✓ ${item.text} retiré de la liste`);
+      return true;
     }
     function refreshStock() { saveState(); renderStock(); renderDashboard(); renderMealsAndGroceries(); }
     async function lookupProduct(code) {
@@ -6918,6 +7239,25 @@
         const name = String(p.product_name_fr || p.product_name || '').trim();
         return name ? [name, String(p.brands || '').split(',')[0].trim()].filter(Boolean).join(' · ').slice(0, 60) : '';
       } catch { lookupFailedAt = Date.now(); checkNetwork(); return ''; }
+    }
+    function applyProductName(code, name) {
+      const barcode = normalizeBarcode(code);
+      const label = String(name || '').trim().slice(0, 60);
+      if (!barcode || !label) return null;
+      productMemory()[barcode] = { ...productMemory()[barcode], name: label };
+      stockList().filter((x) => lotCodes(x).includes(barcode)).forEach((x) => {
+        if (isGenericStockName(x.name, barcode)) renameStock(x, label);
+        else rememberCode(barcode, x);
+      });
+      mergeDuplicates();
+      const kept = stockList().find((x) => lotCodes(x).includes(barcode));
+      if (kept) {
+        rememberCode(barcode, kept);
+        state.groceries.forEach((g) => {
+          if (!g.checked && g.text === `Produit ${barcode}`) { g.text = kept.name; g.stockKey = productKey(kept); }
+        });
+      }
+      return kept;
     }
     let stockCameraStream = null;
     let stockCameraTimer = null;
@@ -7018,7 +7358,7 @@
       stockCameraLastCode = '';
     }
     function handleScan(raw) {
-      const code = String(raw).replace(/\D/g, '');
+      const code = normalizeBarcode(raw);
       if (code.length < 8 || code.length > 14) { stockSay('Code non reconnu, scanne à nouveau.'); return; }
       if (stockMode === 'out') {
         const family = (productMemory()[code]?.name || '').toLowerCase();
@@ -7031,14 +7371,15 @@
         playBlip([520]); refreshStock(); return;
       }
       pushUndoSnapshot();
-      const known = productMemory()[code]?.name || stockList().find((x) => lotCodes(x).includes(code))?.name;
-      const entry = stockAdd(known || `Produit ${code}`, code, 'placard');
+      const knownEntry = stockList().find((x) => lotCodes(x).includes(code));
+      const remembered = productMemory()[code]?.name;
+      const known = knownEntry && !isGenericStockName(knownEntry.name, code) ? knownEntry.name : remembered;
+      const entry = stockAdd(known || knownEntry?.name || `Produit ${code}`, code, 'placard');
       stockSay(`✓ ${entry.name} (${entry.qty})`); playBlip([880]); refreshStock();
-      if (!known) lookupProduct(code).then((name) => {
-        const list = stockList().filter((x) => x.code === code && x.name === `Produit ${code}`);
-        if (!name) { if (list.length) stockSay('Nom introuvable : écris-le dans la liste, il sera mémorisé.'); return; }
-        list.forEach((x) => { x.name = name; });
-        if (list.length) { productMemory()[code] = { ...productMemory()[code], name }; stockSay(`✓ ${name}`); refreshStock(); }
+      if (!known || isGenericStockName(known, code)) lookupProduct(code).then((name) => {
+        if (!name) { stockSay('Nom introuvable : écris-le dans la liste, il sera mémorisé.'); return; }
+        applyProductName(code, name);
+        stockSay(`✓ ${name}`); refreshStock();
       });
     }
     function fileToPhotoDataUrl(file) {
@@ -7063,7 +7404,9 @@
       });
     }
     function renderStock() {
+      mergeDuplicates();
       renderStockAlert();
+      renderStockDash();
       const todoCount = stockList().filter((x) => x.todo).length;
       const todoBtn = document.getElementById('btn-stock-todo');
       todoBtn.classList.toggle('hidden', !todoCount); todoBtn.textContent = `🧺 À ranger (${todoCount})`;
@@ -7074,13 +7417,14 @@
       const q = document.getElementById('stock-search').value.trim().toLowerCase();
       const f = document.getElementById('stock-filter').value;
       const soon = new Set(stockSoon());
-      const list = stockList().filter((x) => (!q || x.name.toLowerCase().includes(q)) && (f === 'all' || (f === 'soon' ? soon.has(x) : x.place === f)))
-        .sort((a, b) => (stockLimit(a) || '9').localeCompare(stockLimit(b) || '9'));
+      const list = stockList().filter((x) => (!q || x.name.toLowerCase().includes(q)) && (f === 'all' || (f === 'soon' ? soon.has(x) : f.startsWith('a:') ? aisleOf(x.name) === Number(f.slice(2)) : x.place === f)))
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       document.getElementById('stock-names').innerHTML = [...new Set(stockList().map((x) => x.name))].map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
-      document.getElementById('stock-count').textContent = `${list.length} ligne(s)`;
+      document.getElementById('stock-count').textContent = `${list.length} produit${list.length > 1 ? 's' : ''}`;
+      renderStockChips(f, soon.size);
       const btn = 'min-h-[44px] px-3 rounded-lg bg-white/10 text-xs font-extrabold text-white cursor-pointer';
       const inp = 'min-h-[44px] px-2 rounded-lg bg-[#182428] border border-white/10 text-xs font-bold text-white';
-      document.getElementById('stock-list').innerHTML = list.length ? list.map((x) => `
+      const card = (x) => `
         <div data-stock="${escapeHtml(x.id)}" class="rounded-2xl border p-2.5 space-y-2 ${soon.has(x) ? 'border-rose-400/50 bg-rose-950/20' : 'border-white/10 bg-white/[0.03]'}">
           <div class="flex items-center gap-2">
             ${x.photo ? `<img src="${x.photo}" alt="" class="w-10 h-10 rounded-lg shrink-0" style="object-fit:cover" />` : ''}
@@ -7090,6 +7434,7 @@
             <button type="button" data-a="more" class="${btn}" aria-label="Un de plus">+</button>
             <label class="${btn}">📷<input type="file" accept="image/*" capture="environment" data-f="photo" class="hidden" /></label>
           </div>
+          <div class="sk-product-codes"><strong>Codes-barres</strong><span>${associatedStockCodes(x).length ? associatedStockCodes(x).map((code) => `<code>${escapeHtml(code)}</code>`).join('') : 'Aucun code associé'}</span></div>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">
             <select data-f="place" aria-label="Emplacement" class="${inp}">${Object.entries(PLACES).map(([k, v]) => `<option value="${k}" ${k === x.place ? 'selected' : ''}>${v}</option>`).join('')}</select>
             <select data-f="unit" aria-label="Unité" class="${inp}">${STOCK_UNITS.map((u) => `<option value="${u}" ${u === (x.unit || 'pièce') ? 'selected' : ''}>${u}</option>`).join('')}</select>
@@ -7102,8 +7447,56 @@
             <label>Racheter <select data-f="alert" class="${inp}">${[[-1, 'jamais'], [0, 'quand fini'], [1, 'à 1 restant'], [2, 'à 2 restants'], [3, 'à 3 restants'], [5, 'à 5 restants']].map(([v, l]) => `<option value="${v}" ${v === stockAlertLevel(x) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
             ${stockLimit(x) ? `<strong class="${soon.has(x) ? 'text-rose-300' : 'text-teal-300'}">${stockLimitLabel(x)}</strong>` : ''}
           </div>
-        </div>`).join('') : '<div class="text-sm text-slate-400 py-4">Rien ici. Scanne un produit pour commencer.</div>';
+        </div>`;
+      document.getElementById('stock-list').innerHTML = list.length ? list.map((x) => `
+        <div data-stock="${escapeHtml(x.id)}" class="sk-row sk-p-${escapeHtml(x.place)}${soon.has(x) ? ' sk-soon' : ''}${stockPicked.has(x.id) ? ' sk-picked' : ''}">
+          <button type="button" class="sk-name" data-sk-open="${escapeHtml(x.id)}">${stockMerging ? `<i>${stockPicked.has(x.id) ? '✓' : ''}</i>` : ''}<span>${escapeHtml(x.name)}<small>${PLACES[x.place] || ''}${x.openedAt ? ' · 1 entamé' : ''}${stockLimit(x) ? ` · <em>${stockLimitLabel(x)}</em>` : ''}</small></span></button>
+          <button type="button" class="sk-code-button" data-sk-open="${escapeHtml(x.id)}" aria-label="Voir les codes-barres" title="Codes-barres">⌨</button>
+          ${stockMerging ? '' : '<button type="button" data-a="less" aria-label="Un de moins">−</button>'}
+          <strong>${stockQtyLabel(x)}</strong>
+          ${stockMerging ? '' : '<button type="button" data-a="more" aria-label="Un de plus">+</button>'}
+        </div>`).join('') : '<div class="text-sm text-slate-400 py-4">Rien ici.</div>';
+      const edited = stockList().find((x) => x.id === stockEditId);
+      document.getElementById('stock-edit').classList.toggle('hidden', !edited);
+      document.getElementById('stock-edit-body').innerHTML = edited ? card(edited) : '';
+      document.getElementById('stock-merge-bar').classList.toggle('hidden', !stockMerging);
+      document.getElementById('stock-merge-count').textContent = `${stockPicked.size} sélectionné${stockPicked.size > 1 ? 's' : ''}`;
+      const mb = document.getElementById('btn-stock-merge');
+      mb.textContent = stockMerging ? '✕ Annuler' : '🔗 Fusionner';
     }
+    const stockQtyLabel = (x) => `${Number(x.qty) || 1} ${escapeHtml(x.unit || 'pièce')}${Number(x.qty) > 1 && x.unit !== 'kg' ? 's' : ''}`;
+    function renderStockChips(active, soonCount) {
+      const all = stockList();
+      const groups = stockBy === 'aisle'
+        ? AISLES.map((label, i) => [`a:${i}`, label, all.filter((x) => aisleOf(x.name) === i).length]).filter((g) => g[2])
+        : Object.entries(PLACES).map(([k, label]) => [k, label, all.filter((x) => x.place === k).length]);
+      document.getElementById('stock-chips').innerHTML = [['all', 'Tout', all.length], ...groups, ['soon', '⚠️ À consommer vite', soonCount]]
+        .map(([k, label, n]) => `<button type="button" data-sk-chip="${k}" aria-pressed="${k === active}">${escapeHtml(label)} <b>${n}</b></button>`).join('');
+      document.querySelectorAll('[data-sk-by]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skBy === stockBy)));
+    }
+    function renderStockDash() {
+      const root = document.getElementById('stock-dash');
+      if (!root) return;
+      const all = stockList();
+      const soon = stockSoon(); const soonSet = new Set(soon);
+      const past = soon.filter((x) => diffDaysISO(stockLimit(x), todayISO()) < 0).length;
+      const places = Object.entries(PLACES).map(([key, label]) => {
+        const items = all.filter((x) => x.place === key).sort((a, b) => (stockLimit(a) || '9').localeCompare(stockLimit(b) || '9') || a.name.localeCompare(b.name, 'fr'));
+        const rows = items.map((x) => `<button type="button" class="sk-item${soonSet.has(x) ? ' sk-soon' : ''}" data-sk-find="${escapeHtml(x.name)}"><span>${escapeHtml(x.name)}${x.openedAt ? ' <small>entamé</small>' : ''}</span><b>${Number(x.qty) || 1} ${escapeHtml(x.unit || 'pièce')}${Number(x.qty) > 1 && x.unit !== 'kg' ? 's' : ''}</b></button>`).join('');
+        return `<div class="panel-card sk-place sk-p-${key}"><div class="pd-head"><h3>${label}</h3><b>${items.length}</b></div><div class="sk-items custom-scroll">${rows || '<p class="pd-empty">Vide.</p>'}</div></div>`;
+      }).join('');
+      const donut = pdDonut([['Bon', all.length - soon.length, '#14b8a6'], ['À consommer vite', soon.length - past, '#fbbf24'], ['Date dépassée', past, '#fb7185']], String(all.length), 'État des produits en stock');
+      const urgent = soon.length
+        ? `<div class="sk-items custom-scroll">${soon.map((x) => `<button type="button" class="sk-item sk-soon" data-sk-find="${escapeHtml(x.name)}"><span>${escapeHtml(x.name)}</span><b>${stockLimitLabel(x)}</b></button>`).join('')}</div>`
+        : '<p class="pd-empty">Rien d’urgent ✓</p>';
+      const buy = (state.groceries || []).filter((g) => !g.checked);
+      const buyBody = buy.length ? `<div class="sk-items custom-scroll">${buy.map((g) => `<div class="sk-item"><span>${escapeHtml(g.text)}</span><button type="button" class="sk-buy-delete" data-sk-buy-delete="${escapeHtml(g.id)}" aria-label="Retirer des courses à racheter" title="Retirer de la liste">✕</button></div>`).join('')}</div>` : '<p class="pd-empty">Rien à racheter.</p>';
+      root.innerHTML = `<div class="sk-places">${places}</div><div class="tk-side">
+        <div class="panel-card tk-progress"><div class="pd-head"><h3>État du stock</h3></div>${donut}</div>
+        <div class="panel-card sk-place sk-urgent"><div class="pd-head"><h3>À consommer vite · ${soon.length}</h3></div>${urgent}</div>
+        <div class="panel-card sk-place sk-buy"><div class="pd-head"><h3>À racheter · ${buy.length}</h3></div>${buyBody}</div></div>`;
+    }
+
     // ---------- Écran plein format : rangement et routine ----------
     function openSheet(id) {
       let el = document.getElementById(id);
@@ -7126,14 +7519,25 @@
       if (!queue.length) { closeSheet('todo-sheet'); refreshStock(); showToast(todoSkipped.size ? 'Les produits passés restent « À ranger »' : 'Tout est rangé ✓'); return; }
       const x = queue[0]; const usual = productMemory()[productKey(x)]?.shelfDays;
       const el = openSheet('todo-sheet');
+      const codes = associatedStockCodes(x);
+      const fieldStyle = 'min-height:56px;padding:0 14px;border-radius:14px;background:#182428;border:1px solid #ffffff22;color:#fff;font-size:18px;font-weight:800';
       el.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
           <strong>🧺 À ranger : ${queue.length}</strong>
           <button type="button" data-t="close" style="${bigBtn(false)};min-height:48px">Finir plus tard</button>
         </div>
         <div style="margin:auto;width:100%;max-width:760px;display:flex;flex-direction:column;gap:20px;text-align:center">
-          <div><input data-t="name" value="${escapeHtml(x.name)}" maxlength="60" aria-label="Nom" style="width:100%;text-align:center;font-size:24px;font-weight:800;min-height:56px;border-radius:14px;background:#182428;border:1px solid #ffffff22;color:#fff" />
-          <div style="margin-top:6px;color:#94a3b8;font-weight:700">Quantité : ${Number(x.qty) || 1}</div></div>
+          <div>
+            <input data-t="name" value="${escapeHtml(x.name)}" maxlength="60" aria-label="Nom" style="width:100%;text-align:center;font-size:24px;font-weight:800;min-height:56px;border-radius:14px;background:#182428;border:1px solid #ffffff22;color:#fff" />
+            <div style="margin-top:12px;margin-bottom:8px;font-weight:800;color:#fcd34d">Quantité et unité</div>
+            <div style="${rowStyle};align-items:center">
+              <button type="button" data-t="qty-less" aria-label="Une unité de moins" style="${bigBtn(false)};min-width:64px">−</button>
+              <input data-t="qty" type="number" min="1" max="999" value="${Number(x.qty) || 1}" aria-label="Quantité" style="${fieldStyle};width:110px;text-align:center;font-size:24px" />
+              <button type="button" data-t="qty-more" aria-label="Une unité de plus" style="${bigBtn(false)};min-width:64px">+</button>
+              <select data-t="unit" aria-label="Unité" style="${fieldStyle};width:auto;min-width:170px">${STOCK_UNITS.map((unit) => `<option value="${unit}" ${unit === (x.unit || 'pièce') ? 'selected' : ''}>${unit}</option>`).join('')}</select>
+            </div>
+            <div style="margin-top:8px;color:#94a3b8;font-weight:700;overflow-wrap:anywhere">Codes-barres : ${codes.length ? codes.map((code) => `<code>${escapeHtml(code)}</code>`).join(' · ') : 'aucun'}</div>
+          </div>
           <div><div style="margin-bottom:8px;font-weight:800;color:#fcd34d">Où ?</div><div style="${rowStyle}">${Object.entries(PLACES).map(([k, v]) => `<button type="button" data-place="${k}" aria-pressed="${k === x.place}" style="${bigBtn(k === x.place)}">${v}</button>`).join('')}</div></div>
           <div><div style="margin-bottom:8px;font-weight:800;color:#fcd34d">À consommer avant ?</div><div style="${rowStyle}">${SHELF.map(([n, l]) => `<button type="button" data-days="${n}" style="${bigBtn(usual === n)}">${l}</button>`).join('')}
             <input type="date" data-t="date" min="${todayISO()}" aria-label="Choisir une date" style="${bigBtn(false)};color-scheme:dark" /></div></div>
@@ -7150,15 +7554,26 @@
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.t === 'close') { closeSheet('todo-sheet'); refreshStock(); return; }
         if (b.dataset.t === 'skip') { todoSkipped.add(x.id); renderTodo(); return; }
+        if (b.dataset.t === 'qty-less' || b.dataset.t === 'qty-more') {
+          const next = Math.max(1, Math.min(999, (Number(x.qty) || 1) + (b.dataset.t === 'qty-more' ? 1 : -1)));
+          if (next !== x.qty) { pushUndoSnapshot(); setStockQuantity(x, next, x.unit); saveState(); renderTodo(); }
+          return;
+        }
         pushUndoSnapshot();
         if (b.dataset.place) { x.place = b.dataset.place; x.openDays = OPEN_DAYS[x.place]; lotCodes(x).forEach((c) => rememberCode(c, x)); saveState(); renderTodo(); return; }
         if (b.dataset.days) done(addDaysISO(todayISO(), Number(b.dataset.days)), Number(b.dataset.days));
         if (b.dataset.t === 'none') done('');
       };
       el.onchange = (e) => {
-        if (e.target.dataset.t === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) && e.target.value >= todayISO()) { pushUndoSnapshot(); done(e.target.value); }
+        if (e.target.dataset.t === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) && e.target.value >= todayISO()) { pushUndoSnapshot(); done(e.target.value); return; }
+        if (e.target.dataset.t === 'qty') {
+          const value = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+          if (value !== x.qty) { pushUndoSnapshot(); setStockQuantity(x, value, x.unit); saveState(); renderTodo(); }
+          return;
+        }
+        if (e.target.dataset.t === 'unit') { pushUndoSnapshot(); setStockQuantity(x, x.qty, e.target.value); saveState(); renderTodo(); return; }
         if (e.target.dataset.t === 'name' && e.target.value.trim()) {
-          pushUndoSnapshot(); x.name = e.target.value.trim(); lotCodes(x).forEach((c) => rememberCode(c, x)); saveState();
+          pushUndoSnapshot(); renameStock(x, e.target.value.trim()); mergeStock(x); saveState(); renderTodo();
         }
       };
     }
@@ -7214,10 +7629,33 @@
     document.getElementById('btn-routine').addEventListener('click', openRoutine);
     document.getElementById('btn-stock-todo').addEventListener('click', () => { todoSkipped = new Set(); document.activeElement?.blur(); renderTodo(); });
 
+    function importScanItems(items) {
+      let total = 0;
+      items.slice(0, 500).forEach((it) => {
+        const code = normalizeBarcode(it.code).slice(0, 14);
+        const given = String(it.name || '').trim().slice(0, 60);
+        const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
+        if (!code && !given) return;
+        const knownEntry = code ? stockList().find((x) => lotCodes(x).includes(code)) : null;
+        const remembered = code ? productMemory()[code]?.name : '';
+        const known = knownEntry && !isGenericStockName(knownEntry.name, code) ? knownEntry.name : remembered;
+        const label = given && !isGenericStockName(given, code) ? given : (known || given || `Produit ${code}`);
+        let entry;
+        for (let i = 0; i < qty; i++) entry = stockAdd(label, code, 'placard');
+        total += qty;
+        if (code && isGenericStockName(label, code)) lookupProduct(code).then((name) => {
+          if (!name) return;
+          applyProductName(code, name); refreshStock();
+        });
+      });
+      return total;
+    }
+
     (function setupStock() {
       const list = document.getElementById('stock-list');
+      const editBox = document.getElementById('stock-edit-body');
       const find = (el) => stockList().find((x) => x.id === el.closest('[data-stock]')?.dataset.stock);
-      list.addEventListener('click', (e) => {
+      const onStockClick = (e) => {
         const b = e.target.closest('[data-a]'); if (!b) return;
         const x = find(b); if (!x) return;
         pushUndoSnapshot();
@@ -7227,13 +7665,12 @@
         if (a === 'week' || a === 'month') delete x.todo;
         if (a === 'week' || a === 'month') x.expiry = addDaysISO(todayISO(), a === 'week' ? 7 : 30);
         if (a === 'open') {
-          // Une seule unité est ouverte : les autres restent fermées
-          if (x.qty > 1) { x.qty -= 1; stockList().unshift({ ...newStockEntry(x.name, x.code, x.place, x.openDays), expiry: x.expiry, openedAt: todayISO() }); }
-          else x.openedAt = todayISO();
+          // Une unité est entamée : la ligne reste unique
+          x.openedAt = todayISO();
         }
         refreshStock();
-      });
-      list.addEventListener('change', (e) => {
+      };
+      const onStockChange = (e) => {
         const el = e.target.closest('[data-f]'); if (!el) return;
         const x = find(el); if (!x) return;
         pushUndoSnapshot();
@@ -7251,18 +7688,26 @@
           productMemory()[productKey(x)] = { ...productMemory()[productKey(x)], alert: Number(el.value) };
           syncStockGrocery(x, true); setTimeout(refreshStock, 0); return;
         }
-        const oldKey = productKey(x);
         if (f === 'expiry') delete x.todo;
         if (f === 'openDays') x.openDays = Math.max(0, Math.min(365, parseInt(el.value, 10) || 0));
-        else if (f === 'name') x.name = el.value.trim() || x.name;
+        else if (f === 'name') renameStock(x, el.value);
         else x[f] = el.value;
         if (f === 'place') x.openDays = OPEN_DAYS[x.place];
-        const newKey = productKey(x);
-        if (newKey !== oldKey) productMemory()[newKey] = { alert: productMemory()[oldKey]?.alert, ...productMemory()[newKey] };
-        lotCodes(x).forEach((c) => rememberCode(c, x));
-        mergeStock(x);
-        state.groceries.forEach((g) => { if (!g.checked && g.stockKey === oldKey) { g.stockKey = newKey; g.text = x.name; } });
+        const kept = mergeStock(x);
+        if (stockEditId === x.id) stockEditId = kept.id;
+        if (f === 'name' && kept !== x) showToast(`✓ Regroupé : ${kept.name} (${kept.qty})`);
         setTimeout(refreshStock, 0);
+      };
+      [list, editBox].forEach((box) => { box.addEventListener('click', onStockClick); box.addEventListener('change', onStockChange); });
+      document.getElementById('stock-merge-bar').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('stock-merge-name').value.trim();
+        const lines = stockList().filter((x) => stockPicked.has(x.id));
+        if (!name || lines.length < 2) { showToast('Choisis au moins deux produits'); return; }
+        pushUndoSnapshot();
+        const kept = mergeSelected(lines, name);
+        stockMerging = false; stockPicked.clear();
+        showToast(`✓ Regroupé : ${kept.name} (${kept.qty})`); refreshStock();
       });
       document.getElementById('stock-import').addEventListener('change', async (e) => {
         const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -7271,20 +7716,7 @@
         if (!Array.isArray(state.imports)) state.imports = [];
         if (state.imports.includes(data.id) && !window.confirm('Cette liste a déjà été importée. L’ajouter encore une fois ?')) return;
         pushUndoSnapshot();
-        let total = 0;
-        data.items.slice(0, 500).forEach((it) => {
-          const code = String(it.code || '').replace(/\D/g, '').slice(0, 14);
-          const given = String(it.name || '').trim().slice(0, 60);
-          const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
-          if (!code && !given) return;
-          let entry;
-          for (let i = 0; i < qty; i++) entry = stockAdd(given || `Produit ${code}`, code, 'placard');
-          total += qty;
-          if (entry.name === `Produit ${code}`) lookupProduct(code).then((name) => {
-            if (!name) return;
-            entry.name = name; rememberCode(code, entry); mergeStock(entry); refreshStock();
-          });
-        });
+        const total = importScanItems(data.items);
         const done = new Set(Array.isArray(data.checked) ? data.checked : []);
         state.groceries.forEach((g) => { if (done.has(g.id)) g.checked = true; });
         state.imports = [data.id, ...state.imports.filter((i) => i !== data.id)].slice(0, 30);
@@ -7295,7 +7727,7 @@
       document.getElementById('stock-filter').addEventListener('change', renderStock);
       document.getElementById('btn-stock-alert').addEventListener('click', () => {
         document.getElementById('stock-filter').value = 'soon';
-        document.querySelector('#bottom-nav [data-tab="stock"]').click(); renderStock();
+        document.querySelector('#bottom-nav [data-tab="stock"]').click(); setStockView('liste'); renderStock();
       });
       document.getElementById('stock-manual-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -7640,18 +8072,45 @@
       }).filter(Boolean);
       return builtin.concat(dishes)
         .sort((a, b) => (Number(b.ready) - Number(a.ready)) || (a.missing.length - b.missing.length) || a.title.localeCompare(b.title, 'fr'))
-        .slice(0, 6);
+        .slice(0, 10);
     }
+    // Case du planning qui recevra l'idée choisie : celle touchée, sinon la première libre
+    var mealTarget = null;
+    function nextFreeMeal() {
+      for (let w = mealWeekShown; w < 2; w++) {
+        const week = w ? state.mealsNext : state.meals;
+        for (let i = w ? 0 : todayDayIndex(); i < 7; i++) {
+          const slot = ['dinner', 'lunch'].find((k) => week?.[i] && !isRealMeal(week[i][k]));
+          if (slot) return { w, i, slot };
+        }
+      }
+      return { w: mealWeekShown, i: todayDayIndex(), slot: 'dinner' };
+    }
+    function showMealTarget() {
+      const t = mealTarget || nextFreeMeal(); const day = (t.w ? state.mealsNext : state.meals)?.[t.i];
+      const el = document.getElementById('meal-target');
+      if (el && day) el.textContent = `Pour : ${day.day} ${t.slot === 'lunch' ? 'midi' : 'soir'}${t.w ? ' (semaine prochaine)' : ''}`;
+    }
+    function chooseSuggestion(id) {
+      const s = mealSuggestions().find((x) => x.id === id); if (!s) return;
+      const t = mealTarget || nextFreeMeal(); const week = t.w ? state.mealsNext : state.meals;
+      pushUndoSnapshot(); week[t.i][t.slot] = s.title; mealTarget = null; mealWeekShown = t.w;
+      saveState(); renderDashboard(); renderMealsAndGroceries();
+      showToast(`${s.title} : ${week[t.i].day} ${t.slot === 'lunch' ? 'midi' : 'soir'}`);
+    }
+    function closeDishModal() { document.getElementById('dish-modal')?.classList.add('hidden'); }
     function renderMealSuggestions() {
       const box = document.getElementById('meal-suggestions');
       if (!box) return;
       const suggestions = mealSuggestions();
+      showMealTarget();
       box.innerHTML = suggestions.length ? suggestions.map((s) => `
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-2.5 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-extrabold text-white">${escapeHtml(s.title)}</span>
             ${s.ready ? '<span class="text-[11px] font-bold text-emerald-300 shrink-0">✅ Tout est là</span>' : `<span class="text-[11px] font-bold text-amber-300 shrink-0">Manque : ${escapeHtml(s.missing.join(', '))}</span>`}
           </div>
+          <button type="button" data-suggest-pick="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer">Choisir</button>
           ${!s.ready && s.missing.length <= 4 ? `<button type="button" data-suggest-add="${escapeHtml(s.id)}" class="min-h-[36px] px-3 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 text-xs font-extrabold cursor-pointer">🛒 Ajouter les manquants</button>` : ''}
         </div>`).join('') : '<p class="text-xs text-slate-500">Ajoutez des produits au stock pour voir des idées de repas.</p>';
     }
@@ -7665,6 +8124,8 @@
     document.getElementById('meal-suggestions')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-suggest-add]');
       if (btn) addSuggestionMissing(btn.dataset.suggestAdd);
+      const pick = e.target.closest('[data-suggest-pick]');
+      if (pick) chooseSuggestion(pick.dataset.suggestPick);
     });
     // ---------- Suggestions de repas (fin) ----------
 
