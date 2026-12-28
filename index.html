@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-22)</title>
+  <title>Tableau de la Maison — Édition Nuit (v6-23)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1177,17 +1177,18 @@
       </div>
     </main>
 
-    <section id="tab-tasks" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-      <div class="panel-card lg:col-span-4 p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-display text-xl font-extrabold text-white">✓ Toutes les tâches</h2>
-          <button id="btn-tasks-page-new" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer">+ Planifier</button>
-        </div>
-        <p class="text-xs text-slate-400">Consultez, filtrez, modifiez ou supprimez les tâches présentes, en retard et futures (ponctuelles ou récurrentes).</p>
-        <button id="btn-week-occurrence" type="button" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold cursor-pointer">📅 Cette semaine : faire une tâche en avance</button>
-        <div class="space-y-2 pt-2 border-t border-white/10">
-          <label for="all-tasks-filter-status" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Affichage</label>
-          <select id="all-tasks-filter-status" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+    <section id="tab-tasks" class="tab-section hidden flex-1 tk-page" data-view="bord">
+      <div class="tk-bar">
+        <h2 class="font-display text-xl font-extrabold text-white">✓ Tâches</h2>
+        <div class="flex gap-1.5" role="tablist"><button id="tpv-bord" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">📊 Tableau de bord</button><button id="tpv-tasks" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">📋 Liste</button><button id="tpv-missions" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">⚡ Missions</button></div>
+        <span class="tk-spacer"></span>
+        <button id="btn-week-occurrence" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold cursor-pointer">📅 Faire en avance</button>
+        <button id="btn-tasks-page-new" type="button" class="min-h-[44px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer">+ Planifier</button>
+      </div>
+      <div id="tasks-dash" class="tk-dash"></div>
+      <div id="tasks-liste" class="panel-card tk-panel hidden">
+        <div class="tk-filters">
+          <select id="all-tasks-filter-status" aria-label="Affichage" class=" min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
             <option value="all">Toutes (présentes, retard &amp; futures)</option>
             <option value="overdue">En retard uniquement</option>
             <option value="today">Aujourd’hui</option>
@@ -1195,30 +1196,21 @@
             <option value="recurring">Récurrentes uniquement</option>
             <option value="done">Terminées</option>
           </select>
-        </div>
-        <div class="space-y-2">
-          <label for="all-tasks-filter-owner" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Personne</label>
-          <select id="all-tasks-filter-owner" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+          <select id="all-tasks-filter-owner" aria-label="Personne" class=" min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
             <option value="all">Tout le monde</option>
             <option value="Famille">Famille</option>
             <option value="Papa">Papa</option>
             <option value="Maman">Maman</option>
             <option value="Hugo">Hugo</option>
           </select>
-        </div>
-        <div class="space-y-2">
-          <label for="all-tasks-search" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Recherche</label>
-          <input id="all-tasks-search" type="text" placeholder="Rechercher une tâche..." class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white outline-none focus:border-teal-500" />
-        </div>
-        <div class="space-y-2">
-          <label for="all-tasks-sort" class="block text-[13px] font-bold uppercase tracking-wider text-slate-400">Tri</label>
-          <select id="all-tasks-sort" class="w-full min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
+          <input id="all-tasks-search" type="text" placeholder="Rechercher une tâche..." aria-label="Recherche" class=" min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white outline-none focus:border-teal-500" />
+          <select id="all-tasks-sort" aria-label="Tri" class=" min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
             <option value="priority">Priorité (retard, actives, faites)</option>
             <option value="moment">Moment (Matin → Jour → Soir)</option>
             <option value="owner">Personne (A–Z)</option>
           </select>
         </div>
-        <div id="all-tasks-summary" class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-slate-300 space-y-1"></div>
+        <div class="tk-info"><span id="all-tasks-count" class="text-xs font-bold text-slate-400">0 tâche</span><div id="all-tasks-summary" class="tk-summary text-xs text-slate-300"></div>
         <div id="all-tasks-bulk-actions" class="hidden rounded-xl bg-rose-950/35 border border-rose-400/30 p-3 space-y-2">
           <div class="text-xs font-extrabold text-rose-200">⚡ Rattrapage tâches en retard</div>
           <div class="grid grid-cols-2 gap-1.5">
@@ -1226,19 +1218,16 @@
             <button id="btn-bulk-overdue-tomorrow" type="button" class="min-h-[34px] px-2.5 rounded-lg bg-sky-500 text-slate-950 text-[13px] font-extrabold cursor-pointer">→ Demain</button>
           </div>
         </div>
-      </div>
-      <div class="panel-card lg:col-span-8 p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex gap-1.5" role="tablist"><button id="tpv-tasks" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">📋 Tâches</button><button id="tpv-missions" type="button" role="tab" class="min-h-[44px] px-4 rounded-xl text-sm font-extrabold cursor-pointer">⚡ Missions</button></div>
-          <span id="all-tasks-count" class="text-xs font-bold text-slate-400">0 tâche</span>
         </div>
-        <div id="all-tasks-list" class="space-y-2 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
-        <div id="missions-page" class="hidden space-y-2.5 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
+        <div id="all-tasks-list" class="tk-list custom-scroll"></div>
       </div>
+      <div id="missions-page" class="panel-card tk-panel hidden overflow-y-auto custom-scroll"></div>
     </section>
 
-    <section id="tab-meals" class="tab-section hidden flex-1 grid grid-cols-1 gap-3.5 items-start meals-page">
-      <div class="panel-card meals-planning-panel p-4 sm:p-5 space-y-3">
+    <section id="tab-meals" class="tab-section hidden flex-1 grid grid-cols-1 gap-3.5 items-start meals-page" data-view="bord">
+      <div class="pd-tabs"><button type="button" data-meals-view="bord">📊 Tableau de bord</button><button type="button" data-meals-view="planning">🍽️ Planning</button><button type="button" data-meals-view="courses">🛒 Courses</button><button type="button" data-meals-view="plats">📖 Plats</button></div>
+      <div id="meals-dash" class="pd-dash"></div>
+      <div data-mv="planning" class="panel-card meals-planning-panel p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">🍽️ Planning des repas</h2>
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -1252,16 +1241,16 @@
       </div>
 
       <div class="meals-lower-grid">
-        <div class="panel-card p-4 space-y-3">
+        <div data-mv="courses" class="panel-card p-4 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
               <h2 class="font-display text-xl font-extrabold text-white">🛒 Liste de courses</h2>
               <span id="groceries-remaining-counter" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 tabular-nums">0 restants / 0 total</span>
             </div>
-            <button id="btn-clear-checked-groceries" type="button" class="min-h-[34px] px-3 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-300 cursor-pointer">Nettoyer cochés</button>
+
           </div>
-          <button id="btn-send-groceries" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Envoyer la liste au téléphone</button>
-          <label class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer flex items-center justify-center">📥 Recevoir une liste<input id="grocery-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label>
+          <div class="pm-actions"><button id="btn-send-groceries" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Envoyer au téléphone</button>
+          <label class="w-full min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer flex items-center justify-center">📥 Recevoir<input id="grocery-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label><button id="btn-clear-checked-groceries" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-300 cursor-pointer">🧹 Nettoyer cochés</button></div>
           <form id="grocery-form" class="flex items-center gap-2">
             <input id="grocery-input" type="text" maxlength="60" placeholder="Ex. Lait, pommes, pain..." class="flex-1 min-w-0 min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
             <button type="submit" class="min-h-[46px] px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs cursor-pointer">+ Ajouter</button>
@@ -1269,12 +1258,13 @@
           <div id="grocery-list" class="space-y-1.5"></div>
         </div>
 
-        <div class="panel-card p-4 space-y-3">
+        <div data-mv="plats" class="panel-card pm-dishes p-4 space-y-3">
           <div>
             <h2 class="font-display text-xl font-extrabold text-white">📖 Nos plats &amp; recettes</h2>
             <p class="text-xs text-slate-400 mt-1">Tes plats habituels, avec les ingrédients, les étapes et la photo.</p>
           </div>
-          <form id="dish-form" class="space-y-2">
+          <button id="dish-add" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">➕ Ajouter une recette</button>
+          <div id="dish-modal" class="pm-modal hidden" role="dialog" aria-modal="true" aria-label="Recette"><div class="panel-card pm-box"><form id="dish-form" class="space-y-2">
             <div class="dish-form-grid">
               <div><label for="dish-name" class="block text-xs font-bold text-slate-400 mb-1">Nom du plat</label><input id="dish-name" type="text" maxlength="100" required placeholder="Ex. Gratin de pâtes" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
               <div><label for="dish-ingredients" class="block text-xs font-bold text-slate-400 mb-1">Ingrédients</label><textarea id="dish-ingredients" maxlength="2000" rows="2" placeholder="Pâtes, lait, fromage..." class="w-full min-h-[64px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white"></textarea></div>
@@ -1286,21 +1276,23 @@
               <div id="dish-photo-preview" class="hidden dish-photo-preview"></div>
             </div>
             <button id="dish-submit" type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer la recette</button>
-          </form>
+          <button id="dish-cancel" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+          </form></div></div>
           <datalist id="dish-names"></datalist>
           <div id="dish-list" class="space-y-2"></div>
         </div>
       </div>
 
-      <div class="panel-card p-4 space-y-3">
+      <div class="panel-card pm-ideas p-4 space-y-3">
+        <p id="meal-target" class="pm-target"></p>
         <h2 class="font-display text-xl font-extrabold text-white">💡 Idées repas avec votre stock</h2>
         <p class="text-xs text-slate-400">Des idées calculées à partir des produits que vous avez en stock, et de vos plats enregistrés.</p>
         <div id="meal-suggestions" class="space-y-2"></div>
       </div>
     </section>
 
-    <section id="tab-agenda" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-      <div class="panel-card lg:col-span-5 p-4 sm:p-5 space-y-3">
+    <section id="tab-agenda" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start agenda-page">
+      <div class="panel-card ag-form lg:col-span-5 p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h2 id="agenda-form-title" class="font-display text-xl font-extrabold text-white">➕ Nouveau rendez-vous</h2>
           <button type="button" data-jump-tab="home" class="text-xs font-extrabold text-amber-400 hover:underline cursor-pointer">← Aujourd'hui</button>
@@ -1352,7 +1344,7 @@
         </form>
         <p class="text-xs text-slate-500">⏰ Les rappels de rendez-vous s'affichent quand l'application est ouverte.</p>
       </div>
-      <div class="panel-card lg:col-span-7 p-4 sm:p-5 space-y-3">
+      <div class="panel-card ag-list lg:col-span-7 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-display text-xl font-extrabold text-white">📅 Prochains rendez-vous</h2>
           <select id="agenda-filter-who" aria-label="Filtrer par personne" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
@@ -1365,7 +1357,7 @@
         </div>
         <div id="agenda-all-list" class="space-y-3 max-h-[460px] overflow-y-auto custom-scroll pr-1"></div>
       </div>
-      <div class="panel-card lg:col-span-12 p-4 sm:p-5 space-y-3">
+      <div class="panel-card ag-cal lg:col-span-12 p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="font-display text-xl font-extrabold text-white">🗓️ Calendrier</h2>
           <div class="flex items-center gap-2">
@@ -1379,36 +1371,50 @@
       </div>
     </section>
 
-    <section id="tab-stock" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-      <div class="panel-card lg:col-span-4 p-4 space-y-3 lg:sticky lg:top-3 lg:self-start">
+    <section id="tab-stock" class="tab-section hidden flex-1 sk-page" data-view="bord">
+      <div class="tk-bar">
         <h2 class="font-display text-xl font-extrabold text-white">📦 Stock</h2>
-        <div class="grid grid-cols-2 gap-2"><button id="stock-mode-in" type="button"></button><button id="stock-mode-out" type="button"></button></div>
-        <div class="flex flex-wrap gap-2">
-          <form id="stock-scan-form" class="flex-1" style="min-width:160px"><input id="stock-scan" type="text" inputmode="none" autocomplete="off" aria-label="Code-barres" placeholder="Scanne un produit (douchette)" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></form>
-          <button id="btn-stock-camera" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer shrink-0">📷 Scanner</button>
-          <button id="btn-stock-camera-multi" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer shrink-0">📷 Multiple</button>
-        </div>
+        <div class="pd-tabs" role="tablist"><button type="button" data-sk-view="bord">📊 Tableau de bord</button><button type="button" data-sk-view="liste">📋 Produits</button></div>
+        <span class="tk-spacer"></span>
+        <button id="btn-stock-todo" type="button" class="hidden min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer"></button>
+        <button id="btn-stock-add" type="button" class="min-h-[44px] px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer">+ Ajouter</button>
+      </div>
+      <div class="panel-card sk-scan">
+        <div class="sk-modes"><button id="stock-mode-in" type="button"></button><button id="stock-mode-out" type="button"></button></div>
+        <form id="stock-scan-form" class="flex-1" style="min-width:160px"><input id="stock-scan" type="text" inputmode="none" autocomplete="off" aria-label="Code-barres" placeholder="Scanne un produit (douchette)" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></form>
+        <button id="btn-stock-camera" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer shrink-0">📷 Scanner</button>
+        <button id="btn-stock-camera-multi" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer shrink-0">📷 Multiple</button>
         <div id="stock-last" class="text-sm font-bold text-teal-200" aria-live="polite"></div>
-        <button id="btn-stock-todo" type="button" class="hidden w-full min-h-[52px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer"></button>
-         <label class="flex items-center justify-center min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Importer la liste du téléphone<input id="stock-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label>
-        <form id="stock-manual-form" class="space-y-2 pt-2 border-t border-white/10">
+      </div>
+      <div id="stock-dash" class="sk-dash"></div>
+      <div id="stock-liste" class="panel-card tk-panel hidden">
+        <div class="tk-info sk-tools">
+          <div class="pd-weekbtns" role="group" aria-label="Classer"><button type="button" data-sk-by="place">Par endroit</button><button type="button" data-sk-by="aisle">Par rayon</button></div>
+          <div id="stock-count" class="text-sm font-bold text-slate-300"></div><span class="tk-spacer"></span>
+          <input id="stock-search" type="text" placeholder="Rechercher..." class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          <button id="btn-stock-merge" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">🔗 Fusionner</button>
+          <input id="stock-filter" type="hidden" value="all" />
+        </div>
+        <div id="stock-chips" class="sk-chips"></div>
+        <form id="stock-merge-bar" class="sk-merge hidden"><b id="stock-merge-count"></b><input id="stock-merge-name" type="text" maxlength="60" list="stock-names" required placeholder="Nom commun (ex. Eau)" aria-label="Nom commun" class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /><button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Fusionner la sélection</button></form>
+        <datalist id="stock-names"></datalist>
+        <div id="stock-list" class="tk-list sk-list custom-scroll"></div>
+      </div>
+      <div id="stock-edit" class="pm-modal hidden" role="dialog" aria-modal="true" aria-label="Fiche produit"><div class="panel-card pm-box space-y-3">
+        <div id="stock-edit-body"></div>
+        <button id="stock-edit-close" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Fermer</button>
+      </div></div>
+      <div id="stock-modal" class="pm-modal hidden" role="dialog" aria-modal="true" aria-label="Ajouter au stock"><div class="panel-card pm-box space-y-3">
+        <form id="stock-manual-form" class="space-y-2">
           <div class="text-xs font-bold text-slate-400">Sans code-barres (fruits, pain...)</div>
           <input id="stock-manual-name" type="text" maxlength="60" required placeholder="Nom du produit" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
           <div class="flex gap-2"><select id="stock-manual-place" class="flex-1 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select>
           <select id="stock-manual-unit" aria-label="Unité" class="min-h-[44px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option>pièce</option><option>paquet</option><option>sachet</option><option>boîte</option><option>bouteille</option><option>litre</option><option>kg</option></select>
           <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Ajouter</button></div>
         </form>
-      </div>
-      <div class="panel-card lg:col-span-8 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div id="stock-count" class="text-sm font-bold text-slate-300"></div>
-          <div class="flex gap-2"><input id="stock-search" type="text" placeholder="Rechercher..." class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
-          <select id="stock-filter" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="all">Partout</option><option value="soon">À consommer vite</option><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select></div>
-        </div>
-        <div class="text-xs text-slate-400">Astuce : donne le même nom à deux marques (ex. « Eau ») pour les compter ensemble.</div>
-        <datalist id="stock-names"></datalist>
-        <div id="stock-list" class="space-y-2"></div>
-      </div>
+        <label class="flex items-center justify-center min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Importer la liste du téléphone<input id="stock-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label>
+        <button id="stock-add-cancel" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Fermer</button>
+      </div></div>
     </section>
 
     <section id="tab-budget" class="tab-section hidden flex-1 grid grid-cols-1 gap-3.5 items-start"></section>
@@ -1570,7 +1576,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.22</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.23</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1593,7 +1599,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.22</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.23</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>

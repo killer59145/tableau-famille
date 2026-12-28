@@ -59,6 +59,7 @@ body.light #msg{color:#0f766e}
 body.light button{background:#e2e8f0;color:#0f172a;border-color:#cbd5e1}
 body.light input{background:#fff;color:#0f172a;border-color:#cbd5e1}
 body.light .main{background:#00bba7;color:#04211d}
+body.light #clear{background:#fecaca;color:#7f1d1d}
 body.light .load{background:#e2e8f0;color:#0f172a}
 body.light li,body.light .modal-box,body.light #last-scan{background:#fff;border-color:#cbd5e1}
 body.light #last-name{color:#0f172a}
@@ -69,7 +70,7 @@ body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
 </style>
 </head>
 <body>
-<h1>🛒 Scan courses <small>v6</small><span id="net-status" hidden>📵 Hors-ligne</span><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
+<h1>🛒 Scan courses <small>v7</small><span id="net-status" hidden>📵 Hors-ligne</span><button id="btn-settings" style="margin-left:auto;min-width:48px" aria-label="Réglages">⚙️</button></h1>
 <video id="video" playsinline muted hidden></video>
 <div class="row">
   <button id="cam" class="main">📷 Scanner avec la caméra</button>
@@ -92,9 +93,9 @@ body.light .setting-row,body.light #history-list .h-item{border-color:#e2e8f0}
 <form id="manual" class="row"><input id="text" list="name-suggestions" placeholder="Code ou nom du produit" autocomplete="off"><datalist id="name-suggestions"></datalist><button>Ajouter</button></form>
 <ul id="list"></ul>
 <button id="send" class="main">📤 Envoyer à la tablette</button>
+<button id="clear" type="button" style="width:100%;margin-top:8px;background:#7f1d1d;color:#fff">🗑 Vider les scans</button>
 <div class="row">
-  <button id="clear" style="flex:1">Vider la liste</button>
-  <button id="btn-history" style="flex:1">🕘 Historique</button>
+  <button id="btn-history" style="width:100%">🕘 Historique</button>
 </div>
 
 <div id="confirm-modal" class="modal" hidden>
@@ -287,9 +288,10 @@ async function lookup(item){
 
 function add(value){
   const v=value.trim();if(!v)return;
-  const code=/^\d{8,14}$/.test(v)?v:'';
+  const digits=v.replace(/\D/g,'');
+  const code=/^\d{8,14}$/.test(digits)?digits:'';
   let item=data.items.find(x=>code?x.code===code:!x.code&&x.name.toLowerCase()===v.toLowerCase());
-  if(item)item.qty++;else{item={code,name:code?'':v.slice(0,60),qty:1};data.items.unshift(item);if(code)lookup(item).then(ok=>{if(!ok&&!item.name)askName(item)})}
+  if(item){item.qty++;if(code&&!item.name)lookup(item).then(ok=>{if(!ok&&!item.name)askName(item)})}else{item={code,name:code?'':v.slice(0,60),qty:1};data.items.unshift(item);if(code)lookup(item).then(ok=>{if(!ok&&!item.name)askName(item)})}
   data.last=item;
   save();render();beep();buzz();
   say('✓ '+(item.name||item.code)+' ('+item.qty+')');
@@ -379,7 +381,7 @@ $('send').onclick=async()=>{
   }else download(file);
 };
 function download(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('Fichier enregistré dans les téléchargements.')}
-$('clear').onclick=()=>{if(confirm('Vider toute la liste ?')){archiveHistory();const settings=data.settings,history=data.history;data=newList();data.settings=settings;data.history=history;save();render();say('') }};
+$('clear').onclick=()=>{if(confirm('Vider les produits scannés ? La liste de courses sera conservée.')){archiveHistory();data.items=[];data.last=null;data.id='l'+Date.now();save();render();say('✓ Liste des scans vidée')}};
 
 /* ---------- Réglages ---------- */
 function syncSettingsUI(){
