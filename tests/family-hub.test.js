@@ -19,7 +19,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     maintenance: Array.isArray(state.familyHub.maintenance),
   }))()`);
   assertEqual(result.keys, 'bills,birthdays,contacts,health,maintenance', 'Les cinq carnets restants doivent être initialisés');
-  assertEqual(result.groups, 'maison,famille', 'Maison & famille doit avoir deux sous-onglets');
+  assertEqual(result.groups, 'bord,maison,famille', 'Maison & famille doit avoir un tableau de bord puis deux onglets');
   assert(result.maintenance, 'Une ancienne sauvegarde doit recevoir un carnet d’entretien vide');
 }
 
@@ -120,4 +120,60 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assertEqual(result.label, 'Père', 'Le nouveau prénom doit être affiché');
   assertEqual(result.owner, 'Papa', 'Le renommage doit conserver l’identifiant interne');
   assertEqual(result.saved, 'Père', 'Le nouveau prénom doit être sauvegardé');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    const today = todayISO();
+    const soon = addDaysISO(today, 5);
+    const later = addDaysISO(today, 60);
+    const past = addDaysISO(today, -5);
+    state.familyHub = normalizeFamilyHub({
+      bills: [
+        { id: 'b1', name: '<b>Électricité</b>', amount: '30', dueDate: past, paid: false },
+        { id: 'b2', name: 'Eau', amount: '20', dueDate: soon, paid: false },
+        { id: 'b3', name: 'Gaz', amount: '100', dueDate: soon, paid: true },
+      ],
+      health: [
+        { id: 'h1', person: 'Hugo', name: 'Dentiste', date: soon, time: '17:30' },
+        { id: 'h2', person: 'Papa', name: 'Ancien rendez-vous', date: past },
+      ],
+      maintenance: [
+        { id: 'm1', name: 'Chaudière', nextService: soon, category: 'Chauffage' },
+        { id: 'm2', name: 'Ancien entretien', nextService: past },
+      ],
+      birthdays: [
+        { id: 'a1', person: 'Lucas', date: '2000-' + soon.slice(5), gift: 'Livre' },
+        { id: 'a2', person: 'Plus tard', date: '2000-' + later.slice(5) },
+      ],
+      contacts: [{ id: 'c1', name: 'Dr Martin' }, { id: 'c2', name: 'Plombier' }],
+    });
+    const stats = familyDashboardStats();
+    const html = familyDashboardHtml();
+    return {
+      defaultTab: familyHubTab,
+      bills: stats.bills.length,
+      health: stats.health.length,
+      maintenance: stats.maintenance.length,
+      birthdays: stats.birthdays.length,
+      contacts: stats.contacts,
+      total: stats.bills.reduce((sum, entry) => sum + Number(entry.amount), 0),
+      overdue: html.includes('family-overdue'),
+      escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
+      quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
+      nextYear: familyNextBirthday('2000-01-01', '2026-12-31'),
+    };
+  })()`);
+  assertEqual(result.defaultTab, 'bord', 'La page Maison & famille doit ouvrir sur son tableau de bord');
+  assertEqual(result.bills, 2, 'Seules les factures non payées doivent compter');
+  assertEqual(result.health, 1, 'Seuls les rendez-vous à venir doivent compter');
+  assertEqual(result.maintenance, 1, 'Seuls les prochains entretiens doivent compter');
+  assertEqual(result.birthdays, 1, 'Seuls les anniversaires des 30 prochains jours doivent compter');
+  assertEqual(result.contacts, 2, 'Le nombre de contacts doit alimenter le tableau de bord');
+  assertEqual(result.total, 50, 'Le total des factures à payer doit être exact');
+  assert(result.overdue, 'Une échéance dépassée doit être visible');
+  assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
+  assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
+  assertEqual(result.nextYear, '2027-01-01', 'Un anniversaire passé doit être reporté à l’année suivante');
 }

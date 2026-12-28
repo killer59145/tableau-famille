@@ -507,6 +507,7 @@
     };
     const FAMILY_HUB_ORDER = ['maintenance', 'bills', 'contacts', 'birthdays', 'health'];
     const FAMILY_HUB_GROUPS = [
+      { id: 'bord', label: '📊 Tableau de bord', keys: [] },
       { id: 'maison', label: '🏠 Maison', keys: ['maintenance', 'bills'] },
       { id: 'famille', label: '👥 Famille', keys: ['contacts', 'birthdays', 'health'] },
     ];
@@ -681,27 +682,89 @@
       const placeholder = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
       return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="${field.type}" value="${escapeHtml(value)}" maxlength="${field.max || 200}" ${min} ${step} ${placeholder} class="family-input" ${required} /></div>`;
     }
+    function familyNextBirthday(value, fromIso = todayISO()) {
+      const iso = String(value || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+      const [, month, day] = iso.split('-').map(Number);
+      if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(fromIso) ? fromIso : todayISO();
+      const year = Number(from.slice(0, 4));
+      const makeDate = (y) => {
+        const lastDay = new Date(y, month, 0).getDate();
+        return `${y}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+      };
+      let next = makeDate(year);
+      if (next < from) next = makeDate(year + 1);
+      return next;
+    }
+    function familyDashboardStats() {
+      const today = todayISO();
+      const byDate = (key) => (a, b) => String(a[key] || '9999-12-31').localeCompare(String(b[key] || '9999-12-31'));
+      const bills = familyHubList('bills').filter((entry) => !entry.paid).sort(byDate('dueDate'));
+      const health = familyHubList('health').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date || '') && entry.date >= today)
+        .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
+      const maintenance = familyHubList('maintenance').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.nextService || '') && entry.nextService >= today).sort(byDate('nextService'));
+      const birthdays = familyHubList('birthdays').map((entry) => ({ entry, next: familyNextBirthday(entry.date, today) }))
+        .filter((item) => item.next && diffDaysISO(item.next, today) <= 30)
+        .sort((a, b) => a.next.localeCompare(b.next));
+      return { today, bills, health, maintenance, birthdays, contacts: familyHubList('contacts').length };
+    }
+    function familyDashboardAmount(value) {
+      const amount = Number(value);
+      return Number.isFinite(amount) ? `${amount.toFixed(2)} €` : '';
+    }
+    function familyDashboardItem(moduleKey, entry, title, detail, tone = '') {
+      return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div><button type="button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Ouvrir</button></div>`;
+    }
+    function familyDashboardCard(title, tab, body, cls = '') {
+      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3><button type="button" data-family-hub-tab="${tab}">Ouvrir →</button></div>${body}</section>`;
+    }
+    function familyDashboardHtml() {
+      const stats = familyDashboardStats();
+      const total = stats.bills.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+      const kpi = (icon, label, value, detail) => `<div class="family-kpi"><span>${icon} ${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
+      const bills = stats.bills.slice(0, 4).map((entry) => {
+        const due = entry.dueDate ? `Échéance ${familyFormatDate(entry.dueDate)}` : '';
+        const tone = entry.dueDate && entry.dueDate < stats.today ? 'family-overdue' : '';
+        return familyDashboardItem('bills', entry, entry.name || 'Facture', [familyDashboardAmount(entry.amount), due].filter(Boolean).join(' · '), tone);
+      }).join('');
+      const health = stats.health.slice(0, 4).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
+      const maintenance = stats.maintenance.slice(0, 4).map((entry) => familyDashboardItem('maintenance', entry, entry.name || 'Entretien', [entry.nextService ? `Prochain : ${familyFormatDate(entry.nextService)}` : '', entry.category].filter(Boolean).join(' · '))).join('');
+      const birthdays = stats.birthdays.slice(0, 4).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
+      const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
+      const quick = [['bills', '🧾 Facture'], ['maintenance', '🔧 Entretien'], ['contacts', '📇 Contact'], ['birthdays', '🎂 Anniversaire'], ['health', '🩺 Santé']]
+        .map(([key, label]) => `<button type="button" data-family-add="${key}">${label}</button>`).join('');
+      return `<div class="family-kpis">
+        ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} €`)}
+        ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
+        ${kpi('🔧', 'Entretiens', String(stats.maintenance.length), 'à venir')}
+        ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
+        ${kpi('📇', 'Contacts', String(stats.contacts), 'numéros utiles')}
+      </div>
+      <div class="panel-card family-quick"><div class="pd-head"><h3>Actions rapides</h3><span class="family-description">Sauvegardé sur cette tablette, même sans Internet.</span></div><div class="family-quick-actions">${quick}</div></div>
+      <div class="family-dash-grid">
+        ${familyDashboardCard(`🧾 Factures à payer · ${stats.bills.length}`, 'maison', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills')}
+        ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health')}
+        ${familyDashboardCard(`🔧 Entretien à venir · ${stats.maintenance.length}`, 'maison', maintenance ? `<div class="family-dash-list">${maintenance}</div>` : empty('Aucun entretien programmé.'), 'family-maintenance')}
+        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays')}
+      </div>`;
+    }
     function renderFamilyHub() {
       const root = document.getElementById('tab-family');
       if (!root) return;
-      const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab) || FAMILY_HUB_GROUPS[0];
-      root.innerHTML = `
-        <div class="panel-card family-intro p-4">
-          <h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2>
-          <p class="family-description">Les carnets de la maison et de la famille, rangés en deux espaces. Tout est enregistré automatiquement sur cette tablette, même sans Internet.</p>
-        </div>
-        <div class="fin-nav family-hub-nav" role="tablist">${FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" class="fin-nav-btn${familyHubTab === item.id ? ' fin-active' : ''}">${item.label}</button>`).join('')}</div>
-        <div class="family-grid">
-          ${group.keys.map((key) => {
-            const config = FAMILY_HUB_MODULES[key];
-            const entries = familyHubList(key);
-            return `<section class="panel-card family-card p-4">
-              <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><button type="button" class="family-small-button" data-family-add="${key}">+ Ajouter</button></div>
-              <p class="family-description">${escapeHtml(config.description)}</p>
-              <div class="family-list">${entries.length ? entries.map((entry) => familyEntryHtml(key, entry)).join('') : '<p class="family-empty">Aucun élément pour le moment.</p>'}</div>
-            </section>`;
-          }).join('')}
-        </div>`;
+      const isDashboard = familyHubTab === 'bord';
+      const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab && item.keys.length) || FAMILY_HUB_GROUPS[1];
+      const nav = FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" aria-pressed="${familyHubTab === item.id}" class="${familyHubTab === item.id ? 'fin-active' : ''}">${item.label}</button>`).join('');
+      const notebooks = `<div class="family-grid">${group.keys.map((key) => {
+        const config = FAMILY_HUB_MODULES[key];
+        const entries = familyHubList(key);
+        return `<section class="panel-card family-card p-4">
+          <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><button type="button" class="family-small-button" data-family-add="${key}">+ Ajouter</button></div>
+          <p class="family-description">${escapeHtml(config.description)}</p>
+          <div class="family-list">${entries.length ? entries.map((entry) => familyEntryHtml(key, entry)).join('') : '<p class="family-empty">Aucun élément pour le moment.</p>'}</div>
+        </section>`;
+      }).join('')}</div>`;
+      root.innerHTML = `<div class="tk-bar family-topbar"><h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2><div class="pd-tabs family-hub-nav" role="tablist">${nav}</div></div>${isDashboard ? `<div class="family-dash">${familyDashboardHtml()}</div>` : notebooks}`;
     }
     function updateFamilyPhotoPreview() {
       const box = document.getElementById('family-entry-photo-preview');
@@ -730,7 +793,7 @@
       familyEditorPhoto = '';
     }
     let familyEditorPhoto = '';
-    let familyHubTab = 'maison';
+    let familyHubTab = 'bord';
 
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
       const button = event.target.closest('button');
@@ -3756,7 +3819,7 @@
         row.innerHTML = `
           <button type="button" data-toggle-grocery="${g.id}" class="flex items-center gap-2.5 text-left flex-1 cursor-pointer">
             <span class="w-7 h-7 rounded-md border flex items-center justify-center text-xs font-extrabold ${g.checked ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/30'}">${g.checked ? '✓' : ''}</span>
-            <span class="text-xs font-bold ${g.checked ? 'line-through text-slate-500' : 'text-white'}">${escapeHtml(g.text)}</span>
+            <span class="text-xs font-bold ${g.checked ? 'line-through text-slate-500' : 'text-white'}">${escapeHtml(g.text)}${g.qty ? ` ×${escapeHtml(g.qty)}${g.unit && g.unit !== 'pièce' ? ` ${escapeHtml(g.unit)}${Number(g.qty) > 1 ? 's' : ''}` : ''}` : ''}</span>
           </button>
           ${g.checked ? '' : `<select data-aisle="${escapeHtml(g.id)}" aria-label="Changer de rayon" style="width:5rem" class="min-h-[36px] rounded-lg bg-[#182428] border border-white/10 text-xs text-slate-300"><option value="" selected hidden>Rayon</option>${AISLES.map((a) => `<option>${a}</option>`).join('')}</select>`}
           <button type="button" data-del-grocery="${g.id}" class="text-xs font-bold text-slate-500 hover:text-rose-400 cursor-pointer">✕</button>
@@ -5656,6 +5719,7 @@
         state.activeTab = map[btn.dataset.tab] || 'home';
         saveState(); renderNavigation();
         if (state.activeTab === 'tasks') renderAllTasksPage();
+        if (state.activeTab === 'family') { familyHubTab = 'bord'; renderFamilyHub(); }
       });
     });
     document.querySelectorAll('[data-jump-tab]').forEach((btn) => {
@@ -5663,6 +5727,7 @@
         state.activeTab = btn.dataset.jumpTab || 'home';
         saveState(); renderNavigation();
         if (state.activeTab === 'tasks') renderAllTasksPage();
+        if (state.activeTab === 'family') { familyHubTab = 'bord'; renderFamilyHub(); }
       });
     });
 
@@ -7093,7 +7158,7 @@
         same.codes = [...new Set([...lotCodes(same), barcode].filter(Boolean))];
         same.code = same.code || barcode;
         if (unit && (!same.unit || same.unit === 'pièce')) same.unit = unit;
-        rememberCode(barcode, same); syncStockGrocery(same, false); return same;
+        rememberCode(barcode, same); syncLinkedGroceryQuantities(same); syncStockGrocery(same, false); return same;
       }
       const p = mem.place || place || 'placard';
       const entry = newStockEntry(label, barcode, p, mem.openDays ?? OPEN_DAYS[p]);
@@ -7103,7 +7168,7 @@
       if (pm.unit && !unit) entry.unit = pm.unit;
       if (!productMemory()[productKey(entry)]?.noDate) entry.todo = true;
       stockList().unshift(entry); if (!isGenericStockName(label, barcode)) rememberCode(barcode, entry);
-      syncStockGrocery(entry, false); return entry;
+      syncLinkedGroceryQuantities(entry); syncStockGrocery(entry, false); return entry;
     }
     // Seuil d'alerte, mémorisé par produit : -1 = achat ponctuel, 0 = quand il n'y en a plus
     // Le nom est celui de la famille : plusieurs marques nommées « Eau » comptent ensemble
@@ -7148,7 +7213,7 @@
       state.stock = stockList().filter((y) => !gone.includes(y));
       const newKey = productKey(keep);
       state.groceries.forEach((g) => {
-        if (!g.checked && previousKeys.has(g.stockKey)) { g.stockKey = newKey; g.text = keep.name; }
+        if (previousKeys.has(g.stockKey)) { g.stockKey = newKey; g.text = keep.name; }
       });
       const seen = new Set();
       state.groceries = state.groceries.filter((g) => {
@@ -7157,6 +7222,7 @@
         seen.add(g.stockKey); return true;
       });
       lotCodes(keep).forEach((c) => rememberCode(c, keep));
+      syncLinkedGroceryQuantities(keep);
       return keep;
     }
     // Réunit les doublons déjà enregistrés
@@ -7180,7 +7246,7 @@
       mem[newKey] = { ...kept, ...mem[newKey] };
       if (!stockList().some((y) => productKey(y) === oldKey)) {
         Object.keys(mem).forEach((c) => { if (!c.startsWith('n:') && mem[c]?.name?.trim().toLowerCase() === oldName) mem[c] = { ...mem[c], name: x.name }; });
-        state.groceries.forEach((g) => { if (!g.checked && g.stockKey === oldKey) { g.stockKey = newKey; g.text = x.name; } });
+        state.groceries.forEach((g) => { if (g.stockKey === oldKey) { g.stockKey = newKey; g.text = x.name; } });
         const seen = new Set();
         state.groceries = state.groceries.filter((g) => { if (g.checked || !g.stockKey) return true; if (seen.has(g.stockKey)) return false; seen.add(g.stockKey); return true; });
       }
@@ -7199,17 +7265,79 @@
     function syncStockGrocery(x, mayAdd) {
       const key = productKey(x); const level = stockAlertLevel(x);
       if (level >= 0 && stockTotal(x) <= level) {
-        if (!mayAdd || state.groceries.some((g) => !g.checked && (g.stockKey === key || g.text === x.name))) return false;
+        const linked = state.groceries.some((g) => g.stockKey === key && (g.checked || g.barcode));
+        if (linked || !mayAdd || state.groceries.some((g) => !g.checked && (g.stockKey === key || g.text === x.name))) return false;
         state.groceries.unshift({ id: `g-${Date.now()}-${Math.floor(Math.random() * 1e6)}`, text: x.name, checked: false, stockKey: key });
         return true;
       }
       state.groceries = state.groceries.filter((g) => g.checked || g.stockKey !== key);
       return false;
     }
+    function groceryTextKey(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+    function groceryNameMatches(a, b) {
+      const left = groceryTextKey(a);
+      const right = groceryTextKey(b);
+      if (!left || !right) return false;
+      if (left === right) return true;
+      return Math.min(left.length, right.length) >= 4 && (left.includes(right) || right.includes(left));
+    }
+    function findGroceryForScanItem(item) {
+      const code = normalizeBarcode(item.code);
+      const given = groceryTextKey(item.name);
+      const knownEntry = code ? stockList().find((x) => lotCodes(x).includes(code)) : null;
+      const remembered = code ? productMemory()[code]?.name : '';
+      const knownName = knownEntry && !isGenericStockName(knownEntry.name, code) ? knownEntry.name : (remembered || item.name);
+      const keys = new Set();
+      if (knownEntry) keys.add(productKey(knownEntry));
+      if (knownName) keys.add(productKey({ name: knownName }));
+      const candidates = state.groceries.filter((g) => {
+        const barcodeMatch = code && normalizeBarcode(g.barcode) === code;
+        const codeTextMatch = code && String(g.text || '').includes(code);
+        const keyMatch = g.stockKey && keys.has(g.stockKey);
+        const textMatch = given && groceryNameMatches(g.text, given);
+        const knownTextMatch = knownName && groceryNameMatches(g.text, knownName);
+        return barcodeMatch || codeTextMatch || keyMatch || textMatch || knownTextMatch;
+      });
+      return candidates.find((g) => !g.checked) || candidates[0] || null;
+    }
+    function linkGroceryToStock(grocery, entry) {
+      if (!grocery || !entry) return;
+      const codes = lotCodes(entry);
+      grocery.checked = true;
+      grocery.text = entry.name;
+      grocery.stockKey = productKey(entry);
+      grocery.qty = Math.max(1, Number(entry.qty) || 1);
+      grocery.unit = entry.unit || 'pièce';
+      if (codes[0]) grocery.barcode = codes[0];
+    }
+    function syncLinkedGroceryQuantities(entry) {
+      if (!entry) return;
+      const key = productKey(entry);
+      const codes = lotCodes(entry);
+      state.groceries.forEach((g) => {
+        if (!g.checked) return;
+        const linked = g.stockKey === key || (g.barcode && codes.includes(normalizeBarcode(g.barcode)));
+        if (!linked) return;
+        g.text = entry.name;
+        g.stockKey = key;
+        const qty = Math.max(0, Number(entry.qty) || 0);
+        if (qty <= 0) {
+          g.checked = false;
+          g.qty = 1;
+        } else {
+          g.qty = qty;
+        }
+        g.unit = entry.unit || 'pièce';
+        if (codes[0]) g.barcode = codes[0];
+      });
+    }
     function stockRemoveOne(entry) {
       entry.qty -= 1;
       entry.openedAt = ''; // l'unité entamée part en premier
       if (entry.qty <= 0) state.stock = stockList().filter((x) => x !== entry);
+      syncLinkedGroceryQuantities(entry);
       return syncStockGrocery(entry, true);
     }
     function setStockQuantity(x, value, unit) {
@@ -7217,6 +7345,7 @@
       x.qty = qty;
       if (unit && STOCK_UNITS.includes(unit)) x.unit = unit;
       lotCodes(x).forEach((code) => rememberCode(code, x));
+      syncLinkedGroceryQuantities(x);
       return x;
     }
     function removeGroceryItem(id) {
@@ -7257,6 +7386,7 @@
           if (!g.checked && g.text === `Produit ${barcode}`) { g.text = kept.name; g.stockKey = productKey(kept); }
         });
       }
+      syncLinkedGroceryQuantities(kept);
       return kept;
     }
     let stockCameraStream = null;
@@ -7640,8 +7770,11 @@
         const remembered = code ? productMemory()[code]?.name : '';
         const known = knownEntry && !isGenericStockName(knownEntry.name, code) ? knownEntry.name : remembered;
         const label = given && !isGenericStockName(given, code) ? given : (known || given || `Produit ${code}`);
+        const grocery = findGroceryForScanItem(it);
+        if (grocery) grocery.checked = true;
         let entry;
         for (let i = 0; i < qty; i++) entry = stockAdd(label, code, 'placard');
+        if (grocery) linkGroceryToStock(grocery, entry);
         total += qty;
         if (code && isGenericStockName(label, code)) lookupProduct(code).then((name) => {
           if (!name) return;
@@ -7660,7 +7793,7 @@
         const x = find(b); if (!x) return;
         pushUndoSnapshot();
         const a = b.dataset.a;
-        if (a === 'more') { x.qty += 1; syncStockGrocery(x, false); }
+        if (a === 'more') { x.qty += 1; syncLinkedGroceryQuantities(x); syncStockGrocery(x, false); }
         if (a === 'less') stockRemoveOne(x);
         if (a === 'week' || a === 'month') delete x.todo;
         if (a === 'week' || a === 'month') x.expiry = addDaysISO(todayISO(), a === 'week' ? 7 : 30);
