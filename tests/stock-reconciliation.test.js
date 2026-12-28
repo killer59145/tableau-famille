@@ -116,3 +116,116 @@ assert(js.includes('data-t="qty"') && js.includes('data-t="qty-more"') && js.inc
   assertEqual(result.qty, 3, 'Les quantités importées doivent être additionnées sur la ligne unique');
   assert(result.name.includes('CRISTALINE'), 'L’import doit conserver le nom connu plutôt que le nom générique');
 }
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.stock = []; state.products = {};
+    state.groceries = [
+      { id: 'cristaline', text: 'Cristaline', checked: false },
+      { id: 'pain', text: 'Pain', checked: false },
+    ];
+    lookupProduct = async () => '';
+    const code = '3274080001005';
+    importScanItems([{ code, name: 'CRISTALINE Eau De Source 6x1.5L · Cristaline', qty: 2 }]);
+    const entry = stockList()[0];
+    const linked = state.groceries.find((g) => g.id === 'cristaline');
+    const untouched = state.groceries.find((g) => g.id === 'pain');
+    setStockQuantity(entry, 6, 'bouteille');
+    return {
+      stockCount: stockList().length,
+      groceryCount: state.groceries.length,
+      checked: linked.checked,
+      barcode: linked.barcode,
+      stockKey: linked.stockKey,
+      qty: linked.qty,
+      unit: linked.unit,
+      entryQty: entry.qty,
+      untouched: untouched.checked,
+    };
+  })()`);
+  assertEqual(result.stockCount, 1, 'Un scan correspondant ne doit pas dupliquer le stock');
+  assertEqual(result.groceryCount, 2, 'Un scan correspondant ne doit pas dupliquer la liste de courses');
+  assert(result.checked === true, 'Le produit scanné doit être coché dans la liste de courses');
+  assertEqual(result.barcode, '3274080001005', 'Le code-barres doit relier l’article au stock');
+  assert(result.stockKey.startsWith('n:cristaline'), 'Le produit scanné doit avoir une clé stock commune');
+  assertEqual(result.qty, 6, 'La quantité de la liste doit suivre la quantité du stock');
+  assertEqual(result.unit, 'bouteille', 'L’unité de la liste doit suivre celle du stock');
+  assertEqual(result.entryQty, 6, 'La quantité du stock doit rester correcte');
+  assert(result.untouched === false, 'Un article sans correspondance doit rester à racheter');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.stock = []; state.products = {};
+    state.groceries = [{ id: 'generic', text: 'Produit 3274080001005', checked: false }];
+    lookupProduct = async () => '';
+    const code = '3274080001005';
+    importScanItems([{ code, name: 'Produit ' + code, qty: 1 }]);
+    const entry = stockList()[0];
+    const linked = state.groceries[0];
+    applyProductName(code, 'CRISTALINE Eau De Source 6x1.5L · Cristaline');
+    importScanItems([{ code, name: 'CRISTALINE Eau De Source 6x1.5L · Cristaline', qty: 1 }]);
+    return {
+      stockCount: stockList().length,
+      groceryCount: state.groceries.length,
+      qty: linked.qty,
+      name: linked.text,
+      checked: linked.checked,
+      entryQty: entry.qty,
+    };
+  })()`);
+  assertEqual(result.stockCount, 1, 'Les scans ultérieurs doivent réutiliser la même ligne de stock');
+  assertEqual(result.groceryCount, 1, 'Les scans ultérieurs doivent réutiliser le même article');
+  assertEqual(result.qty, 2, 'La quantité liée doit être mise à jour à chaque scan');
+  assert(result.name.includes('CRISTALINE'), 'La résolution tardive du nom doit mettre à jour l’article lié');
+  assert(result.checked === true, 'L’article lié doit rester coché');
+  assertEqual(result.entryQty, 2, 'Le stock doit additionner les scans sans doublon');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.stock = []; state.products = {};
+    state.groceries = [{ id: 'linked', text: 'Cristaline', checked: false }];
+    lookupProduct = async () => '';
+    const code = '3274080001005';
+    importScanItems([{ code, name: 'CRISTALINE Eau De Source 6x1.5L · Cristaline', qty: 2 }]);
+    const entry = stockList()[0];
+    stockRemoveOne(entry);
+    const afterOne = { qty: state.groceries[0].qty, checked: state.groceries[0].checked, stock: stockList().length };
+    stockRemoveOne(entry);
+    return {
+      afterOne,
+      afterZero: { qty: state.groceries[0].qty, checked: state.groceries[0].checked, stock: stockList().length, groceries: state.groceries.length },
+    };
+  })()`);
+  assertEqual(result.afterOne.qty, 1, 'Le moins du stock doit mettre à jour la quantité liée');
+  assertEqual(result.afterOne.checked, true, 'Tant qu’il reste du stock, l’article reste coché');
+  assertEqual(result.afterOne.stock, 1, 'La ligne de stock doit rester tant qu’il reste une unité');
+  assertEqual(result.afterZero.qty, 1, 'À zéro, la liste doit proposer une unité à racheter');
+  assertEqual(result.afterZero.checked, false, 'À zéro, l’article lié doit redevenir à racheter');
+  assertEqual(result.afterZero.stock, 0, 'La dernière unité retirée doit être supprimée du stock');
+  assertEqual(result.afterZero.groceries, 1, 'Le retour aux courses ne doit pas créer de doublon');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.stock = []; state.products = {};
+    state.groceries = [{ id: 'linked', text: 'Cristaline', checked: false }];
+    lookupProduct = async () => '';
+    const code = '3274080001005';
+    importScanItems([{ code, name: 'CRISTALINE Eau De Source 6x1.5L · Cristaline', qty: 2 }]);
+    const entry = stockList()[0];
+    productMemory()[productKey(entry)] = { alert: 1 };
+    stockRemoveOne(entry);
+    const atThreshold = state.groceries.length;
+    stockRemoveOne(entry);
+    return { atThreshold, finalCount: state.groceries.length, checked: state.groceries[0].checked };
+  })()`);
+  assertEqual(result.atThreshold, 1, 'Le seuil d’alerte ne doit pas dupliquer un article déjà relié');
+  assertEqual(result.finalCount, 1, 'Le retour à zéro ne doit pas créer une seconde ligne');
+  assertEqual(result.checked, false, 'L’article unique doit redevenir à racheter à zéro');
+}
