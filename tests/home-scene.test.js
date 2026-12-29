@@ -24,6 +24,27 @@ const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('
   const { sandbox } = createSandbox();
   const r = runApp(sandbox, `
     ;(() => ({
+      periods: [
+        [new Date(2026, 0, 15, 7, 0), 'nuit'],
+        [new Date(2026, 0, 15, 7, 1), 'leve'],
+        [new Date(2026, 0, 15, 9, 0), 'leve'],
+        [new Date(2026, 0, 15, 9, 1), 'jour'],
+        [new Date(2026, 0, 15, 18, 0), 'jour'],
+        [new Date(2026, 0, 15, 18, 1), 'coucher'],
+        [new Date(2026, 0, 15, 19, 59), 'coucher'],
+        [new Date(2026, 0, 15, 20, 0), 'nuit'],
+      ].map(([date, expected]) => ({ actual: homePeriodForDate(date), expected })),
+      backgrounds: ['nuit', 'leve', 'jour', 'coucher'].map(homeBackgroundForPeriod),
+    }))()
+  `);
+  r.periods.forEach(({ actual, expected }) => assertEqual(actual, expected, `Plage horaire incorrecte pour ${expected}`));
+  assertEqual(r.backgrounds.join(','), 'assets/home-bg-nuit.jpg,assets/home-bg-leve.jpg,assets/home-bg-jour.jpg,assets/home-bg-coucher.jpg', 'Les quatre fonds doivent correspondre aux quatre moments de la journée');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `
+    ;(() => ({
       snow: homeWeatherKind(71),
       storm: homeWeatherKind(95),
       clear: homeWeatherKind(0),
@@ -46,6 +67,12 @@ assert(serviceWorker.includes("'assets/home-reference.png'"), 'L’image de réf
 assert(fs.existsSync(path.join(ROOT, 'assets', 'home-background.png')), 'Le fond nettoyé doit être présent dans les assets');
 assert(serviceWorker.includes("'assets/home-background.png'"), 'Le fond nettoyé doit être mis en cache hors ligne');
 assert(!html.includes('home-speech-bubble'), 'La bulle doit être retirée pour le moment');
+assert(!html.includes('home-weather-effects'), 'Les filtres météo visuels doivent être retirés');
+
+for (const period of ['nuit', 'leve', 'jour', 'coucher']) {
+  assert(fs.existsSync(path.join(ROOT, 'assets', `home-bg-${period}.jpg`)), `Le fond ${period} doit être présent`);
+  assert(serviceWorker.includes(`'assets/home-bg-${period}.jpg'`), `Le fond ${period} doit être mis en cache hors ligne`);
+}
 
 for (const profile of ['Maman', 'Papa', 'Pom-Pom', 'Hugo']) {
   const { sandbox } = createSandbox();

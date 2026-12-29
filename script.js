@@ -8359,11 +8359,14 @@
     });
 
     function homePeriodForDate(date = new Date()) {
-      const hour = date.getHours();
-      if (hour >= 5 && hour < 9) return 'matin';
-      if (hour >= 9 && hour < 17) return 'jour';
-      if (hour >= 17 && hour < 21) return 'soir';
-      return 'nuit';
+      const minutes = date.getHours() * 60 + date.getMinutes();
+      if (minutes >= 20 * 60 || minutes <= 7 * 60) return 'nuit';
+      if (minutes <= 9 * 60) return 'leve';
+      if (minutes <= 18 * 60) return 'jour';
+      return 'coucher';
+    }
+    function homeBackgroundForPeriod(period) {
+      return `assets/home-bg-${period}.jpg`;
     }
     function homeWeatherKind(code) {
       if (code === null || code === undefined || code === '') return null;
@@ -8395,9 +8398,9 @@
         storm: 'Restez au chaud pendant l’orage !',
       }[weather] || '';
       const messages = {
-        matin: ['Une nouvelle journée commence en famille !', 'Pensez à préparer les sacs !'],
+        leve: ['Le soleil se lève en famille !', 'Pensez à préparer les sacs !'],
         jour: ['Tout se passe bien à la maison !', 'Une petite mission en famille ?'],
-        soir: ['La maison se prépare à se reposer !', 'Bonne soirée en famille !'],
+        coucher: ['La maison se prépare à se reposer !', 'Bonne soirée en famille !'],
         nuit: ['Douce nuit en famille !', 'La maison veille sur vous !'],
       }[period];
       return [
@@ -8411,6 +8414,10 @@
       if (!scene) return;
       const online = navigator.onLine !== false;
       const mood = homeSceneMood(now, currentHomeWeather?.code, online);
+      if (document.body?.style) {
+        document.body.style.setProperty('--home-background', `url("${homeBackgroundForPeriod(mood.period)}")`);
+        document.body.dataset.homePeriod = mood.period;
+      }
       scene.setAttribute('data-period', mood.period);
       scene.setAttribute('data-weather', mood.weather || 'auto');
       scene.setAttribute('data-lights', mood.lights ? 'on' : 'off');
