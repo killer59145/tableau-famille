@@ -8430,15 +8430,50 @@
     function renderHomeFamily() {
       const container = document.getElementById('home-family-avatars');
       if (!container) return;
-      const names = ['Papa', 'Maman', 'Hugo', ...customNames()].slice(0, 3);
-      const photos = { Maman: '1030 50 110 110', Hugo: '1160 50 110 110' };
-      container.innerHTML = names.map((name) => {
-        const photo = photos[name];
-        const visual = photo
-          ? `<svg class="home-avatar-photo" viewBox="${photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
-          : (name === 'Papa' ? '👨' : '👤');
-        return `<div class="home-avatar"><span class="home-avatar-icon">${visual}</span><span class="home-avatar-label">${escapeHtml(profileLabel(name))}</span></div>`;
-      }).join('') + '<div class="home-avatar home-avatar-dog"><span class="home-avatar-icon"><svg class="home-avatar-photo" viewBox="1290 50 110 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg></span><span class="home-avatar-label">Pom-Pom</span></div>';
+      const profiles = [
+        { key: 'Maman', label: profileLabel('Maman'), photo: '1030 50 110 110', icon: '👩' },
+        { key: 'Papa', label: profileLabel('Papa'), photo: '', icon: '👨' },
+        { key: 'Pom-Pom', label: 'Pom-Pom', photo: '1290 50 110 110', icon: '🐶' },
+        { key: 'Hugo', label: profileLabel('Hugo'), photo: '1160 50 110 110', icon: '🧒' },
+      ];
+      container.innerHTML = profiles.map((profile) => {
+        const visual = profile.photo
+          ? `<svg class="home-avatar-photo" viewBox="${profile.photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
+          : `<span class="home-profile-emoji">${profile.icon}</span>`;
+        return `<button type="button" class="home-profile-button" data-home-profile="${profile.key}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
+      }).join('');
+    }
+    function closeHomeProfileUniverse() {
+      const modal = document.getElementById('profile-universe-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    function openHomeProfileUniverse(key) {
+      if (key === 'Hugo') { openKidSpace(); return; }
+      const modal = document.getElementById('profile-universe-modal');
+      if (!modal) return;
+      const dog = key === 'Pom-Pom';
+      const label = dog ? 'Pom-Pom' : profileLabel(key);
+      const icon = dog ? '🐶' : key === 'Maman' ? '👩' : '👨';
+      const iso = todayISO();
+      const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter((task) => getEffectiveTaskOwner(task, iso) === key);
+      const done = tasks.filter((task) => isTaskDoneForHome(task, iso)).length;
+      const events = (Array.isArray(state.agenda) ? state.agenda : []).filter((event) => event.who === key && matchesAgendaOnDate(event, iso)).length;
+      document.getElementById('profile-universe-icon').textContent = icon;
+      document.getElementById('profile-universe-title').textContent = `Espace ${label}`;
+      document.getElementById('profile-universe-subtitle').textContent = dog ? 'Le coin de Pom-Pom' : `Le coin de ${label}`;
+      document.getElementById('profile-universe-description').textContent = dog
+        ? 'Retrouve les balades de Pom-Pom et ses moments de calme à la maison.'
+        : `Retrouve les tâches et les rendez-vous de ${label} au même endroit.`;
+      const secondValue = dog ? (state.dog?.lastWalkAt ? '✓' : '—') : String(events);
+      const secondLabel = dog ? 'Dernière balade notée' : 'Rendez-vous aujourd’hui';
+      document.getElementById('profile-universe-stats').innerHTML = `<div class="rounded-xl bg-white/5 border border-white/10 p-3 text-center"><div class="text-2xl font-extrabold text-amber-300">${done}/${tasks.length}</div><div class="text-xs text-slate-400">tâches faites aujourd’hui</div></div><div class="rounded-xl bg-white/5 border border-white/10 p-3 text-center"><div class="text-2xl font-extrabold text-teal-300">${secondValue}</div><div class="text-xs text-slate-400">${secondLabel}</div></div>`;
+      const tasksButton = document.getElementById('profile-universe-tasks');
+      tasksButton.dataset.profileKey = key;
+      tasksButton.textContent = dog ? '🐾 Voir la maison & famille' : '✓ Voir ses tâches';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
     function renderHomeBubble(now = new Date(), advance = false) {
       const title = document.getElementById('home-speech-title');
@@ -8602,6 +8637,23 @@
     refreshWeather();
     window.addEventListener('online', () => refreshWeather());
     document.getElementById('home-speech-bubble')?.addEventListener('click', () => renderHomeBubble(new Date(), true));
+    document.getElementById('home-family-avatars')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-home-profile]');
+      if (button) openHomeProfileUniverse(button.dataset.homeProfile);
+    });
+    ['profile-universe-close', 'profile-universe-cancel'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('click', closeHomeProfileUniverse);
+    });
+    document.getElementById('profile-universe-tasks')?.addEventListener('click', (event) => {
+      const key = event.currentTarget.dataset.profileKey;
+      closeHomeProfileUniverse();
+      if (key && key !== 'Pom-Pom') currentFilter = key;
+      state.activeTab = key === 'Pom-Pom' ? 'family' : 'tasks';
+      saveState();
+      renderNavigation();
+      if (state.activeTab === 'tasks') renderAllTasksPage();
+      if (state.activeTab === 'family') { familyHubTab = 'bord'; renderFamilyHub(); }
+    });
     setInterval(() => renderHomeBubble(new Date(), true), 12000);
     setInterval(() => { if (navigator.onLine !== false) refreshWeather(); }, 3600000);
     checkAgendaReminders();

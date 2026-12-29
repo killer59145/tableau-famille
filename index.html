@@ -1654,6 +1654,27 @@
     </footer>
   </div>
 
+  <div id="profile-universe-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="profile-universe-title">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div class="flex items-center gap-3">
+          <div id="profile-universe-icon" class="text-4xl" aria-hidden="true">👤</div>
+          <div>
+            <h2 id="profile-universe-title" class="font-display text-xl font-extrabold text-white">Espace famille</h2>
+            <p id="profile-universe-subtitle" class="text-xs text-slate-400"></p>
+          </div>
+        </div>
+        <button id="profile-universe-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="profile-universe-stats" class="grid grid-cols-2 gap-2"></div>
+      <p id="profile-universe-description" class="text-sm text-slate-300"></p>
+      <div class="flex gap-2 pt-2 border-t border-white/10">
+        <button id="profile-universe-tasks" type="button" class="flex-1 min-h-[46px] rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">✓ Voir les tâches</button>
+        <button id="profile-universe-cancel" type="button" class="flex-1 min-h-[46px] rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">Fermer</button>
+      </div>
+    </div>
+  </div>
+
   <div id="family-entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="family-entry-title">
       <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in family-modal">
         <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
