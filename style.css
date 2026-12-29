@@ -3177,18 +3177,17 @@ body.home-active {
   background-attachment: fixed;
 }
 
-.home-header { position: relative; z-index: 10; min-height: 245px; }
+.home-header { position: relative; z-index: 10; }
 #home-scene { display: none; }
 body:not(.home-active) .home-hero-clock,
 body:not(.home-active) .home-hero-family,
 body:not(.home-active) .home-header-actions { display: none; }
 
-/* Horloge : directement sur le fond, sans bloc */
+/* Horloge : directement sur le fond, sans bloc, en flow pour dimensionner le header */
 .home-hero-clock {
-  position: absolute;
-  top: 14px;
-  left: 18px;
+  position: relative;
   z-index: 3;
+  width: fit-content;
   text-shadow: 0 2px 10px rgba(0,0,0,.85);
 }
 .home-hero-clock #clock-hm { font-size: clamp(2.4rem, 4vw, 3.6rem); }
@@ -3197,14 +3196,11 @@ body:not(.home-active) .home-header-actions { display: none; }
 .home-hero-clock #weather-chip,
 .home-hero-clock #family-challenge-chip { background: transparent; border: 0; padding: 0; }
 
-/* Boutons : icônes seules sous l'heure, alignés sur sa largeur */
+/* Boutons : icônes seules, collées juste sous la météo */
 .home-header-actions {
-  position: absolute;
-  top: 185px;
-  left: 18px;
-  z-index: 3;
   display: flex;
   gap: 8px;
+  margin-top: 8px;
 }
 .home-header-actions button {
   position: relative;
@@ -3376,9 +3372,7 @@ body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-header { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  .home-hero-clock { position: relative; top: auto; left: auto; }
-  .home-header-actions { position: relative; top: auto; left: auto; }
+  .home-header { display: flex; flex-direction: column; gap: 10px; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
   .home-profile-label { display: none; }
   .home-card-visual { opacity: .25; }

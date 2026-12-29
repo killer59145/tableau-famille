@@ -997,21 +997,20 @@
             <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
           </div>
         </div>
-      </div>
-
-      <div class="home-header-actions">
-        <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
-        <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
-        <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
-        <button id="btn-undo-global" type="button" disabled title="Annuler la dernière action" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer disabled:opacity-40">↶ Annuler</button>
-        <button id="btn-cycle-theme" type="button" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
-          <span id="theme-btn-label">🌙 Nuit</span>
-        </button>
-        <button id="btn-open-ss" type="button" title="Mode veille" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">💤 Veille</button>
-        <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
-          <span id="fullscreen-btn-label">⛶ Plein écran</span>
-        </button>
-        <button id="btn-home-settings" type="button" data-jump-tab="settings" title="Réglages" aria-label="Réglages" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">⚙</button>
+        <div class="home-header-actions">
+          <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
+          <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
+          <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
+          <button id="btn-undo-global" type="button" disabled title="Annuler la dernière action" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer disabled:opacity-40">↶ Annuler</button>
+          <button id="btn-cycle-theme" type="button" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
+            <span id="theme-btn-label">🌙 Nuit</span>
+          </button>
+          <button id="btn-open-ss" type="button" title="Mode veille" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">💤 Veille</button>
+          <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
+            <span id="fullscreen-btn-label">⛶ Plein écran</span>
+          </button>
+          <button id="btn-home-settings" type="button" data-jump-tab="settings" title="Réglages" aria-label="Réglages" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">⚙</button>
+        </div>
       </div>
 
       <div class="home-hero-family">
@@ -1038,13 +1037,6 @@
                 <button type="button" data-filter="Maman" class="px-2.5 py-1 rounded-lg bg-pink-950/80 text-pink-300 hover:bg-pink-900 cursor-pointer">Maman</button>
                 <button type="button" data-filter="Hugo" class="px-2.5 py-1 rounded-lg bg-amber-950/80 text-amber-300 hover:bg-amber-900 cursor-pointer">Hugo</button>
               </div>
-            </div>
-            <div id="moment-filter-pills" class="flex flex-wrap items-center gap-1.5 text-[13px] font-extrabold">
-              <span class="text-slate-500 mr-0.5">Moment :</span>
-              <button type="button" data-moment-filter="all" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 cursor-pointer">Tout</button>
-              <button type="button" data-moment-filter="matin" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">🌅 Matin</button>
-              <button type="button" data-moment-filter="jour" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">☀️ Jour</button>
-              <button type="button" data-moment-filter="soir" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">🌙 Soir</button>
             </div>
           </div>
           <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
