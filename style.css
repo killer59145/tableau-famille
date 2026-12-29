@@ -3177,7 +3177,7 @@ body.home-active {
   background-attachment: fixed;
 }
 
-.home-header { position: relative; z-index: 10; }
+.home-header { position: relative; z-index: 10; min-height: 195px; }
 #home-scene { display: none; }
 body:not(.home-active) .home-hero-clock,
 body:not(.home-active) .home-hero-family,
@@ -3376,7 +3376,7 @@ body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-header { display: flex; flex-direction: column; gap: 10px; }
+  .home-header { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
   .home-hero-clock { position: relative; top: auto; left: auto; }
   .home-header-actions { position: relative; top: auto; left: auto; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
