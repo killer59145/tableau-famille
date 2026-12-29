@@ -43,6 +43,9 @@ const serviceWorker = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 assert(html.includes('assets/home-reference.png'), 'La maquette de référence doit être utilisée par l’accueil');
 assert(fs.existsSync(path.join(ROOT, 'assets', 'home-reference.png')), 'L’image de référence doit être présente dans les assets');
 assert(serviceWorker.includes("'assets/home-reference.png'"), 'L’image de référence doit être mise en cache hors ligne');
+assert(fs.existsSync(path.join(ROOT, 'assets', 'home-background.png')), 'Le fond nettoyé doit être présent dans les assets');
+assert(serviceWorker.includes("'assets/home-background.png'"), 'Le fond nettoyé doit être mis en cache hors ligne');
+assert(!html.includes('home-speech-bubble'), 'La bulle doit être retirée pour le moment');
 
 for (const profile of ['Maman', 'Papa', 'Pom-Pom', 'Hugo']) {
   const { sandbox } = createSandbox();

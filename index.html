@@ -984,12 +984,7 @@
   <!-- ENVELOPPE PRINCIPALE -->
   <div id="app-shell" class="w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-between gap-4">
     <header id="app-header" class="home-header flex flex-wrap items-center justify-between gap-3 px-1">
-      <div id="home-scene" class="home-scene-shell home-reference-scene relative w-full overflow-hidden border border-white/10" data-period="nuit" data-weather="auto" data-lights="on">
-        <svg class="home-reference-image" viewBox="170 0 1366 260" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="home-scene-title home-scene-desc">
-          <title id="home-scene-title">La maison familiale</title>
-          <desc id="home-scene-desc">La maison est allumée sous un ciel nocturne.</desc>
-          <image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" />
-        </svg>
+      <div id="home-scene" class="home-scene-shell home-reference-scene relative w-full overflow-hidden" data-period="nuit" data-weather="auto" data-lights="on">
         <div class="home-scene-tint" aria-hidden="true"></div>
         <div class="home-house-shade" aria-hidden="true"></div>
         <div class="home-weather-effects" aria-hidden="true"></div>
@@ -1009,14 +1004,6 @@
         <div class="home-family-wrap home-hero-family flex items-center gap-2 flex-wrap">
           <div id="home-family-avatars" class="home-family-avatars flex items-center gap-2"></div>
           <button id="btn-home-add-member" type="button" data-jump-tab="settings" title="Gérer les profils famille" aria-label="Gérer les profils famille" class="home-add-member min-h-[44px] min-w-[44px] rounded-full bg-white/5 border border-white/10 text-white text-xl font-bold cursor-pointer">＋</button>
-        </div>
-        <button id="home-speech-bubble" type="button" class="home-speech-bubble" aria-label="Changer le message de la maison">
-          <strong id="home-speech-title">Bonjour !</strong>
-          <span id="home-speech-text">Tout se passe bien à la maison !</span>
-        </button>
-        <div class="home-scene-caption">
-          <span id="home-scene-label">Nuit · maison allumée</span>
-          <span id="home-scene-weather">Météo hors ligne</span>
         </div>
       </div>
 
