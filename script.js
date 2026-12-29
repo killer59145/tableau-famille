@@ -144,11 +144,20 @@
       const n = parseInt(v, 10);
       return Math.min(3, Math.max(1, Number.isFinite(n) ? n : def));
     }
-    function isHugoInvolved(t) {
+    function hasFamilyHugoStars(t, isoDate = todayISO()) {
+      return Boolean(t && Number(t.stars) > 0 && getEffectiveTaskOwner(t, isoDate) === 'Famille');
+    }
+    function isHugoInvolved(t, isoDate = todayISO()) {
       if (!t) return false;
       if (t.owner === 'Hugo') return true;
-      if (t.ownerOverrides && t.ownerOverrides[todayISO()] === 'Hugo') return true;
+      if (t.ownerOverrides && t.ownerOverrides[isoDate] === 'Hugo') return true;
+      if (hasFamilyHugoStars(t, isoDate)) return true;
       return Boolean(t.rotationEnabled && Array.isArray(t.rotationOwners) && t.rotationOwners.includes('Hugo') && isTaskRecurring(t));
+    }
+    function taskAwardsHugoStars(t, isoDate = todayISO()) {
+      if (!t || !t.done) return false;
+      const owner = getEffectiveTaskOwner(t, isoDate);
+      return (owner === 'Hugo' || hasFamilyHugoStars(t, isoDate)) && getHugoTaskStars(t, isoDate) > 0;
     }
     function todayISO() {
       const d = new Date();
@@ -269,7 +278,7 @@
       return { iso: dates[0], c: comps[dates[0]] };
     }
     function isTaskDoneForHome(t, isoToday) {
-      if (getEffectiveTaskOwner(t, isoToday) === 'Hugo') return Boolean(t.done);
+      if (getEffectiveTaskOwner(t, isoToday) === 'Hugo' || hasFamilyHugoStars(t, isoToday)) return Boolean(t.done);
       return isOccurrenceDone(t, isoToday) || Boolean(getAdvanceThisWeek(t, isoToday));
     }
     function getHomeTasks(isoToday = todayISO(), dayIdx = todayDayIndex()) {
@@ -278,6 +287,7 @@
       const scheduledIds = new Set(scheduled.map((t) => t.id));
       const advance = all.filter((t) => isTaskRecurring(t)
         && getEffectiveTaskOwner(t, isoToday) !== 'Hugo'
+        && !hasFamilyHugoStars(t, isoToday)
         && !scheduledIds.has(t.id)
         && getAdvanceThisWeek(t, isoToday));
       return [...scheduled, ...advance];
@@ -306,7 +316,7 @@
           (Array.isArray(state.tasks) ? state.tasks : []).forEach((t) => {
             if (!isTaskRecurring(t)) return;
             if (t.recurrence === 'daily') return;
-            if (getEffectiveTaskOwner(t, iso) === 'Hugo') return;
+            if (getEffectiveTaskOwner(t, iso) === 'Hugo' || hasFamilyHugoStars(t, iso)) return;
             if (!matchesRecurrenceOnDate(t, iso)) return;
             rows.push({ t, iso });
           });
@@ -1541,8 +1551,8 @@
     }
     // ---------- Profils famille (fin) ----------
 
-    function getHugoTaskStars(t) {
-      if (!isHugoInvolved(t)) return 0;
+    function getHugoTaskStars(t, isoDate = todayISO()) {
+      if (!isHugoInvolved(t, isoDate)) return 0;
       const linkedR = t.hugoRoutineId ? state.hugo.routines.find(r => r.id === t.hugoRoutineId) : null;
       const raw = t.stars ?? linkedR?.stars ?? 1;
       return clampStars(raw);
@@ -1639,7 +1649,16 @@
 
       if (origin === 'routines') {
         const activeIds = new Set(state.hugo.routines.map(r => r.id));
-        state.tasks = state.tasks.filter(t => !(isHugoInvolved(t) && t.hugoRoutineId && !activeIds.has(t.hugoRoutineId)));
+        state.tasks = state.tasks.filter((t) => {
+          if (!isHugoInvolved(t) || !t.hugoRoutineId || activeIds.has(t.hugoRoutineId)) return true;
+          const standaloneFamilyStar = (t.owner || 'Famille') === 'Famille' && Number(t.stars) > 0 && !t.rotationEnabled;
+          if (standaloneFamilyStar) {
+            delete t.hugoRoutineId;
+            delete t.stars;
+            return true;
+          }
+          return false;
+        });
         state.hugo.routines.forEach(r => ensureTaskLinkedToRoutine(r, isoToday));
       } else if (origin === 'tasks') {
         const hugoTasks = state.tasks.filter(t => isHugoInvolved(t));
@@ -1682,7 +1701,7 @@
     function deleteTaskWithStarConsistency(taskId) {
       const target = state.tasks.find(x => x.id === taskId);
       if (!target) return false;
-      const wasHugoDone = isHugoInvolved(target) && getEffectiveTaskOwner(target) === 'Hugo' && Boolean(target.done);
+      const wasHugoDone = taskAwardsHugoStars(target);
       const starRefund = wasHugoDone ? getHugoTaskStars(target) : 0;
       state.tasks = state.tasks.filter(x => x.id !== taskId);
       if (target.hugoRoutineId) state.hugo.routines = state.hugo.routines.filter(r => r.id !== target.hugoRoutineId);
@@ -2142,11 +2161,12 @@
       if (before === newOwner) { closeReassign(); return; }
       if (!isTaskRecurring(t)) {
         const hadHugo = isHugoInvolved(t);
-        const hadStarsOnce = (t.done && before === 'Hugo' && hadHugo) ? getHugoTaskStars(t) : 0;
+        const hadStarsOnce = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
         pushUndoSnapshot();
         t.owner = newOwner; delete t.ownerOverrides;
         if (newOwner === 'Hugo' && t.stars === undefined) t.stars = 1;
-        const newStarsOnce = (t.done && newOwner === 'Hugo') ? getHugoTaskStars(t) : 0;
+        if (!['Hugo', 'Famille'].includes(newOwner) && !t.rotationEnabled) delete t.stars;
+        const newStarsOnce = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
         if (newStarsOnce !== hadStarsOnce) addHugoStars(newStarsOnce - hadStarsOnce, 0, 0, 0);
         if (hadHugo && !isHugoInvolved(t) && t.hugoRoutineId) { state.hugo.routines = state.hugo.routines.filter(r => r.id !== t.hugoRoutineId); delete t.hugoRoutineId; }
         syncHugoTasksBidirectional('tasks');
@@ -2154,13 +2174,13 @@
         showToast(`↔ « ${t.title} » : ${profileLabel(newOwner)}`);
         return;
       }
-      const hadStars = (t.done && before === 'Hugo' && isHugoInvolved(t)) ? getHugoTaskStars(t) : 0;
+      const hadStars = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
       pushUndoSnapshot();
       if (!t.ownerOverrides) t.ownerOverrides = {};
       if (newOwner === (t.owner || 'Famille')) delete t.ownerOverrides[iso]; else t.ownerOverrides[iso] = newOwner;
       if (!Object.keys(t.ownerOverrides).length) delete t.ownerOverrides;
       if (newOwner === 'Hugo' && t.stars === undefined) t.stars = 1;
-      const newStars = (t.done && newOwner === 'Hugo') ? getHugoTaskStars(t) : 0;
+      const newStars = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
       if (newStars !== hadStars) addHugoStars(newStars - hadStars, 0, 0, 0);
       syncHugoTasksBidirectional('tasks');
       saveState(); closeReassign(); renderAll();
@@ -3438,18 +3458,10 @@
         chk.type = 'button';
         chk.className = `w-9 h-9 rounded-full border shrink-0 flex items-center justify-center text-xs font-bold cursor-pointer ${doneToday ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/25 text-transparent hover:border-white/50'}`;
         chk.textContent = '✓';
-        chk.addEventListener('click', (e) => {
-          if (effOwner === 'Hugo') {
-            toggleHugoTaskDone(t, !t.done, e);
-          } else if (getTaskCompletions(t)[isoToday] || getAdvanceThisWeek(t, isoToday)) {
-            showToast('✓ Déjà fait pour cette semaine');
-          } else {
-            pushUndoSnapshot(); t.done = !t.done; saveState(); renderDashboard(); renderAllTasksPage();
-          }
-        });
+        chk.addEventListener('click', (e) => toggleTaskCheck(t, e));
         const recurring = isTaskRecurring(t);
         const overriddenToday = Boolean(t.ownerOverrides && t.ownerOverrides[isoToday]);
-        if (effOwner !== 'Hugo') {
+        if (effOwner !== 'Hugo' && !hasFamilyHugoStars(t, isoToday)) {
           const advToday = getAdvanceCompletion(t, isoToday);
           const advWeek = advToday ? null : getAdvanceThisWeek(t, isoToday);
           const adv = advToday || (advWeek ? advWeek.c : null);
@@ -3483,8 +3495,8 @@
         title.addEventListener('click', () => openTaskPlannerModal(t));
         title.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTaskPlannerModal(t); } });
         titleWrap.appendChild(title);
-        if (effOwner === 'Hugo') {
-          const starCount = getHugoTaskStars(t);
+        if (effOwner === 'Hugo' || hasFamilyHugoStars(t, isoToday)) {
+          const starCount = getHugoTaskStars(t, isoToday);
           const starPill = document.createElement('span');
           starPill.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-black shrink-0 bg-amber-400/20 text-amber-300 border border-amber-400/30';
           starPill.textContent = `+${starCount} ⭐`;
@@ -4558,9 +4570,9 @@
       if (r.enabled === false) return false;
       const linkedTask = state.tasks.find(t => t.hugoRoutineId === r.id);
       if (linkedTask && isTaskSuspendedOnDate(linkedTask, isoToday)) return false;
-      if (linkedTask && getEffectiveTaskOwner(linkedTask, isoToday) !== 'Hugo') return false;
+      if (linkedTask && getEffectiveTaskOwner(linkedTask, isoToday) !== 'Hugo' && !hasFamilyHugoStars(linkedTask, isoToday)) return false;
       if (linkedTask && linkedTask.owner !== 'Hugo' && isHugoInvolved(linkedTask)) {
-        return matchesRecurrenceOnDate(linkedTask, isoToday);
+        return isTaskScheduledToday(linkedTask, dayIdx, isoToday);
       }
       if (r.type === 'oneoff') return r.date === isoToday;
       return Array.isArray(r.days) && r.days.includes(dayIdx);
@@ -5045,16 +5057,33 @@
       if (rotSec) rotSec.classList.toggle('hidden', tpMode !== 'rec');
     }
 
+    function plannerHasHugoRotation() {
+      return tpMode === 'rec' && tpRotationEnabled && Array.isArray(tpRotationOwners) && tpRotationOwners.includes('Hugo');
+    }
+    function plannerAllowsNoStars() {
+      const curOwner = document.getElementById('tp-owner')?.value || 'Famille';
+      return curOwner === 'Famille' && !plannerHasHugoRotation();
+    }
     function plannerHugoInvolved() {
       const curOwner = document.getElementById('tp-owner')?.value || 'Famille';
-      if (tpMode === 'rec' && tpRotationEnabled && tpRotationOwners.includes('Hugo')) return true;
-      return curOwner === 'Hugo';
+      return plannerHasHugoRotation() || curOwner === 'Hugo' || curOwner === 'Famille';
+    }
+    function plannerStarValue() {
+      const raw = parseInt(document.getElementById('tp-hugo-stars')?.value, 10);
+      return plannerAllowsNoStars() && raw === 0 ? 0 : clampStars(raw);
     }
     function syncOwnerAndMomentPills() {
       const curOwner = document.getElementById('tp-owner')?.value || 'Famille';
       const curMoment = document.getElementById('tp-moment')?.value || 'jour';
       const starsRow = document.getElementById('tp-hugo-stars-row');
       if (starsRow) starsRow.classList.toggle('hidden', !plannerHugoInvolved());
+      const starsSelect = document.getElementById('tp-hugo-stars');
+      const noneOption = starsSelect?.querySelector?.('option[value="0"]');
+      if (noneOption) {
+        noneOption.hidden = !plannerAllowsNoStars();
+        noneOption.disabled = !plannerAllowsNoStars();
+      }
+      if (starsSelect && !plannerAllowsNoStars() && starsSelect.value === '0') starsSelect.value = '1';
 
       document.querySelectorAll('#tp-owner-pills [data-tp-owner-val]').forEach((b) => {
         const active = b.dataset.tpOwnerVal === curOwner;
@@ -5070,7 +5099,8 @@
       const owner = document.getElementById('tp-owner')?.value || 'Famille';
       const momentVal = document.getElementById('tp-moment')?.value || 'jour';
       const momentLabel = momentVal === 'matin' ? 'Matin' : (momentVal === 'soir' ? 'Soir' : 'Journée');
-      const starBonus = plannerHugoInvolved() ? ` • +${clampStars(document.getElementById('tp-hugo-stars')?.value)} ⭐` : '';
+      const starValue = plannerStarValue();
+      const starBonus = plannerHugoInvolved() ? (starValue ? ` • +${starValue} ⭐` : ' • sans étoiles Hugo') : '';
       let schedText = '';
       if (tpMode === 'once') {
         const dt = document.getElementById('tp-date')?.value || todayISO();
@@ -5238,7 +5268,11 @@
       const rawMoment = existingTask ? existingTask.moment : prefill.moment;
       document.getElementById('tp-moment').value = (rawMoment && rawMoment !== 'auto') ? normalizeMoment(rawMoment) : 'jour';
       const starsSel = document.getElementById('tp-hugo-stars');
-      if (starsSel) starsSel.value = String(existingTask ? clampStars(existingTask.stars) : 1);
+      if (starsSel) {
+        const savedStars = existingTask?.stars;
+        const initialStars = savedStars === 0 || savedStars === '0' ? 0 : (savedStars !== undefined ? clampStars(savedStars) : (initialOwner === 'Famille' ? 0 : 1));
+        starsSel.value = String(initialStars);
+      }
 
       const rec = existingTask ? (existingTask.recurrence || 'once') : 'once';
       if (rec === 'once') {
@@ -5331,7 +5365,7 @@
 
     function toggleTaskCheck(t, e) {
       const isoToday = todayISO();
-      if (getEffectiveTaskOwner(t, isoToday) === 'Hugo') toggleHugoTaskDone(t, !t.done, e);
+      if (getEffectiveTaskOwner(t, isoToday) === 'Hugo' || hasFamilyHugoStars(t, isoToday)) toggleHugoTaskDone(t, !t.done, e);
       else if (getTaskCompletions(t)[isoToday] || getAdvanceThisWeek(t, isoToday)) showToast('✓ Déjà fait pour cette semaine');
       else { pushUndoSnapshot(); t.done = !t.done; saveState(); renderDashboard(); renderAllTasksPage(); }
     }
@@ -5350,7 +5384,7 @@
       list.forEach((t) => { const o = getEffectiveTaskOwner(t, isoToday); if (!owners.includes(o)) owners.push(o); });
       const people = owners.map((o) => {
         const mine = list.filter((t) => getEffectiveTaskOwner(t, isoToday) === o).sort((a, b) => rank(a) - rank(b));
-        const rows = mine.map((t) => `<button type="button" class="tk-task${isDone(t) ? ' tk-done' : ''}${!isDone(t) && isTaskOverdue(t, isoToday) ? ' tk-late' : ''}" data-tk-check="${escapeHtml(String(t.id))}" aria-pressed="${isDone(t)}"><i>✓</i><span>${escapeHtml(t.title)}</span>${o === 'Hugo' ? `<em class="tk-stars">+${getHugoTaskStars(t)} ⭐</em>` : ''}<small>${!isDone(t) && isTaskOverdue(t, isoToday) ? 'En retard' : momentLabels[normalizeMoment(t.moment)] || 'Journée'}</small></button>`).join('');
+        const rows = mine.map((t) => `<button type="button" class="tk-task${isDone(t) ? ' tk-done' : ''}${!isDone(t) && isTaskOverdue(t, isoToday) ? ' tk-late' : ''}" data-tk-check="${escapeHtml(String(t.id))}" aria-pressed="${isDone(t)}"><i>✓</i><span>${escapeHtml(t.title)}</span>${o === 'Hugo' || hasFamilyHugoStars(t, isoToday) ? `<em class="tk-stars">+${getHugoTaskStars(t, isoToday)} ⭐</em>` : ''}<small>${!isDone(t) && isTaskOverdue(t, isoToday) ? 'En retard' : momentLabels[normalizeMoment(t.moment)] || 'Journée'}</small></button>`).join('');
         return `<div class="panel-card tk-person"><div class="pd-head"><h3><span class="tk-name ${badgeClass(o)}" style="${badgeStyle(o)}">${escapeHtml(profileLabel(o))}</span></h3><b>${mine.filter(isDone).length}/${mine.length}</b></div><div class="tk-tasks custom-scroll">${rows || '<p class="pd-empty">Rien aujourd’hui.</p>'}</div></div>`;
       }).join('');
       const donut = pdDonut([['Faites', done, '#14b8a6'], ['À faire', list.length - done - late.length, '#64748b'], ['En retard', late.length, '#fb7185']], list.length ? `${Math.round((done / list.length) * 100)}%` : '—', 'Avancement de la journée');
@@ -5476,10 +5510,10 @@
           ovPill.textContent = `↔ Aujourd’hui seulement (habituel : ${profileLabel(t.owner || 'Famille')})`;
           topLine.appendChild(ovPill);
         }
-        if (effOwner === 'Hugo') {
+        if (effOwner === 'Hugo' || hasFamilyHugoStars(t, isoToday)) {
           const sBadge = document.createElement('span');
           sBadge.className = 'px-2 py-0.5 rounded-full text-[13px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/30';
-          sBadge.textContent = `+${getHugoTaskStars(t)} ⭐`;
+          sBadge.textContent = `+${getHugoTaskStars(t, isoToday)} ⭐`;
           topLine.appendChild(sBadge);
         }
 
@@ -5829,7 +5863,15 @@
       const btn = e.target.closest('[data-tp-owner-val]');
       if (!btn) return;
       const ownerSel = document.getElementById('tp-owner');
-      if (ownerSel) ownerSel.value = btn.dataset.tpOwnerVal || 'Famille';
+      const nextOwner = btn.dataset.tpOwnerVal || 'Famille';
+      if (ownerSel) ownerSel.value = nextOwner;
+      const starsSel = document.getElementById('tp-hugo-stars');
+      if (starsSel && nextOwner === 'Famille') {
+        const editId = document.getElementById('tp-edit-id').value;
+        const existing = state.tasks.find((task) => task.id === editId);
+        const keepStars = existing && (existing.owner || 'Famille') === 'Famille' && Number(existing.stars) > 0;
+        starsSel.value = String(keepStars ? clampStars(existing.stars) : 0);
+      } else if (starsSel?.value === '0') starsSel.value = '1';
       syncOwnerAndMomentPills();
       updateTaskPlannerSummary();
     });
@@ -5935,7 +5977,7 @@
       const editId = document.getElementById('tp-edit-id').value;
       const owner = document.getElementById('tp-owner').value;
       const moment = normalizeMoment(document.getElementById('tp-moment').value);
-      const hugoStars = clampStars(document.getElementById('tp-hugo-stars')?.value);
+      const hugoStars = plannerStarValue();
       const isoToday = todayISO();
 
       let recurrence = 'once';
@@ -5978,7 +6020,7 @@
         if (existing) {
           const hadHugo = isHugoInvolved(existing);
           const prevDone = Boolean(existing.done);
-          const prevStars = (prevDone && getEffectiveTaskOwner(existing) === 'Hugo') ? getHugoTaskStars(existing) : 0;
+          const prevStars = taskAwardsHugoStars(existing) ? getHugoTaskStars(existing) : 0;
 
           if (document.getElementById('tp-school-only').dataset.touched) existing.schoolOnly = document.getElementById('tp-school-only').checked;
           existing.title = title;
@@ -5999,12 +6041,13 @@
           existing.suspendEnabled = tpSuspendEnabled;
           existing.suspendFrom = suspFrom;
           existing.suspendReturnDate = suspReturn;
-          const hugoNow = isHugoInvolved(existing);
-          if (hugoNow) existing.stars = hugoStars;
+          const canHaveStars = owner === 'Hugo' || owner === 'Famille' || plannerHasHugoRotation();
+          if (canHaveStars && hugoStars > 0) existing.stars = hugoStars;
           else delete existing.stars;
+          const hugoNow = isHugoInvolved(existing);
 
           if (prevDone) {
-            const newStars = (getEffectiveTaskOwner(existing) === 'Hugo') ? hugoStars : 0;
+            const newStars = taskAwardsHugoStars(existing) ? getHugoTaskStars(existing) : 0;
             if (prevStars !== newStars) addHugoStars(newStars - prevStars, 0, 0, 0);
           }
           if (hadHugo && !hugoNow) {
@@ -6022,7 +6065,7 @@
           title,
           owner,
           moment,
-          stars: (owner === 'Hugo' || (tpMode === 'rec' && tpRotationEnabled && tpRotationOwners.includes('Hugo'))) ? hugoStars : undefined,
+          stars: plannerHugoInvolved() && hugoStars > 0 ? hugoStars : undefined,
           recurrence,
           done: false,
           createdDate: dueDate || isoToday,
@@ -8167,7 +8210,7 @@
       const t = (Array.isArray(state.tasks) ? state.tasks : []).find((x) => x.id === btn.dataset.simpleTask);
       if (!t) return;
       const effOwner = getEffectiveTaskOwner(t, todayISO());
-      if (effOwner === 'Hugo') toggleHugoTaskDone(t, !t.done, e);
+      if (effOwner === 'Hugo' || hasFamilyHugoStars(t, todayISO())) toggleHugoTaskDone(t, !t.done, e);
       else { pushUndoSnapshot(); t.done = !t.done; saveState(); }
       renderKidSimple();
       renderKidSpace();
