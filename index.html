@@ -983,28 +983,23 @@
 
   <!-- ENVELOPPE PRINCIPALE -->
   <div id="app-shell" class="w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-between gap-4">
-    <header id="app-header" class="home-header flex flex-wrap items-center justify-between gap-3 px-1">
-      <div id="home-scene" class="home-scene-shell home-reference-scene relative w-full overflow-hidden" data-period="nuit" data-weather="auto" data-lights="on">
-        <div class="home-header-copy home-hero-clock">
-          <div id="clock-hm" class="text-3xl sm:text-[2.6rem] font-extrabold tracking-tight text-white tabular-nums leading-none">--:--</div>
-          <div class="leading-tight">
-            <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
-            <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
-            <div id="weather-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
-              <span id="weather-icon">🌤</span><span id="weather-temp" class="tabular-nums">--°</span><span id="weather-place" class="max-w-[80px] truncate hidden"></span>
-            </div>
-            <div id="family-challenge-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
-              <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
-            </div>
+    <header id="app-header" class="home-header px-1">
+      <div id="home-scene" data-period="nuit" data-weather="auto" data-lights="on"></div>
+      <div class="home-hero-clock">
+        <div id="clock-hm" class="text-3xl sm:text-[2.6rem] font-extrabold tracking-tight text-white tabular-nums leading-none">--:--</div>
+        <div class="leading-tight">
+          <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
+          <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
+          <div id="weather-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
+            <span id="weather-icon">🌤</span><span id="weather-temp" class="tabular-nums">--°</span><span id="weather-place" class="max-w-[80px] truncate hidden"></span>
           </div>
-        </div>
-        <div class="home-family-wrap home-hero-family flex items-center gap-2 flex-wrap">
-          <div id="home-family-avatars" class="home-family-avatars flex items-center gap-2"></div>
-          <button id="btn-home-add-member" type="button" data-jump-tab="settings" title="Gérer les profils famille" aria-label="Gérer les profils famille" class="home-add-member min-h-[44px] min-w-[44px] rounded-full bg-white/5 border border-white/10 text-white text-xl font-bold cursor-pointer">＋</button>
+          <div id="family-challenge-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
+            <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
+          </div>
         </div>
       </div>
 
-      <div class="home-header-actions flex items-center gap-2 flex-wrap">
+      <div class="home-header-actions">
         <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
         <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
         <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
@@ -1018,10 +1013,15 @@
         </button>
         <button id="btn-home-settings" type="button" data-jump-tab="settings" title="Réglages" aria-label="Réglages" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">⚙</button>
       </div>
+
+      <div class="home-hero-family">
+        <div id="home-family-avatars" class="home-family-avatars"></div>
+        <button id="btn-home-add-member" type="button" data-jump-tab="settings" title="Gérer les profils famille" aria-label="Gérer les profils famille" class="home-add-member min-h-[44px] min-w-[44px] rounded-full bg-white/5 border border-white/10 text-white text-xl font-bold cursor-pointer">＋</button>
+      </div>
     </header>
 
-    <main id="tab-home" class="tab-section grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch flex-1">
-      <section class="panel-card home-tasks-card lg:col-span-5 p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
+    <main id="tab-home" class="tab-section flex-1">
+      <section class="panel-card home-tasks-card p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
         <div class="flex flex-col gap-3 flex-1 min-h-0">
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1057,7 +1057,7 @@
         </div>
       </section>
 
-      <div class="lg:col-span-4 flex flex-col gap-3.5">
+      <div class="flex flex-col gap-3.5">
         <section id="reminders-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(251,191,36,.45)"></section>
         <section id="tomorrow-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(129,140,248,.45)">
           <div class="flex items-center justify-between gap-2">
@@ -1130,7 +1130,7 @@
         </section>
       </div>
 
-      <div class="lg:col-span-3 flex flex-col gap-3.5">
+      <div class="flex flex-col gap-3.5">
         <section class="panel-card home-agenda-card p-3.5 flex flex-col gap-2">
           <svg class="home-card-visual home-agenda-visual" viewBox="1130 330 180 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>
           <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.06]">
