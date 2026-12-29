@@ -1,4 +1,4 @@
-const { createSandbox, runApp, assertEqual } = require('./helpers');
+const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('./helpers');
 
 {
   const { sandbox } = createSandbox();
@@ -37,3 +37,9 @@ const { createSandbox, runApp, assertEqual } = require('./helpers');
   assertEqual(r.missing, null, 'Une météo absente ne doit pas être confondue avec un ciel dégagé');
   assertEqual(r.unknown, null, 'Un code inconnu ne doit pas casser l’illustration');
 }
+
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const serviceWorker = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+assert(html.includes('assets/home-reference.png'), 'La maquette de référence doit être utilisée par l’accueil');
+assert(fs.existsSync(path.join(ROOT, 'assets', 'home-reference.png')), 'L’image de référence doit être présente dans les assets');
+assert(serviceWorker.includes("'assets/home-reference.png'"), 'L’image de référence doit être mise en cache hors ligne');

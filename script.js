@@ -8431,13 +8431,14 @@
       const container = document.getElementById('home-family-avatars');
       if (!container) return;
       const names = ['Papa', 'Maman', 'Hugo', ...customNames()].slice(0, 3);
-      const icons = { Papa: '👨', Maman: '👩', Hugo: '🧒' };
-      const colors = { Papa: '#2563eb', Maman: '#db2777', Hugo: '#d97706' };
+      const photos = { Maman: '1030 50 110 110', Hugo: '1160 50 110 110' };
       container.innerHTML = names.map((name) => {
-        const color = memberColor(name) || colors[name] || '#0d9488';
-        const icon = icons[name] || '👤';
-        return `<div class="home-avatar" style="--avatar-color:${color}"><span class="home-avatar-icon">${icon}</span><span class="home-avatar-label">${escapeHtml(profileLabel(name))}</span></div>`;
-      }).join('') + '<div class="home-avatar home-avatar-dog"><span class="home-avatar-icon">🐶</span><span class="home-avatar-label">Pom-Pom</span></div>';
+        const photo = photos[name];
+        const visual = photo
+          ? `<svg class="home-avatar-photo" viewBox="${photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
+          : (name === 'Papa' ? '👨' : '👤');
+        return `<div class="home-avatar"><span class="home-avatar-icon">${visual}</span><span class="home-avatar-label">${escapeHtml(profileLabel(name))}</span></div>`;
+      }).join('') + '<div class="home-avatar home-avatar-dog"><span class="home-avatar-icon"><svg class="home-avatar-photo" viewBox="1290 50 110 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg></span><span class="home-avatar-label">Pom-Pom</span></div>';
     }
     function renderHomeBubble(now = new Date(), advance = false) {
       const title = document.getElementById('home-speech-title');
