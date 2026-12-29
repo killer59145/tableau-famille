@@ -1225,6 +1225,9 @@
     }
 
     let state = loadState();
+    let currentHomeWeather = null;
+    let homeBubbleIndex = 0;
+    let homeBubbleKey = '';
 
     // ---------- Code parent : stockage par hash (SHA-256 via Web Crypto, repli FNV-1a) ----------
     function fnv1a(str) {
@@ -3254,6 +3257,7 @@
     }
     function renderNavigation() {
       try { renderTimerPill(); } catch {}
+      document.body.classList.toggle('home-active', state.activeTab === 'home');
       enforceAppMode();
       const budgetNavBtn = document.querySelector('#bottom-nav [data-tab="budget"]');
       if (budgetNavBtn) budgetNavBtn.classList.toggle('hidden', state.appMode === 'essentiel');
@@ -3390,6 +3394,9 @@
       renderTomorrow();
       renderReminders();
       const now = new Date();
+      renderHomeScene(now);
+      renderHomeFamily();
+      renderHomeBubble(now);
       document.getElementById('clock-hm').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       document.getElementById('clock-date').textContent = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
       document.getElementById('ss-clock').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -7945,6 +7952,8 @@
       const baseDown = online && lookupFailedAt && (Date.now() - lookupFailedAt) < 600000;
       el.textContent = !online ? '● Hors ligne' : (baseDown ? '● En ligne • base produits injoignable' : '● Connecté internet');
       el.className = `text-xs font-extrabold ${!online ? 'text-rose-400' : (baseDown ? 'text-amber-300' : 'text-emerald-400')}`;
+      renderHomeScene();
+      renderHomeBubble();
     }
     window.addEventListener('online', checkNetwork); window.addEventListener('offline', checkNetwork);
     window.addEventListener('online', checkNetwork);
@@ -8353,6 +8362,97 @@
       if (btn) deleteNote(btn.dataset.noteDelete);
     });
 
+    function homePeriodForDate(date = new Date()) {
+      const hour = date.getHours();
+      if (hour >= 5 && hour < 9) return 'matin';
+      if (hour >= 9 && hour < 17) return 'jour';
+      if (hour >= 17 && hour < 21) return 'soir';
+      return 'nuit';
+    }
+    function homeWeatherKind(code) {
+      if (code === null || code === undefined || code === '') return null;
+      const value = Number(code);
+      if (!Number.isFinite(value)) return null;
+      if (value === 0 || value === 1) return 'clearsky';
+      if (value === 45 || value === 48) return 'fog';
+      if (value === 2 || value === 3) return 'cloudy';
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(value)) return 'rain';
+      if ([71, 73, 75, 77, 85, 86].includes(value)) return 'snow';
+      if ([95, 96, 99].includes(value)) return 'storm';
+      return null;
+    }
+    function homeSceneMood(date = new Date(), weatherCode = null, online = true) {
+      const period = homePeriodForDate(date);
+      return { period, weather: online ? homeWeatherKind(weatherCode) : null, lights: period !== 'jour' };
+    }
+    function homeBubbleMessages(date = new Date(), weatherCode = null, online = true) {
+      const period = homePeriodForDate(date);
+      const hour = date.getHours();
+      const greeting = hour >= 21 || hour < 5 ? 'Bonne nuit !' : hour >= 18 ? 'Bonsoir !' : hour < 12 ? 'Bonjour !' : 'Bel après-midi !';
+      const weather = online ? homeWeatherKind(weatherCode) : null;
+      const weatherText = {
+        clearsky: 'Belle journée ensoleillée !',
+        cloudy: 'Un ciel un peu nuageux aujourd’hui.',
+        fog: 'Brouillard : roulez prudemment !',
+        rain: 'Pensez aux parapluies !',
+        snow: 'Couvrez-vous bien pour sortir !',
+        storm: 'Restez au chaud pendant l’orage !',
+      }[weather] || '';
+      const messages = {
+        matin: ['Une nouvelle journée commence en famille !', 'Pensez à préparer les sacs !'],
+        jour: ['Tout se passe bien à la maison !', 'Une petite mission en famille ?'],
+        soir: ['La maison se prépare à se reposer !', 'Bonne soirée en famille !'],
+        nuit: ['Douce nuit en famille !', 'La maison veille sur vous !'],
+      }[period];
+      return [
+        { title: greeting, text: messages[0] },
+        { title: greeting, text: weatherText || messages[1] },
+        { title: 'La famille', text: 'Une maison bien organisée, une vie plus sereine !' },
+      ];
+    }
+    function renderHomeScene(now = new Date()) {
+      const scene = document.getElementById('home-scene');
+      if (!scene) return;
+      const online = navigator.onLine !== false;
+      const mood = homeSceneMood(now, currentHomeWeather?.code, online);
+      scene.setAttribute('data-period', mood.period);
+      scene.setAttribute('data-weather', mood.weather || 'auto');
+      scene.setAttribute('data-lights', mood.lights ? 'on' : 'off');
+      const periodLabels = { matin: 'Matin · lumières douces', jour: 'Journée · lumières éteintes', soir: 'Soir · lumières allumées', nuit: 'Nuit · maison allumée' };
+      const weatherLabels = { clearsky: 'Ciel dégagé', cloudy: 'Nuageux', fog: 'Brouillard', rain: 'Pluie', snow: 'Neige', storm: 'Orage' };
+      const label = document.getElementById('home-scene-label');
+      if (label) label.textContent = periodLabels[mood.period];
+      const weatherLabel = document.getElementById('home-scene-weather');
+      if (weatherLabel) weatherLabel.textContent = online ? (mood.weather ? weatherLabels[mood.weather] : 'Météo indisponible') : 'Météo hors ligne';
+      const desc = document.getElementById('home-scene-desc');
+      if (desc) desc.textContent = `${periodLabels[mood.period]}. ${weatherLabel?.textContent || ''}`;
+    }
+    function renderHomeFamily() {
+      const container = document.getElementById('home-family-avatars');
+      if (!container) return;
+      const names = ['Papa', 'Maman', 'Hugo', ...customNames()].slice(0, 3);
+      const icons = { Papa: '👨', Maman: '👩', Hugo: '🧒' };
+      const colors = { Papa: '#2563eb', Maman: '#db2777', Hugo: '#d97706' };
+      container.innerHTML = names.map((name) => {
+        const color = memberColor(name) || colors[name] || '#0d9488';
+        const icon = icons[name] || '👤';
+        return `<div class="home-avatar" style="--avatar-color:${color}"><span class="home-avatar-icon">${icon}</span><span class="home-avatar-label">${escapeHtml(profileLabel(name))}</span></div>`;
+      }).join('') + '<div class="home-avatar home-avatar-dog"><span class="home-avatar-icon">🐶</span><span class="home-avatar-label">Pom-Pom</span></div>';
+    }
+    function renderHomeBubble(now = new Date(), advance = false) {
+      const title = document.getElementById('home-speech-title');
+      const text = document.getElementById('home-speech-text');
+      if (!title || !text) return;
+      const online = navigator.onLine !== false;
+      const messages = homeBubbleMessages(now, currentHomeWeather?.code, online);
+      const key = messages.map((message) => `${message.title}|${message.text}`).join('~');
+      if (key !== homeBubbleKey) { homeBubbleKey = key; homeBubbleIndex = 0; }
+      if (advance) homeBubbleIndex += 1;
+      const message = messages[homeBubbleIndex % messages.length];
+      title.textContent = message.title;
+      text.textContent = message.text;
+    }
+
     // ---------- Météo du jour (Open-Meteo, Lille) ----------
     const WEATHER_CACHE_KEY = 'DASHBOARD_TABLETTE_FAMILLE_WEATHER';
     const WMO_INFO = {
@@ -8373,6 +8473,9 @@
       return { ...DEFAULT_STATE.weatherPlace };
     }
     function applyWeather(data) {
+      currentHomeWeather = { ...data };
+      renderHomeScene();
+      renderHomeBubble();
       const chip = document.getElementById('weather-chip');
       if (!chip) return;
       const [icon, label, tip] = weatherInfo(data.code);
@@ -8496,6 +8599,10 @@
     renderNotes();
     renderAgendaMonth();
     refreshWeather();
+    window.addEventListener('online', () => refreshWeather());
+    document.getElementById('home-speech-bubble')?.addEventListener('click', () => renderHomeBubble(new Date(), true));
+    setInterval(() => renderHomeBubble(new Date(), true), 12000);
+    setInterval(() => { if (navigator.onLine !== false) refreshWeather(); }, 3600000);
     checkAgendaReminders();
     const todayEventsCount = (Array.isArray(state.agenda) ? state.agenda : []).filter((ev) => matchesAgendaOnDate(ev, todayISO())).length;
     if (todayEventsCount) setTimeout(() => showToast(`📅 ${todayEventsCount} rendez-vous aujourd'hui — les rappels s'affichent quand l'appli est ouverte`), 1500);
@@ -8518,6 +8625,8 @@
         const now = new Date();
         document.getElementById('clock-hm').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
         document.getElementById('ss-clock').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        renderHomeScene(now);
+        renderHomeBubble(now);
         applyThemeAndPrefs();
         renderTomorrow();
         renderStockAlert();

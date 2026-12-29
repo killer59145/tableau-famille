@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="kiosk p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-h-screen">
+<body class="kiosk home-active p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-h-screen">
 <div id="season-decor" class="season-decor" aria-hidden="true"></div>
   <div id="toast-box" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
   <input id="import-json-input" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
@@ -983,27 +983,120 @@
 
   <!-- ENVELOPPE PRINCIPALE -->
   <div id="app-shell" class="w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-between gap-4">
-    <header class="flex flex-wrap items-center justify-between gap-3 px-1">
-      <div class="flex items-center gap-3.5">
-        <div id="clock-hm" class="text-3xl sm:text-[2.6rem] font-extrabold tracking-tight text-white tabular-nums leading-none">--:--</div>
-        <div class="leading-tight">
-          <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
-          <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
-          <div id="weather-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
-            <span id="weather-icon">🌤</span><span id="weather-temp" class="tabular-nums">--°</span><span id="weather-place" class="max-w-[80px] truncate hidden"></span>
+    <header id="app-header" class="home-header flex flex-wrap items-center justify-between gap-3 px-1">
+      <div class="home-header-top w-full flex flex-wrap items-center justify-between gap-3">
+        <div class="home-header-copy flex items-center gap-3.5">
+          <div id="clock-hm" class="text-3xl sm:text-[2.6rem] font-extrabold tracking-tight text-white tabular-nums leading-none">--:--</div>
+          <div class="leading-tight">
+            <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
+            <div id="net-status" class="text-xs font-extrabold text-slate-400" role="status">Vérification…</div>
+            <div id="weather-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
+              <span id="weather-icon">🌤</span><span id="weather-temp" class="tabular-nums">--°</span><span id="weather-place" class="max-w-[80px] truncate hidden"></span>
+            </div>
+            <div id="family-challenge-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
+              <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
+            </div>
           </div>
-          <div id="family-challenge-chip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-default">
-            <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
-          </div>
+        </div>
+        <div class="home-family-wrap flex items-center gap-2 flex-wrap">
+          <div id="home-family-avatars" class="home-family-avatars flex items-center gap-2"></div>
+          <button id="btn-home-add-member" type="button" data-jump-tab="settings" title="Gérer les profils famille" aria-label="Gérer les profils famille" class="home-add-member min-h-[44px] min-w-[44px] rounded-full bg-white/5 border border-white/10 text-white text-xl font-bold cursor-pointer">＋</button>
         </div>
       </div>
 
-      <div class="hidden md:block text-center">
-        <div class="text-xs sm:text-sm font-extrabold uppercase tracking-[0.15em] text-slate-300">Tableau de la Maison</div>
-        <div class="text-xs text-slate-500">Commandes &amp; vie quotidienne</div>
+      <div class="home-scene-shell relative w-full overflow-hidden border border-white/10">
+        <svg id="home-scene" class="home-scene" data-period="nuit" data-weather="auto" data-lights="on" viewBox="0 0 1200 360" role="img" aria-labelledby="home-scene-title home-scene-desc">
+          <title id="home-scene-title">La maison familiale</title>
+          <desc id="home-scene-desc">La maison est allumée sous un ciel nocturne.</desc>
+          <defs>
+            <linearGradient id="home-sky-gradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" class="home-sky-top" />
+              <stop offset="100%" class="home-sky-bottom" />
+            </linearGradient>
+            <linearGradient id="home-house-wall-gradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f4d7b0" />
+              <stop offset="100%" stop-color="#b98262" />
+            </linearGradient>
+            <filter id="home-window-glow" x="-100%" y="-100%" width="300%" height="300%">
+              <feGaussianBlur stdDeviation="7" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <rect width="1200" height="360" fill="url(#home-sky-gradient)" />
+          <g class="home-stars" fill="#fff4c8">
+            <circle cx="90" cy="48" r="2.5" /><circle cx="180" cy="92" r="2" /><circle cx="285" cy="42" r="3" />
+            <circle cx="390" cy="105" r="2" /><circle cx="505" cy="55" r="2.5" /><circle cx="610" cy="98" r="2" />
+            <circle cx="720" cy="42" r="3" /><circle cx="835" cy="88" r="2" /><circle cx="940" cy="38" r="2.5" />
+            <circle cx="1110" cy="115" r="2" /><circle cx="1160" cy="52" r="3" /><circle cx="460" cy="28" r="1.8" />
+          </g>
+          <g class="home-sun" transform="translate(1030 72)">
+            <circle r="34" fill="#ffd977" />
+            <g class="home-sun-rays" stroke="#ffd977" stroke-width="5" stroke-linecap="round">
+              <path d="M0-52V-68 M0 52V68 M-52 0H-68 M52 0H68 M-37-37L-49-49 M37 37L49 49 M-37 37L-49 49 M37-37L49-49" />
+            </g>
+          </g>
+          <path class="home-moon" d="M1048 30a42 42 0 1 0 31 72 34 34 0 0 1-31-72Z" fill="#fff1bd" />
+          <g class="home-cloud home-cloud-a" transform="translate(390 48)" fill="#d5e2ef">
+            <ellipse cx="0" cy="22" rx="58" ry="22" /><circle cx="-28" cy="4" r="25" /><circle cx="10" cy="-5" r="34" /><circle cx="44" cy="12" r="24" />
+          </g>
+          <g class="home-cloud home-cloud-b" transform="translate(710 82) scale(.72)" fill="#d5e2ef">
+            <ellipse cx="0" cy="22" rx="58" ry="22" /><circle cx="-28" cy="4" r="25" /><circle cx="10" cy="-5" r="34" /><circle cx="44" cy="12" r="24" />
+          </g>
+          <path class="home-hill-back" d="M0 275Q170 190 340 270T680 260T1020 265T1200 240V360H0Z" fill="#172d35" />
+          <path class="home-hill-front" d="M0 315Q180 245 370 305T740 295T1100 300T1200 285V360H0Z" fill="#0c1d24" />
+          <g class="home-tree" transform="translate(710 190)">
+            <path d="M0 100V25" stroke="#5c4434" stroke-width="12" stroke-linecap="round" />
+            <circle cx="0" cy="12" r="42" fill="#274b43" /><circle cx="-25" cy="35" r="30" fill="#1d3d38" /><circle cx="28" cy="35" r="34" fill="#31594a" />
+          </g>
+          <g class="home-house" transform="translate(790 82)">
+            <path class="home-house-roof" d="M0 105L120 10L240 105Z" fill="#593f3c" />
+            <path d="M175 55V5H205V80" fill="#49343a" />
+            <rect class="home-house-wall" x="35" y="100" width="170" height="135" rx="8" fill="url(#home-house-wall-gradient)" />
+            <rect class="home-house-door" x="105" y="165" width="42" height="70" rx="5" fill="#6b4640" />
+            <g class="home-house-windows">
+              <rect class="home-window" x="57" y="125" width="38" height="38" rx="5" />
+              <rect class="home-window" x="151" y="125" width="38" height="38" rx="5" />
+              <rect class="home-window" x="57" y="184" width="38" height="34" rx="5" />
+              <rect class="home-window" x="151" y="184" width="38" height="34" rx="5" />
+            </g>
+          </g>
+          <g class="home-mascot" transform="translate(105 28)">
+            <path class="home-mascot-roof" d="M15 155L165 20L315 155Z" fill="#72504a" />
+            <path class="home-mascot-body" d="M52 145H278V285Q278 315 248 315H82Q52 315 52 285Z" fill="url(#home-house-wall-gradient)" />
+            <path d="M52 155H278V185H52Z" fill="#8b5d50" opacity=".45" />
+            <g class="home-mascot-face">
+              <path class="home-mascot-eye" d="M105 190Q122 168 139 190" fill="none" stroke="#3b2d2c" stroke-width="8" stroke-linecap="round" />
+              <path class="home-mascot-eye" d="M191 190Q208 168 225 190" fill="none" stroke="#3b2d2c" stroke-width="8" stroke-linecap="round" />
+              <path class="home-mascot-smile" d="M137 224Q165 253 193 224" fill="none" stroke="#3b2d2c" stroke-width="7" stroke-linecap="round" />
+              <circle class="home-mascot-cheek" cx="102" cy="222" r="13" fill="#e88f83" opacity=".65" />
+              <circle class="home-mascot-cheek" cx="228" cy="222" r="13" fill="#e88f83" opacity=".65" />
+            </g>
+            <g class="home-mascot-arms" fill="none" stroke="#c58e6c" stroke-width="18" stroke-linecap="round">
+              <path d="M62 245Q15 235 20 205" /><path d="M268 245Q315 235 310 205" />
+            </g>
+            <circle class="home-mascot-heart" cx="165" cy="70" r="18" fill="#fff1bd" opacity=".9" />
+            <path d="M165 82C130 58 145 38 165 55C185 38 200 58 165 82Z" fill="#fff1bd" />
+          </g>
+          <g class="home-rain" stroke="#9ddcff" stroke-width="4" stroke-linecap="round" opacity="0">
+            <path d="M350 125l-14 28 M420 155l-14 28 M490 115l-14 28 M560 150l-14 28 M630 120l-14 28 M700 160l-14 28 M770 125l-14 28 M840 155l-14 28 M910 115l-14 28 M980 150l-14 28" />
+          </g>
+          <g class="home-snow" fill="#fff" opacity="0">
+            <circle cx="350" cy="135" r="5" /><circle cx="430" cy="175" r="4" /><circle cx="510" cy="125" r="5" /><circle cx="590" cy="170" r="4" />
+            <circle cx="670" cy="135" r="5" /><circle cx="750" cy="175" r="4" /><circle cx="830" cy="125" r="5" /><circle cx="910" cy="170" r="4" /><circle cx="990" cy="135" r="5" />
+          </g>
+          <path class="home-lightning" d="M655 105L620 175H655L630 235L705 150H665L695 105Z" fill="#ffe68a" opacity="0" />
+        </svg>
+        <button id="home-speech-bubble" type="button" class="home-speech-bubble" aria-label="Changer le message de la maison">
+          <strong id="home-speech-title">Bonjour !</strong>
+          <span id="home-speech-text">Tout se passe bien à la maison !</span>
+        </button>
+        <div class="home-scene-caption">
+          <span id="home-scene-label">Nuit · maison allumée</span>
+          <span id="home-scene-weather">Météo hors ligne</span>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
+      <div class="home-header-actions flex items-center gap-2 flex-wrap">
         <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
         <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
         <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
