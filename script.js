@@ -8657,7 +8657,7 @@
       return days.map((day, i) => {
         const v = values[i];
         const h = v > 0 ? Math.max(6, Math.round((v / max) * 70)) : 0;
-        return `<div class="pet-chart-col"><span class="pet-chart-value">${v > 0 ? v + unit : ''}</span><div class="pet-chart-bar${v > 0 ? '' : ' pet-chart-bar-empty'}" style="height:${h}%"></div><span class="pet-chart-label">${day.label}</span></div>`;
+        return `<div class="pet-chart-col"><span class="pet-chart-value">${v > 0 ? v + unit : ''}</span><div class="pet-chart-bar-track"><div class="pet-chart-bar${v > 0 ? '' : ' pet-chart-bar-empty'}" style="height:${h}%"></div></div><span class="pet-chart-label">${day.label}</span></div>`;
       }).join('');
     }
     function petInfoRow(label, value) {
@@ -8852,9 +8852,9 @@
         const bottom = minKg !== null ? y(minKg) : H - padB;
         return `<rect x="${padL}" y="${top.toFixed(1)}" width="${W - padL - padR}" height="${Math.max(0, bottom - top).toFixed(1)}" fill="rgba(52, 211, 153, .07)" />`;
       })() : '';
-      const zoneLabel = minKg !== null && maxKg !== null ? `<text x="${W - padR}" y="14" text-anchor="end" font-size="10" font-weight="700" fill="#6ee7b7">Zone idéale ${minKg} – ${maxKg} kg</text>` : '';
+      const zoneLabel = minKg !== null && maxKg !== null ? `<text x="${W - padR}" y="14" text-anchor="end" font-size="12" font-weight="700" fill="#6ee7b7">Zone idéale ${minKg} – ${maxKg} kg</text>` : '';
       if (!sorted.length) {
-        return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${gridLines}${zoneRect}${zoneLabel}<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="11" fill="#64748b">En attente de pesées</text></svg>`;
+        return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${gridLines}${zoneRect}${zoneLabel}<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="12" fill="#64748b">En attente de pesées</text></svg>`;
       }
       const points = sorted.map((w, i) => ({ x: x(i), y: y(Number(w.kg)), kg: Number(w.kg), month: months[new Date(w.at).getMonth()] }));
       const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
@@ -8864,7 +8864,7 @@
       const area = points.length > 1 ? `<path d="${areaPath}" fill="url(#petWeightAreaGradient)" />` : '';
       const line = points.length > 1 ? `<path d="${linePath}" fill="none" stroke="url(#petWeightLineGradient)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />` : '';
       const dots = points.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="${inZone(p.kg) ? zoneColor : outColor}" stroke="#0b1220" stroke-width="1.5" />`).join('');
-      const labels = points.map((p) => `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" font-weight="600" fill="#94a3b8">${p.month}</text>`).join('');
+      const labels = points.map((p) => `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="#94a3b8">${p.month}</text>`).join('');
       return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${defs}${gridLines}${zoneRect}${zoneLabel}${area}${line}${dots}${labels}</svg>`;
     }
     function renderPetPage() {

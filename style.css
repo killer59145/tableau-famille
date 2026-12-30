@@ -3480,7 +3480,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-universe-topbar { flex-shrink: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .pet-back-btn { background: rgba(10, 15, 28, .78); color: #fff; border: 1px solid rgba(255, 255, 255, .25); font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 12px; cursor: pointer; min-height: 44px; }
 .pet-back-btn:hover { background: rgba(30, 41, 59, .9); }
-.pet-topbar-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.pet-topbar-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pet-avatars { display: flex; gap: 8px; }
 .pet-avatars .home-profile-button { pointer-events: none; }
 .pet-avatars .home-profile-photo { width: 38px; height: 38px; }
@@ -3512,9 +3512,10 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-walk-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; background: rgba(255, 255, 255, .04); padding: 6px 10px; border-radius: 8px; color: #fff; }
 .pet-walk-row .pet-walk-by { font-size: 11px; color: #94a3b8; font-weight: 700; }
 .pet-empty { font-size: 12px; color: #64748b; margin: 0; }
-.pet-bottomnav { flex-shrink: 0; width: calc(100% - 28px); max-width: 1472px; margin: 0 auto 10px; display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; background: rgba(10, 15, 28, .85); border: 1px solid rgba(255, 255, 255, .1); border-radius: 16px; padding: 6px; }
-.pet-nav-btn { background: transparent; border: none; color: #cbd5e1; font-weight: 700; font-size: 12px; padding: 8px 12px; border-radius: 10px; cursor: pointer; min-height: 40px; }
-.pet-nav-btn.active { background: rgba(45, 212, 191, .22); color: #5eead4; }
+.pet-bottomnav { flex-shrink: 0; width: calc(100% - 28px); max-width: 1472px; margin: 0 auto 10px; display: flex; justify-content: center; align-items: center; gap: 20px; flex-wrap: wrap; background: rgba(15, 18, 35, .85); border: 1px solid rgba(251, 191, 36, .25); border-radius: 24px; padding: 10px 14px; backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0, 0, 0, .3); color: #94a3b8; font-size: 14px; }
+.pet-bottomnav > span { color: #94a3b8; }
+.pet-nav-btn { background: transparent; border: none; color: #94a3b8; font-weight: 700; font-size: 14px; padding: 0 8px; border-radius: 999px; cursor: pointer; min-height: 42px; letter-spacing: normal; }
+.pet-nav-btn.active { background: rgba(251, 191, 36, .18); color: #ffd977; font-weight: 800; }
 @media (min-width: 1024px) {
   .pet-universe-grid { grid-template-columns: 1fr 1fr 1fr; }
 }
@@ -3537,14 +3538,15 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-progress-fill-teal { background: #2dd4bf; }
 .pet-chart { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-top: 6px; }
 .pet-chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; min-width: 0; }
-.pet-chart-bar { width: 100%; max-width: 34px; background: #14b8a6; border-radius: 6px 6px 0 0; min-height: 3px; }
+.pet-chart-bar-track { position: relative; flex: 1; width: 100%; min-height: 0; }
+.pet-chart-bar { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 34px; background: #14b8a6; border-radius: 6px 6px 0 0; min-height: 3px; }
 .pet-chart-bar.pet-chart-bar-empty { background: rgba(255, 255, 255, .12); }
 .pet-chart-value { font-size: 10px; font-weight: 700; color: #e2e8f0; }
 .pet-chart-label { font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
 .pet-info-list { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #e2e8f0; }
 .pet-info-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(255, 255, 255, .04); padding: 6px 10px; border-radius: 8px; }
 .pet-info-row .pet-walk-by { font-size: 11px; color: #94a3b8; font-weight: 700; }
-.pet-weight-svg { width: 100%; height: auto; }
+.pet-weight-svg { display: block; width: 100%; height: auto; }
 
 /* ---------- Univers animal : page Sante ---------- */
 .pet-rdv-card { border-color: rgba(251, 191, 36, .55); background: linear-gradient(145deg, rgba(251, 191, 36, .10), rgba(15, 20, 38, .97)); }
@@ -3576,10 +3578,6 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-delta-down { color: #fda4af; }
 
 #pet-sorties-today-list { max-height: none; overflow-y: visible; }
-.pet-bottomnav { background: rgba(8, 12, 24, .96); border-color: rgba(255, 255, 255, .22); box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }
-.pet-nav-btn { color: #e2e8f0; font-size: 13px; }
-.pet-nav-btn.active { background: rgba(45, 212, 191, .32); color: #5eead4; font-weight: 800; }
-
 .pet-subcard { flex-shrink: 0; }
 .pet-bars { display: flex; flex-direction: column; gap: 12px; }
 .pet-bar-row { display: flex; flex-direction: column; gap: 5px; }
@@ -3609,64 +3607,83 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-rdv-compact { border: 1px solid rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .08); border-radius: 10px; padding: 10px 12px; }
 .pet-rdv-compact-title { font-size: 13px; font-weight: 800; color: #fff; }
 .pet-rdv-compact-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
-.pet-nav-btn { font-weight: 800; letter-spacing: -0.02em; color: #f1f5f9; }
-.pet-nav-btn.active { background: rgba(45, 212, 191, .35); color: #5eead4; }
-
 #pet-accueil-activity-chart { height: 150px; }
 #pet-accueil-activities { min-height: 252px; }
 
 .pet-col-treatments { flex-grow: 1; }
 #pet-accueil-treatments { flex: 1; }
 
-@media (orientation: landscape) and (min-width: 1024px) and (max-height: 900px) {
+@media (orientation: landscape) and (min-width: 1024px) {
   .pet-universe { overflow: hidden; }
-  .pet-universe-scroll { overflow-y: hidden; padding: 8px 12px; gap: 8px; }
-  .pet-universe-topbar { flex-wrap: nowrap; align-items: center; }
-  .pet-back-btn { min-height: 36px; padding: 6px 10px; font-size: 12px; }
-  .pet-urgences { padding: 6px 9px; font-size: 11px; }
-  .pet-view { flex: 1 1 0; min-height: 0; gap: 8px; }
-  .pet-title-zone { margin-top: 52px; }
-  .pet-mascot { top: -76px; width: 116px; }
-  .pet-title-card { padding: 8px 12px; }
-  .pet-title-row { flex-wrap: nowrap; gap: 8px; }
-  .pet-title { font-size: 17px; }
-  .pet-actions { flex-wrap: nowrap; gap: 4px; }
-  .pet-action-btn { min-height: 30px; padding: 4px 7px; font-size: 11px; }
-  .pet-universe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 0; min-height: 0; gap: 8px; }
-  .pet-panel { min-height: 0; padding: 8px 10px; gap: 7px; overflow: hidden; }
-  .pet-panel-title { font-size: 11px; }
-  .pet-panel > .pet-subcard { flex-shrink: 1; min-height: 0; padding: 7px 9px; gap: 5px; }
+  .pet-universe-scroll { overflow-y: hidden; padding: 10px 14px; gap: 10px; }
+  .pet-universe-topbar { flex-wrap: nowrap; align-items: flex-start; }
+  .pet-topbar-left { gap: 6px; }
+  .pet-back-btn { min-height: 40px; padding: 7px 12px; font-size: 13px; }
+  .pet-urgences { padding: 7px 10px; font-size: 12px; }
+  .pet-view { flex: 1 1 0; min-height: 0; gap: 10px; }
+  .pet-title-zone { margin-top: 58px; }
+  .pet-mascot { top: -76px; width: 132px; }
+  .pet-title-card { padding: 10px 14px; }
+  .pet-title-row { flex-wrap: nowrap; gap: 10px; }
+  .pet-title { font-size: clamp(18px, 2.1vh, 21px); }
+  .pet-actions { flex-wrap: nowrap; gap: 5px; }
+  .pet-action-btn { min-height: 34px; padding: 5px 9px; font-size: 12px; }
+  .pet-universe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); flex: 1 1 0; min-height: 0; gap: 10px; }
+  .pet-panel { min-height: 0; padding: 12px 14px; gap: 10px; overflow: hidden; }
+  .pet-panel-title { font-size: clamp(12px, 1.5vh, 14px); }
+  .pet-panel > .pet-subcard { flex-shrink: 1; min-height: 0; padding: 10px 12px; gap: 7px; }
   .pet-panel > .pet-col-today,
-  .pet-panel > .pet-col-weight,
-  .pet-panel > .pet-col-activities,
   .pet-panel > .pet-col-docs { flex-shrink: 0; }
   .pet-panel > .pet-col-treatments { flex: 1 1 0; }
-  .pet-subcard-title { font-size: 11px; }
-  .pet-walks-summary, .pet-info-list { font-size: 11px; }
-  .pet-walk-row, .pet-info-row { padding: 4px 7px; font-size: 11px; }
-  .pet-walk-row .pet-walk-by, .pet-info-row .pet-walk-by, .pet-row-sub { font-size: 10px; }
-  .pet-walks-list, .pet-vaccins-list { gap: 4px; min-height: 0; }
-  .pet-empty { font-size: 10px; }
-  .pet-bottomnav { margin-bottom: 6px; padding: 4px; flex-wrap: nowrap; }
-  .pet-nav-btn { min-height: 32px; padding: 5px 8px; font-size: 11px; }
-  #pet-accueil-activity-chart { height: 100px; }
-  #pet-accueil-activities { min-height: 190px; max-height: none; overflow-y: visible; }
+  #pet-view-accueil .pet-panel:nth-child(2) .pet-col-weight,
+  #pet-view-accueil .pet-panel:nth-child(3) .pet-col-activities { flex: 1 1 0; }
+  .pet-subcard-title { font-size: clamp(14px, 1.7vh, 16px); }
+  .pet-walks-summary, .pet-info-list { font-size: clamp(13px, 1.5vh, 14px); }
+  .pet-walk-row, .pet-info-row { padding: 5px 8px; font-size: clamp(13px, 1.5vh, 14px); }
+  .pet-walk-row .pet-walk-by, .pet-info-row .pet-walk-by, .pet-row-sub { font-size: clamp(12px, 1.35vh, 13px); }
+  .pet-walks-list, .pet-vaccins-list { gap: 5px; min-height: 0; }
+  .pet-empty { font-size: 12px; }
+  .pet-bottomnav { margin-bottom: 8px; flex-wrap: nowrap; gap: 20px; }
+  .pet-nav-btn { min-height: 42px; padding: 0 8px; font-size: clamp(14px, 1.6vh, 15px); }
+  .pet-chart-value, .pet-chart-label { font-size: 12px; }
+  .pet-day-header { font-size: 13px; }
+  .pet-delta { font-size: 12px; }
+  #pet-accueil-activity-chart { height: clamp(120px, 18vh, 170px); }
+  #pet-accueil-activities { min-height: 210px; max-height: none; overflow-y: visible; flex: 1 1 0; }
   #pet-accueil-today-list { max-height: none; overflow-y: visible; }
   #pet-accueil-treatments { min-height: 0; overflow-y: auto; }
-  #pet-weight-chart { height: 112px; flex-shrink: 0; }
-  .pet-weight-svg { height: 112px; }
-  .pet-doc-tile { min-height: 50px; padding: 6px 3px; }
-  .pet-doc-tile-icon { font-size: 18px; }
-  .pet-col-chart .pet-chart { min-height: 120px; }
+  #pet-weight-chart { flex: 1 1 0; height: auto; min-height: 120px; }
+  .pet-weight-svg { width: 100%; height: 100%; min-height: 120px; }
+  .pet-doc-tile { min-height: 60px; padding: 8px 4px; font-size: 13px; }
+  .pet-doc-tile-icon { font-size: 22px; }
+  .pet-label { font-size: 12px; }
+  .pet-col-chart .pet-chart { min-height: 140px; }
   .pet-col-hist { min-height: 0; }
   .pet-col-hist #pet-walks-history { min-height: 0; overflow-y: auto; }
-  .pet-col-note { min-height: 100px; }
-  .pet-col-note #pet-walk-notes { min-height: 70px; }
+  .pet-col-note { min-height: 120px; }
+  .pet-col-note #pet-walk-notes { min-height: 80px; }
   #pet-treatments, #pet-vaccins-list, #pet-consultations, #pet-docs, #pet-meals-history { overflow-y: auto; }
-  .pet-textarea { font-size: 11px; padding: 6px 8px; }
-  .pet-select, .pet-input { min-height: 32px; padding: 5px 7px; font-size: 11px; }
-  .pet-progress { height: 7px; }
-  .pet-badge { font-size: 9px; padding: 2px 6px; }
-  .pet-mini-btn { width: 22px; height: 22px; font-size: 11px; }
-  .pet-rdv-compact { padding: 7px 9px; }
+  .pet-textarea { font-size: 13px; padding: 8px 10px; }
+  .pet-select, .pet-input { min-height: 38px; padding: 7px 9px; font-size: 13px; }
+  .pet-progress { height: 8px; }
+  .pet-badge { font-size: 10px; padding: 3px 7px; }
+  .pet-mini-btn { width: 26px; height: 26px; font-size: 13px; }
+  .pet-rdv-compact { padding: 9px 11px; }
+  .pet-rdv-compact-title { font-size: 14px; }
+  .pet-rdv-compact-sub { font-size: 12px; }
+}
+
+@media (orientation: landscape) and (min-width: 1024px) and (max-height: 800px) {
+  .pet-universe-scroll { padding: 8px 12px; gap: 8px; }
+  .pet-view, .pet-universe-grid { gap: 8px; }
+  .pet-title-zone { margin-top: 48px; }
+  .pet-mascot { top: -66px; width: 120px; }
+  .pet-title-card { padding: 8px 12px; }
+  .pet-panel { padding: 9px 11px; gap: 5px; }
+  .pet-panel > .pet-subcard { padding: 7px 9px; gap: 4px; }
+  #pet-accueil-activity-chart { height: 80px; }
+  #pet-accueil-activities { min-height: 150px; }
+  #pet-weight-chart, .pet-weight-svg { min-height: 100px; }
+  .pet-doc-tile { min-height: 45px; }
+  .pet-bottomnav { margin-bottom: 6px; padding: 8px 12px; gap: 10px; }
 }
