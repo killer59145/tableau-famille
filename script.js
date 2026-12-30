@@ -8744,27 +8744,48 @@
       if (!total) return '<p class="pet-empty">Note des sorties avec un type pour voir la répartition.</p>';
       const active = entries.filter(([, v]) => v > 0);
       const colors = ['#2dd4bf', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
-      const cx = 80; const cy = 80; const rOuter = 72; const rInner = 44;
+      const shade = (hex, f) => {
+        const n = parseInt(hex.slice(1), 16);
+        const r = Math.round(((n >> 16) & 255) * f); const g = Math.round(((n >> 8) & 255) * f); const b = Math.round((n & 255) * f);
+        return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+      };
+      const cx = 80; const cy = 66; const rOuter = 60; const rInner = 34;
+      const squash = 0.72; const depth = 13;
       const rad = (a) => (a * Math.PI) / 180;
       const pt = (r, a) => `${(cx + r * Math.cos(rad(a))).toFixed(1)} ${(cy + r * Math.sin(rad(a))).toFixed(1)}`;
-      let svg;
+      const topTransform = `translate(${cx} ${cy}) scale(1 ${squash}) translate(${-cx} ${-cy})`;
+      const sideTransform = `translate(0 ${depth}) ${topTransform}`;
+      const segPath = (a0, a1) => {
+        const large = a1 - a0 > 180 ? 1 : 0;
+        return `M ${pt(rOuter, a0)} A ${rOuter} ${rOuter} 0 ${large} 1 ${pt(rOuter, a1)} L ${pt(rInner, a1)} A ${rInner} ${rInner} 0 ${large} 0 ${pt(rInner, a0)} Z`;
+      };
+      let side = ''; let top = ''; let labels = '';
       if (active.length === 1) {
-        svg = `<circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="${colors[entries.indexOf(active[0]) % colors.length]}" /><circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#101a2c" />`;
+        const color = colors[entries.indexOf(active[0]) % colors.length];
+        side = `<ellipse cx="${cx}" cy="${cy + depth}" rx="${rOuter}" ry="${(rOuter * squash).toFixed(1)}" fill="${shade(color, 0.55)}" />`;
+        top = `<ellipse cx="${cx}" cy="${cy}" rx="${rOuter}" ry="${(rOuter * squash).toFixed(1)}" fill="${color}" stroke="rgba(255,255,255,.25)" stroke-width="1" />`;
       } else {
         let angle = -90;
-        svg = active.map(([, value], i) => {
+        const segments = active.map(([, value], i) => {
           const a0 = angle; const a1 = angle + (value / total) * 360; angle = a1;
-          const large = a1 - a0 > 180 ? 1 : 0;
-          const mid = (a0 + a1) / 2;
-          const tx = cx + ((rOuter + rInner) / 2) * Math.cos(rad(mid));
-          const ty = cy + ((rOuter + rInner) / 2) * Math.sin(rad(mid));
-          const pct = Math.round((value / total) * 100);
-          return `<path d="M ${pt(rOuter, a0)} A ${rOuter} ${rOuter} 0 ${large} 1 ${pt(rOuter, a1)} L ${pt(rInner, a1)} A ${rInner} ${rInner} 0 ${large} 0 ${pt(rInner, a0)} Z" fill="${colors[i % colors.length]}" stroke="#0b1220" stroke-width="2" /><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="800" fill="#0b1220">${pct}%</text>`;
+          return { a0, a1, value, color: colors[entries.indexOf(active[i]) % colors.length] };
+        });
+        side = segments.map((s) => `<path d="${segPath(s.a0, s.a1)}" fill="${shade(s.color, 0.5)}" transform="${sideTransform}" />`).join('');
+        top = segments.map((s) => `<path d="${segPath(s.a0, s.a1)}" fill="${s.color}" stroke="rgba(255,255,255,.22)" stroke-width="1" transform="${topTransform}" />`).join('');
+        labels = segments.map((s) => {
+          const mid = (s.a0 + s.a1) / 2;
+          const rMid = (rOuter + rInner) / 2;
+          const tx = cx + rMid * Math.cos(rad(mid));
+          const ty = cy + rMid * Math.sin(rad(mid)) * squash;
+          const pct = Math.round((s.value / total) * 100);
+          return `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="800" fill="#0b1220">${pct}%</text>`;
         }).join('');
       }
-      svg += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="20" font-weight="900" fill="#ffffff">${total}</text><text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="8" font-weight="700" fill="#94a3b8">SORTIE(S)</text>`;
+      const hole = `<ellipse cx="${cx}" cy="${cy + depth * 0.35}" rx="${rInner}" ry="${(rInner * squash).toFixed(1)}" fill="#0a1220" />`;
+      const centerText = `<text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="19" font-weight="900" fill="#ffffff">${total}</text><text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="8" font-weight="700" fill="#94a3b8">SORTIE(S)</text>`;
+      const svg = `${side}${hole}${top}${labels}${centerText}`;
       const legend = entries.map(([label, value], i) => `<div class="pet-info-row"><span><span style="color:${colors[i % colors.length]}">●</span> ${escapeHtml(label)}</span><span class="pet-walk-by">${Math.round((value / total) * 100)}%</span></div>`).join('');
-      return `<div class="pet-pie-wrap"><svg viewBox="0 0 160 160" class="pet-pie" role="img" aria-label="Répartition des types de sorties">${svg}</svg><div class="pet-info-list">${legend}</div></div>`;
+      return `<div class="pet-pie-wrap"><svg viewBox="0 0 160 150" class="pet-pie" role="img" aria-label="Répartition des types de sorties">${svg}</svg><div class="pet-info-list">${legend}</div></div>`;
     }
     function petWalkMoment(iso) {
       const h = new Date(iso).getHours();
