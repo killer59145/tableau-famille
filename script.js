@@ -5769,6 +5769,9 @@
         if (state.activeTab === 'family') { familyHubTab = 'bord'; renderFamilyHub(); }
       });
     });
+    document.getElementById('btn-home-add-member')?.addEventListener('click', () => {
+      setTimeout(() => document.getElementById('settings-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    });
 
     document.getElementById('filter-pills')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-filter]');
@@ -8045,16 +8048,25 @@
       refreshProfileLabels();
     }
     function renderProfilesUI() {
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const photoPrev = (name) => uploaded[name] ? `<img src="${uploaded[name]}" alt="" class="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0" />` : '';
+      const photoBtn = (name) => `<label class="min-h-[40px] px-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-pointer inline-flex items-center gap-1 shrink-0">📷 Photo<input type="file" accept="image/*" data-profile-photo="${escapeHtml(name)}" class="hidden" /></label>`;
       const fixed = document.getElementById('profiles-fixed');
       if (fixed) {
         fixed.innerHTML = FIXED_OWNERS.map((name) => {
           const label = profileLabel(name);
           const editable = ['Papa', 'Maman', 'Hugo'].includes(name);
-          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2">
+          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2 flex-wrap">
+            ${photoPrev(name)}
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeClass(name)}" style="${badgeStyle(name)}">${escapeHtml(label)}</span>
             ${editable ? `<input data-profile-name-input="${name}" value="${escapeHtml(label)}" maxlength="20" aria-label="Nouveau prénom pour ${escapeHtml(label)}" class="min-h-[40px] px-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-white" /><button type="button" data-rename-profile="${name}" class="min-h-[40px] px-2 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Renommer</button>` : ''}
+            ${photoBtn(name)}
           </div>`;
-        }).join('');
+        }).join('') + `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2 flex-wrap">
+          ${photoPrev('Pom-Pom')}
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-950/80 text-amber-300">🐶 Pom-Pom</span>
+          ${photoBtn('Pom-Pom')}
+        </div>`;
       }
       const list = document.getElementById('profiles-custom');
       if (list) {
@@ -8120,6 +8132,31 @@
     document.getElementById('profiles-custom')?.addEventListener('change', (e) => {
       const input = e.target.closest('[data-profile-color]');
       if (input) recolorCustomMember(input.dataset.profileColor, input.value);
+    });
+    document.addEventListener('change', (e) => {
+      const input = e.target.closest('input[data-profile-photo]');
+      if (!input) return;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 200;
+          const scale = Math.min(maxSide / img.width, maxSide / img.height, 1);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          if (!state.profilePhotos || typeof state.profilePhotos !== 'object') state.profilePhotos = {};
+          state.profilePhotos[input.dataset.profilePhoto] = canvas.toDataURL('image/jpeg', 0.85);
+          saveState(); renderHomeFamily(); renderProfilesUI();
+          showToast('Photo mise à jour ✓');
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+      input.value = '';
     });
     // ---------- Défi en famille (début) ----------
     function familyChallenge() {
@@ -8432,17 +8469,21 @@
     function renderHomeFamily() {
       const container = document.getElementById('home-family-avatars');
       if (!container) return;
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
       const profiles = [
         { key: 'Maman', label: profileLabel('Maman'), photo: '1030 50 110 110', icon: '👩' },
         { key: 'Papa', label: profileLabel('Papa'), photo: '', icon: '👨' },
         { key: 'Pom-Pom', label: 'Pom-Pom', photo: '1290 50 110 110', icon: '🐶' },
         { key: 'Hugo', label: profileLabel('Hugo'), photo: '1160 50 110 110', icon: '🧒' },
-      ];
+      ].concat(customMembers().map((m) => ({ key: m.name, label: m.name, photo: '', icon: '👤', color: m.color, custom: true })));
       container.innerHTML = profiles.map((profile) => {
-        const visual = profile.photo
-          ? `<svg class="home-avatar-photo" viewBox="${profile.photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
-          : `<span class="home-profile-emoji">${profile.icon}</span>`;
-        return `<button type="button" class="home-profile-button" data-home-profile="${profile.key}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
+        const photoUrl = uploaded[profile.key];
+        const visual = photoUrl
+          ? `<img class="home-avatar-photo" src="${photoUrl}" alt="" />`
+          : profile.photo
+            ? `<svg class="home-avatar-photo" viewBox="${profile.photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
+            : `<span class="home-profile-emoji"${profile.color ? ` style="color:${escapeHtml(profile.color)}"` : ''}>${profile.icon}</span>`;
+        return `<button type="button" class="home-profile-button" data-home-profile="${escapeHtml(profile.key)}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
       }).join('');
     }
     function closeHomeProfileUniverse() {

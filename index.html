@@ -1079,16 +1079,16 @@
             <button type="button" data-jump-tab="meals" class="text-xs text-amber-400 hover:underline font-bold whitespace-nowrap cursor-pointer">Semaine →</button>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            <div class="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 min-w-0">
+            <div class="meal-slot meal-lunch">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-[13px] font-bold text-amber-400 uppercase tracking-wider">☀️ Midi</span>
+                <span class="meal-slot-label">☀️ Midi</span>
                 <button id="btn-home-lunch-to-grocery" type="button" title="Ajouter aux courses" class="text-[13px] px-1.5 py-0.5 rounded bg-teal-600/20 hover:bg-teal-600/40 text-teal-200 cursor-pointer">🛒+</button>
               </div>
               <input id="meal-lunch" type="text" value="Pâtes &amp; légumes rôtis" class="w-full bg-transparent text-xs sm:text-sm text-white font-semibold outline-none pt-0.5" />
             </div>
-            <div class="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 min-w-0">
+            <div class="meal-slot meal-dinner">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-[13px] font-bold text-amber-400 uppercase tracking-wider">🌙 Soir</span>
+                <span class="meal-slot-label">🌙 Soir</span>
                 <button id="btn-home-dinner-to-grocery" type="button" title="Ajouter aux courses" class="text-[13px] px-1.5 py-0.5 rounded bg-teal-600/20 hover:bg-teal-600/40 text-teal-200 cursor-pointer">🛒+</button>
               </div>
               <input id="meal-dinner" type="text" value="Soupe maison &amp; tartines" class="w-full bg-transparent text-xs sm:text-sm text-white font-semibold outline-none pt-0.5" />
@@ -1511,7 +1511,7 @@
         </div>
         </div>
       </details>
-      <details open class="panel-card settings-disclosure" data-settings-group="famille">
+      <details open class="panel-card settings-disclosure" id="settings-profiles" data-settings-group="famille">
         <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">👥 Profils famille</summary>
         <div class="settings-body space-y-3">
         <p class="text-xs text-slate-400">Papa, Maman et Hugo peuvent être renommés sans perdre les tâches ni l’historique. Ajoutez aussi d'autres membres (grand-parents, etc.) avec leur couleur.</p>

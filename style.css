@@ -3168,7 +3168,7 @@ html[data-theme="light"] .family-dash-row button { background: #E2E8F0; color: #
 }
 
 /* ===== Page d'accueil (home) ===== */
-body.home-active {
+html[data-theme="dark"] body {
   background-color: #080d1c;
   background-image: linear-gradient(180deg, rgba(8,13,28,.05), rgba(8,13,28,.55) 70%, #080d1c 100%), var(--home-background, url("assets/home-bg-nuit.jpg"));
   background-size: cover;
@@ -3335,7 +3335,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .home-mascot {
   position: absolute;
   top: -180px;
-  left: 58%;
+  left: calc(58% + 20px);
   transform: translateX(-50%) rotate(2deg);
   transform-origin: bottom center;
   width: 215px;
@@ -3345,6 +3345,21 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   filter: drop-shadow(0 8px 16px rgba(0,0,0,.35));
 }
 #note-form { margin-top: auto; }
+
+.object-cover { object-fit: cover; }
+
+/* Bloc repas : cartes Midi / Soir */
+.meal-slot {
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  min-width: 0;
+}
+.meal-lunch { background: linear-gradient(135deg, rgba(251,191,36,.14), rgba(251,191,36,.04)); border-color: rgba(251,191,36,.28); }
+.meal-dinner { background: linear-gradient(135deg, rgba(129,140,248,.16), rgba(129,140,248,.05)); border-color: rgba(129,140,248,.28); }
+.meal-slot-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.meal-lunch .meal-slot-label { color: #fcd34d; }
+.meal-dinner .meal-slot-label { color: #a5b4fc; }
 
 /* Mission anti-bazar : ligne de tache jaune fixe */
 .mission-line {
@@ -3436,7 +3451,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-mascot { width: 145px; top: -116px; left: 52%; }
+  .home-mascot { width: 145px; top: -116px; left: calc(52% + 20px); }
   .home-header { display: flex; flex-direction: column; gap: 10px; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
   .home-profile-label { display: none; }
