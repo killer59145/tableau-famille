@@ -3579,3 +3579,13 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-bottomnav { background: rgba(8, 12, 24, .96); border-color: rgba(255, 255, 255, .22); box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }
 .pet-nav-btn { color: #e2e8f0; font-size: 13px; }
 .pet-nav-btn.active { background: rgba(45, 212, 191, .32); color: #5eead4; font-weight: 800; }
+
+.pet-subcard { flex-shrink: 0; }
+.pet-bars { display: flex; flex-direction: column; gap: 12px; }
+.pet-bar-row { display: flex; flex-direction: column; gap: 5px; }
+.pet-bar-track { height: 12px; background: rgba(255, 255, 255, .08); border-radius: 8px; overflow: hidden; }
+.pet-bar-fill { height: 100%; border-radius: 8px; }
+.pet-col-hist { flex-grow: 3; min-height: 220px; }
+.pet-col-hist #pet-walks-history { flex: 1; max-height: none; overflow-y: auto; min-height: 160px; }
+.pet-col-note { flex-grow: 2; min-height: 140px; }
+.pet-col-note #pet-walk-notes { flex: 1; min-height: 100px; resize: none; }
