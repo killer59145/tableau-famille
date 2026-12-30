@@ -360,84 +360,38 @@
         <div class="pet-universe-grid">
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">PROCHAIN RDV &amp; TRAITEMENTS</h4>
-            <div class="pet-subcard">
+            <div class="pet-subcard pet-rdv-card">
               <div class="pet-subcard-title">📅 Prochain Rendez-vous</div>
               <div id="pet-rdv" class="pet-info-list"></div>
-              <div id="pet-rdv-form" class="pet-form-grid">
-                <input id="pet-rdv-at" type="date" class="pet-input" aria-label="Date du RDV" />
-                <input id="pet-rdv-title" type="text" maxlength="80" placeholder="Motif / titre" class="pet-input" />
-                <input id="pet-rdv-clinic" type="text" maxlength="80" placeholder="Clinique / vétérinaire" class="pet-input" />
-                <button id="pet-rdv-save" type="button" class="pet-action-btn">Enregistrer</button>
-              </div>
+              <button id="pet-rdv-details" type="button" class="pet-action-btn pet-btn-block">🗒 Voir les détails du RDV</button>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">💊 Traitements Actuels</div>
+              <div class="pet-subcard-title pet-subcard-title-row">💊 Traitements Actuels <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
               <div id="pet-treatments" class="pet-walks-list"></div>
-              <div id="pet-treatment-form" class="pet-form-grid">
-                <input id="pet-treatment-name" type="text" maxlength="60" placeholder="Traitement (ex. Vermifuge)" class="pet-input" />
-                <input id="pet-treatment-detail" type="text" maxlength="80" placeholder="Détail (2×/jour, matin...)" class="pet-input" />
-                <button id="pet-treatment-add" type="button" class="pet-action-btn">＋ Ajouter</button>
-              </div>
             </div>
           </section>
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">PRÉVENTION &amp; VACCINS</h4>
-            <div id="pet-prevention" class="pet-subcard">
+            <div class="pet-subcard">
               <div class="pet-subcard-title">🛡 Antiparasitaires</div>
-              <div class="pet-field-grid">
-                <div class="pet-field">
-                  <label for="pet-antipuce-last" class="pet-label">Anti-puce : dernière prise</label>
-                  <input id="pet-antipuce-last" type="date" class="pet-input" />
-                </div>
-                <div class="pet-field">
-                  <label for="pet-antipuce-next" class="pet-label">Anti-puce : prochaine prise</label>
-                  <input id="pet-antipuce-next" type="date" class="pet-input" />
-                </div>
-              </div>
-              <div class="pet-field">
-                <label for="pet-vermifuge-next" class="pet-label">Vermifuge : prochaine prise</label>
-                <input id="pet-vermifuge-next" type="date" class="pet-input" />
-              </div>
+              <div id="pet-prevention" class="pet-info-list"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">💉 Calendrier des Vaccins</div>
-              <div class="pet-field">
-                <label for="pet-next-vaccin" class="pet-label">Prochain vaccin</label>
-                <input id="pet-next-vaccin" type="date" class="pet-input" />
-              </div>
-              <div id="pet-vaccins-list" class="pet-vaccins-list"></div>
-              <div class="pet-vaccin-form">
-                <input id="pet-vaccin-name" type="text" maxlength="60" placeholder="Vaccin (ex. Rage)" class="pet-input" />
-                <input id="pet-vaccin-date" type="date" class="pet-input" />
-                <button id="pet-vaccin-add" type="button" class="pet-action-btn">＋ Ajouter</button>
-              </div>
+              <div class="pet-subcard-title pet-subcard-title-row">💉 Calendrier des Vaccins <button type="button" class="pet-mini-btn" data-pet-action="vaccin" aria-label="Ajouter un vaccin">＋</button></div>
+              <div id="pet-vaccins-list" class="pet-walks-list"></div>
             </div>
           </section>
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">HISTORIQUE &amp; ORDONNANCES</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🩺 Dernières Consultations</div>
+              <div class="pet-subcard-title pet-subcard-title-row">🩺 Dernières Consultations <button type="button" class="pet-mini-btn" data-pet-action="consultation" aria-label="Ajouter une consultation">＋</button></div>
               <div id="pet-consultations" class="pet-walks-list"></div>
-              <div id="pet-consultation-form" class="pet-form-grid">
-                <input id="pet-consultation-at" type="date" class="pet-input" aria-label="Date de consultation" />
-                <input id="pet-consultation-motif" type="text" maxlength="80" placeholder="Motif de consultation" class="pet-input" />
-                <button id="pet-consultation-add" type="button" class="pet-action-btn">＋ Ajouter</button>
-              </div>
+              <button id="pet-consultations-toggle" type="button" class="pet-link-btn hidden"></button>
             </div>
             <div class="pet-subcard">
               <div class="pet-subcard-title">📄 Ordonnances &amp; Documents</div>
               <div id="pet-docs" class="pet-walks-list"></div>
-              <div id="pet-doc-form" class="pet-form-grid">
-                <input id="pet-doc-name" type="text" maxlength="80" placeholder="Document (ex. Ordonnance vaccins)" class="pet-input" />
-                <button id="pet-doc-add" type="button" class="pet-action-btn">＋ Ajouter</button>
-              </div>
-              <div class="pet-field">
-                <label for="pet-id-number" class="pet-label">Numéro d'identification (puce)</label>
-                <div class="pet-id-form">
-                  <input id="pet-id-number" type="text" maxlength="60" placeholder="N° de puce, identifiant..." class="pet-input" />
-                  <button id="pet-id-save" type="button" class="pet-action-btn">Enregistrer</button>
-                </div>
-              </div>
+              <div id="pet-identification" class="pet-info-list"></div>
             </div>
           </section>
         </div>

@@ -871,7 +871,7 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null, walks: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', title: '', clinic: '', motif: '' }, treatments: [], consultations: [], docs: [], weights: [] },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, treatments: [], consultations: [], docs: [], weights: [] },
       customMembers: [],
       profileNames: {},
       lastTaskDate: todayISO(),
@@ -8686,20 +8686,12 @@
         const el = document.getElementById(id);
         if (el && document.activeElement !== el) el.value = value || '';
       };
-      setValue('pet-id-number', d.idNumber);
-      setValue('pet-antipuce-last', d.antipuceLast);
-      setValue('pet-antipuce-next', d.antipuceNext);
-      setValue('pet-vermifuge-next', d.vermifugeNext);
-      setValue('pet-next-vaccin', d.nextVaccin);
       setValue('pet-walk-notes', d.walkNotes);
       setValue('pet-diet-notes', d.dietNotes);
       setValue('pet-observations', d.observations);
       setValue('pet-ration-grams', d.rationGrams || 500);
       setValue('pet-kibble-grams', d.kibbleGrams ?? 4200);
       const rdv = d.rdv && typeof d.rdv === 'object' ? d.rdv : {};
-      setValue('pet-rdv-at', rdv.at);
-      setValue('pet-rdv-title', rdv.title);
-      setValue('pet-rdv-clinic', rdv.clinic);
 
       const walkRow = (w) => {
         const mins = petWalkMinutes(w);
@@ -8809,25 +8801,70 @@
 
       const rdvEl = document.getElementById('pet-rdv');
       if (rdvEl) {
-        rdvEl.innerHTML = rdv.at || rdv.title
-          ? [petInfoRow('📅 Date', petFormatDate(rdv.at)), petInfoRow('🩺 Motif', escapeHtml(rdv.title || '—')), petInfoRow('🏥 Lieu', escapeHtml(rdv.clinic || '—'))].join('')
-          : '<p class="pet-empty">Aucun rendez-vous planifié.</p>';
+        if (!rdv.at && !rdv.title) {
+          rdvEl.innerHTML = '<p class="pet-empty">Aucun rendez-vous planifié.</p>';
+        } else {
+          const days = rdv.at ? Math.round((new Date(rdv.at).getTime() - Date.now()) / 86400000) : null;
+          const timeStr = rdv.time ? ` à ${escapeHtml(rdv.time)}` : '';
+          const who = rdv.practitioner ? ` • ${escapeHtml(rdv.practitioner)}` : '';
+          const delay = days === null ? '' : days > 1 ? ` (Dans ${days} jours)` : days === 1 ? ' (Demain)' : days === 0 ? ' (Aujourd\'hui)' : ' (Passé)';
+          rdvEl.innerHTML = [
+            `<div class="pet-info-row"><span>📅 ${rdv.at ? petFormatDate(rdv.at) : 'Date à définir'}${timeStr}${who}</span></div>`,
+            rdv.clinic ? `<div class="pet-info-row"><span>🏥 ${escapeHtml(rdv.clinic)}${delay}</span></div>` : '',
+            rdv.title ? `<div class="pet-info-row"><span>📝 Motif : ${escapeHtml(rdv.title)}</span></div>` : '',
+            rdv.address ? `<div class="pet-info-row"><span>📍 ${escapeHtml(rdv.address)}</span></div>` : '',
+          ].filter(Boolean).join('');
+        }
       }
       const treatmentsEl = document.getElementById('pet-treatments');
       if (treatmentsEl) {
         treatmentsEl.innerHTML = treatments.length
-          ? treatments.map((t, i) => `<div class="pet-walk-row"><span>💊 ${escapeHtml(t.name)}${t.detail ? ` — ${escapeHtml(t.detail)}` : ''}</span><button type="button" data-pet-del="treatments:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('')
+          ? treatments.map((t, i) => `<div class="pet-walk-row"><span class="${t.done ? 'pet-treat-done' : ''}">💊 ${escapeHtml(t.name)}${t.detail ? ` — ${escapeHtml(t.detail)}` : ''}</span><span class="pet-row-actions"><button type="button" data-pet-treat-done="${i}" class="pet-mini-btn" aria-label="Marquer comme donné">${t.done ? '↶' : '✓'}</button><button type="button" data-pet-del="treatments:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>`).join('')
           : '<p class="pet-empty">Aucun traitement en cours.</p>';
+      }
+      const preventionEl = document.getElementById('pet-prevention');
+      if (preventionEl) {
+        let antipucePct = null;
+        if (d.antipuceLast && d.antipuceNext) {
+          const total = new Date(d.antipuceNext).getTime() - new Date(d.antipuceLast).getTime();
+          if (total > 0) antipucePct = Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(d.antipuceLast).getTime()) / total) * 100)));
+        }
+        preventionEl.innerHTML = [
+          `<div class="pet-info-row"><span>🐾 Anti-puces / Tiques${d.antipuceNext ? ` — Prochain le ${petFormatDate(d.antipuceNext)}` : ' — Non renseigné'}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="antipuce" aria-label="Modifier">✎</button></span></div>`,
+          antipucePct !== null ? `<div class="pet-progress"><div class="pet-progress-fill" style="width:${antipucePct}%"></div></div>` : '',
+          `<div class="pet-info-row"><span>💊 Vermifuge${d.vermifugeNext ? ` — Prochaine prise le ${petFormatDate(d.vermifugeNext)}` : ' — À planifier'}</span><span class="pet-row-actions"><button type="button" class="pet-badge pet-badge-teal" data-pet-action="vermifuge">Administrer ✓</button></span></div>`,
+          `<div class="pet-info-row"><span>✂ Toilettage${d.groomingNext ? ` — Prévu le ${petFormatDate(d.groomingNext)}` : ' — Non planifié'}</span><span class="pet-row-actions"><button type="button" class="pet-badge pet-badge-teal" data-pet-action="vermifuge">Prévu</button></span></div>`,
+        ].filter(Boolean).join('');
       }
       const vaccinesEl = document.getElementById('pet-vaccins-list');
       if (vaccinesEl) {
-        vaccinesEl.innerHTML = vaccins.length ? vaccins.map((v, i) => `<div class="pet-walk-row"><span class="font-bold">${escapeHtml(v.name)}</span><span class="pet-walk-by">${escapeHtml(v.date || '')}</span><button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('') : '<p class="pet-empty">Aucun vaccin enregistré.</p>';
+        vaccinesEl.innerHTML = vaccins.length ? vaccins.map((v, i) => {
+          const days = v.date ? Math.round((new Date(v.date).getTime() - Date.now()) / 86400000) : null;
+          const badge = days === null ? '' : days < 0
+            ? '<span class="pet-badge pet-badge-amber">Expiré</span>'
+            : days < 45 ? '<span class="pet-badge pet-badge-amber">Rappel requis bientôt</span>' : '<span class="pet-badge pet-badge-green">Valide ✓</span>';
+          return `<div class="pet-walk-row"><span>💉 ${escapeHtml(v.name)}${v.date ? ` — ${petFormatDate(v.date)}` : ''}</span><span class="pet-row-actions">${badge}<button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>`;
+        }).join('') : '<p class="pet-empty">Aucun vaccin enregistré.</p>';
       }
       const consultationsEl = document.getElementById('pet-consultations');
       if (consultationsEl) {
-        consultationsEl.innerHTML = consultations.length
-          ? consultations.map((c, i) => `<div class="pet-walk-row"><span>🩺 ${petFormatDate(c.at)} — ${escapeHtml(c.motif || '')}</span><button type="button" data-pet-del="consultations:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('')
+        const sorted = [...consultations].sort((a, b) => new Date(b.at) - new Date(a.at));
+        const visible = petConsultationsExpanded ? sorted : sorted.slice(0, 3);
+        consultationsEl.innerHTML = sorted.length
+          ? visible.map((c) => {
+            const i = consultations.indexOf(c);
+            return `<div class="pet-walk-row"><span>🩺 ${petFormatDate(c.at)} — ${escapeHtml(c.motif || '')}</span><button type="button" data-pet-del="consultations:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`;
+          }).join('')
           : '<p class="pet-empty">Aucune consultation enregistrée.</p>';
+      }
+      const consultToggleEl = document.getElementById('pet-consultations-toggle');
+      if (consultToggleEl) {
+        consultToggleEl.classList.toggle('hidden', consultations.length <= 3);
+        consultToggleEl.textContent = petConsultationsExpanded ? 'Réduire l’historique' : `Voir l’historique complet (${consultations.length} visites)`;
+      }
+      const identificationEl = document.getElementById('pet-identification');
+      if (identificationEl) {
+        identificationEl.innerHTML = `<div class="pet-info-row"><span>🆔 N° identification</span><span class="pet-row-actions"><span class="pet-walk-by">${d.idNumber ? escapeHtml(d.idNumber) : 'Non renseigné'}</span><button type="button" class="pet-mini-btn" data-pet-action="identification" aria-label="Modifier">✎</button></span></div>`;
       }
       const docsEl = document.getElementById('pet-docs');
       if (docsEl) {
@@ -8891,30 +8928,6 @@
     }
     document.getElementById('pet-page-close')?.addEventListener('click', closePetPage);
     document.getElementById('pet-page-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-page-modal') closePetPage(); });
-    document.getElementById('pet-id-save')?.addEventListener('click', () => {
-      const el = document.getElementById('pet-id-number');
-      if (!state.dog) state.dog = {};
-      state.dog.idNumber = String(el?.value || '').trim().slice(0, 60);
-      saveState(); showToast('Numéro d’identification enregistré ✓');
-    });
-    [['pet-antipuce-last', 'antipuceLast'], ['pet-antipuce-next', 'antipuceNext'], ['pet-next-vaccin', 'nextVaccin'], ['pet-vermifuge-next', 'vermifugeNext']].forEach(([id, key]) => {
-      document.getElementById(id)?.addEventListener('change', (e) => {
-        if (!state.dog) state.dog = {};
-        state.dog[key] = e.target.value;
-        saveState(); showToast('Dossier vétérinaire mis à jour ✓');
-      });
-    });
-    document.getElementById('pet-vaccin-add')?.addEventListener('click', () => {
-      const nameEl = document.getElementById('pet-vaccin-name');
-      const dateEl = document.getElementById('pet-vaccin-date');
-      const name = String(nameEl?.value || '').trim().slice(0, 60);
-      if (!name) { showToast('Donne un nom de vaccin'); return; }
-      if (!state.dog) state.dog = {};
-      if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
-      state.dog.vaccins.unshift({ name, date: dateEl?.value || '' });
-      if (nameEl) nameEl.value = ''; if (dateEl) dateEl.value = '';
-      saveState(); renderPetPage(); showToast('Vaccin ajouté ✓');
-    });
     document.getElementById('pet-vaccins-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-vaccin-del]');
       if (!btn) return;
@@ -8977,47 +8990,6 @@
       state.dog.kibbleGrams = grams;
       saveState(); renderPetPage(); showToast('Stock de croquettes mis à jour ✓');
     });
-    document.getElementById('pet-rdv-save')?.addEventListener('click', () => {
-      if (!state.dog) state.dog = {};
-      state.dog.rdv = {
-        at: document.getElementById('pet-rdv-at')?.value || '',
-        title: String(document.getElementById('pet-rdv-title')?.value || '').trim().slice(0, 80),
-        clinic: String(document.getElementById('pet-rdv-clinic')?.value || '').trim().slice(0, 80),
-        motif: '',
-      };
-      saveState(); renderPetPage(); showToast('Rendez-vous enregistré ✓');
-    });
-    document.getElementById('pet-treatment-add')?.addEventListener('click', () => {
-      const name = String(document.getElementById('pet-treatment-name')?.value || '').trim().slice(0, 60);
-      if (!name) { showToast('Donne un nom de traitement'); return; }
-      if (!state.dog) state.dog = {};
-      if (!Array.isArray(state.dog.treatments)) state.dog.treatments = [];
-      state.dog.treatments.unshift({ name, detail: String(document.getElementById('pet-treatment-detail')?.value || '').trim().slice(0, 80) });
-      const nameEl = document.getElementById('pet-treatment-name');
-      const detailEl = document.getElementById('pet-treatment-detail');
-      if (nameEl) nameEl.value = ''; if (detailEl) detailEl.value = '';
-      saveState(); renderPetPage(); showToast('Traitement ajouté ✓');
-    });
-    document.getElementById('pet-consultation-add')?.addEventListener('click', () => {
-      const motif = String(document.getElementById('pet-consultation-motif')?.value || '').trim().slice(0, 80);
-      if (!motif) { showToast('Décris le motif de consultation'); return; }
-      if (!state.dog) state.dog = {};
-      if (!Array.isArray(state.dog.consultations)) state.dog.consultations = [];
-      state.dog.consultations.unshift({ at: document.getElementById('pet-consultation-at')?.value || todayISO(), motif });
-      const motifEl = document.getElementById('pet-consultation-motif');
-      if (motifEl) motifEl.value = '';
-      saveState(); renderPetPage(); showToast('Consultation ajoutée ✓');
-    });
-    document.getElementById('pet-doc-add')?.addEventListener('click', () => {
-      const name = String(document.getElementById('pet-doc-name')?.value || '').trim().slice(0, 80);
-      if (!name) { showToast('Donne un nom de document'); return; }
-      if (!state.dog) state.dog = {};
-      if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
-      state.dog.docs.unshift({ name });
-      const nameEl = document.getElementById('pet-doc-name');
-      if (nameEl) nameEl.value = '';
-      saveState(); renderPetPage(); showToast('Document ajouté ✓');
-    });
     document.getElementById('pet-weight-add')?.addEventListener('click', () => {
       const kg = parseFloat(document.getElementById('pet-weight-kg')?.value);
       if (!kg || kg <= 0 || kg > 100) { showToast('Indique un poids valide en kg'); return; }
@@ -9052,17 +9024,26 @@
     // ---------- Modales d'action univers animal ----------
     const PET_ACTIONS = {
       rdv: {
-        title: '📅 Nouveau rendez-vous',
+        title: '📅 Rendez-vous vétérinaire',
         fields: [
           { id: 'pa-rdv-at', label: 'Date', type: 'date' },
-          { id: 'pa-rdv-title', label: 'Motif / titre', type: 'text', placeholder: 'Vaccins annuels...' },
-          { id: 'pa-rdv-clinic', label: 'Clinique / vétérinaire', type: 'text', placeholder: 'Clinique du Parc' },
+          { id: 'pa-rdv-time', label: 'Heure', type: 'text', placeholder: '10:30' },
+          { id: 'pa-rdv-title', label: 'Motif / titre', type: 'text', placeholder: 'Rappel vaccins annuels...' },
+          { id: 'pa-rdv-practitioner', label: 'Praticien', type: 'text', placeholder: 'Dr. Martin' },
+          { id: 'pa-rdv-clinic', label: 'Clinique / vétérinaire', type: 'text', placeholder: 'Clinique Vétérinaire du Parc' },
+          { id: 'pa-rdv-address', label: 'Adresse', type: 'text', placeholder: '12 Rue des Acacias...' },
         ],
         open: () => {
           const rdv = state.dog?.rdv || {};
-          return { 'pa-rdv-at': rdv.at || '', 'pa-rdv-title': rdv.title || '', 'pa-rdv-clinic': rdv.clinic || '' };
+          return { 'pa-rdv-at': rdv.at || '', 'pa-rdv-time': rdv.time || '', 'pa-rdv-title': rdv.title || '', 'pa-rdv-practitioner': rdv.practitioner || '', 'pa-rdv-clinic': rdv.clinic || '', 'pa-rdv-address': rdv.address || '' };
         },
-        save: (v) => { state.dog.rdv = { at: v['pa-rdv-at'], title: v['pa-rdv-title'].trim().slice(0, 80), clinic: v['pa-rdv-clinic'].trim().slice(0, 80), motif: '' }; },
+        save: (v) => {
+          state.dog.rdv = {
+            at: v['pa-rdv-at'], time: v['pa-rdv-time'].trim().slice(0, 10),
+            title: v['pa-rdv-title'].trim().slice(0, 80), practitioner: v['pa-rdv-practitioner'].trim().slice(0, 60),
+            clinic: v['pa-rdv-clinic'].trim().slice(0, 80), address: v['pa-rdv-address'].trim().slice(0, 120), motif: '',
+          };
+        },
       },
       traitement: {
         title: '💊 Ajouter un traitement',
@@ -9078,12 +9059,56 @@
         },
       },
       vermifuge: {
-        title: '🛡 Suivi du vermifuge',
+        title: '🛡 Suivi de prévention',
         fields: [
-          { id: 'pa-vermi-next', label: 'Prochaine prise', type: 'date' },
+          { id: 'pa-vermi-next', label: 'Vermifuge : prochaine prise', type: 'date' },
+          { id: 'pa-grooming-next', label: 'Toilettage : prochain rendez-vous', type: 'date' },
         ],
-        open: () => ({ 'pa-vermi-next': state.dog?.vermifugeNext || '' }),
-        save: (v) => { state.dog.vermifugeNext = v['pa-vermi-next']; },
+        open: () => ({ 'pa-vermi-next': state.dog?.vermifugeNext || '', 'pa-grooming-next': state.dog?.groomingNext || '' }),
+        save: (v) => { state.dog.vermifugeNext = v['pa-vermi-next']; state.dog.groomingNext = v['pa-grooming-next']; },
+      },
+      antipuce: {
+        title: '🛡 Anti-puces / Tiques',
+        fields: [
+          { id: 'pa-antipuce-last', label: 'Dernière prise', type: 'date' },
+          { id: 'pa-antipuce-next', label: 'Prochaine prise', type: 'date' },
+        ],
+        open: () => ({ 'pa-antipuce-last': state.dog?.antipuceLast || '', 'pa-antipuce-next': state.dog?.antipuceNext || '' }),
+        save: (v) => { state.dog.antipuceLast = v['pa-antipuce-last']; state.dog.antipuceNext = v['pa-antipuce-next']; },
+      },
+      vaccin: {
+        title: '💉 Ajouter un vaccin',
+        fields: [
+          { id: 'pa-vaccin-name', label: 'Vaccin', type: 'text', placeholder: 'Rage (R), CHPP...', required: true },
+          { id: 'pa-vaccin-date', label: 'Date / validité', type: 'date' },
+        ],
+        open: () => ({}),
+        save: (v) => {
+          if (!v['pa-vaccin-name'].trim()) return false;
+          if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
+          state.dog.vaccins.unshift({ name: v['pa-vaccin-name'].trim().slice(0, 60), date: v['pa-vaccin-date'] });
+        },
+      },
+      consultation: {
+        title: '🩺 Ajouter une consultation',
+        fields: [
+          { id: 'pa-consultation-at', label: 'Date', type: 'date' },
+          { id: 'pa-consultation-motif', label: 'Motif', type: 'text', placeholder: 'Visite de contrôle annuelle...', required: true },
+        ],
+        open: () => ({}),
+        save: (v) => {
+          if (!v['pa-consultation-motif'].trim()) return false;
+          if (!Array.isArray(state.dog.consultations)) state.dog.consultations = [];
+          state.dog.consultations.unshift({ at: v['pa-consultation-at'] || todayISO(), motif: v['pa-consultation-motif'].trim().slice(0, 80) });
+        },
+      },
+      identification: {
+        title: '🆔 Numéro d’identification',
+        fields: [
+          { id: 'pa-id-number', label: 'N° de puce / identifiant', type: 'text', placeholder: 'FR1234567893' },
+        ],
+        open: () => ({ 'pa-id-number': state.dog?.idNumber || '' }),
+        save: (v) => { state.dog.idNumber = v['pa-id-number'].trim().slice(0, 60); },
       },
       poids: {
         title: '⚖ Enregistrer une pesée',
@@ -9113,6 +9138,7 @@
       },
     };
     let petActionKey = null;
+    let petConsultationsExpanded = false;
     function openPetAction(key) {
       const action = PET_ACTIONS[key];
       if (!action) return;
@@ -9149,7 +9175,24 @@
       if (action.save(values) === false) { showToast('Vérifie les champs renseignés'); return; }
       saveState(); closePetAction(); renderPetPage(); showToast('Enregistré ✓');
     });
-    document.querySelectorAll('[data-pet-action]').forEach((btn) => btn.addEventListener('click', () => openPetAction(btn.dataset.petAction)));
+    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pet-action]');
+      if (btn) openPetAction(btn.dataset.petAction);
+    });
+    document.getElementById('pet-rdv-details')?.addEventListener('click', () => openPetAction('rdv'));
+    document.getElementById('pet-consultations-toggle')?.addEventListener('click', () => {
+      petConsultationsExpanded = !petConsultationsExpanded;
+      renderPetPage();
+    });
+    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pet-treat-done]');
+      if (!btn) return;
+      const i = parseInt(btn.dataset.petTreatDone, 10);
+      const list = state.dog?.treatments;
+      if (!Array.isArray(list) || !list[i]) return;
+      list[i].done = !list[i].done;
+      saveState(); renderPetPage(); showToast(list[i].done ? 'Traitement marqué comme donné ✓' : 'Traitement réouvert');
+    });
 
     function closeHomeProfileUniverse() {
       const modal = document.getElementById('profile-universe-modal');

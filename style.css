@@ -3545,3 +3545,16 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-info-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(255, 255, 255, .04); padding: 6px 10px; border-radius: 8px; }
 .pet-info-row .pet-walk-by { font-size: 11px; color: #94a3b8; font-weight: 700; }
 .pet-weight-svg { width: 100%; height: auto; }
+
+/* ---------- Univers animal : page Sante ---------- */
+.pet-rdv-card { border-color: rgba(45, 212, 191, .45); }
+.pet-btn-block { width: 100%; }
+.pet-link-btn { background: none; border: none; color: #5eead4; font-weight: 700; font-size: 12px; cursor: pointer; padding: 4px 0; text-align: left; min-height: 32px; }
+.pet-mini-btn { background: rgba(255, 255, 255, .12); color: #fff; border: 1px solid rgba(255, 255, 255, .25); font-weight: 800; font-size: 13px; width: 26px; height: 26px; border-radius: 8px; cursor: pointer; line-height: 1; }
+.pet-subcard-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pet-badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+.pet-badge-amber { background: rgba(251, 191, 36, .18); color: #fcd34d; border: 1px solid rgba(251, 191, 36, .4); }
+.pet-badge-green { background: rgba(52, 211, 153, .15); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, .4); }
+.pet-badge-teal { background: rgba(45, 212, 191, .15); color: #5eead4; border: 1px solid rgba(45, 212, 191, .4); }
+.pet-treat-done { text-decoration: line-through; opacity: .55; }
+.pet-row-actions { display: flex; gap: 4px; align-items: center; }
