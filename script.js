@@ -8687,7 +8687,12 @@
     }
     function petDaysUntil(iso) {
       if (!iso) return null;
-      return Math.round((new Date(iso).getTime() - Date.now()) / 86400000);
+      const target = new Date(iso);
+      if (Number.isNaN(target.getTime())) return null;
+      const now = new Date();
+      const targetDay = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate());
+      const todayDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((targetDay - todayDay) / 86400000);
     }
     function petDaysLabel(iso) {
       const days = petDaysUntil(iso);
