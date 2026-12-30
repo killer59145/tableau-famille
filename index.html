@@ -1083,7 +1083,16 @@
       </section>
 
       <div class="flex flex-col gap-3.5">
-        <section id="reminders-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(251,191,36,.45)"></section>
+        <section class="panel-card home-agenda-card p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.06]">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 truncate">📅 Agenda du jour</h2>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-jump-tab="agenda" class="text-[13px] text-amber-400 hover:underline font-bold cursor-pointer whitespace-nowrap">Complet →</button>
+              <button id="btn-home-open-agenda-modal" type="button" aria-label="Ajouter un rendez-vous" title="Nouveau RDV" class="w-7 h-7 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 font-black text-sm flex items-center justify-center cursor-pointer transition">+</button>
+            </div>
+          </div>
+          <div id="agenda-container" class="space-y-1.5 max-h-[126px] overflow-y-auto custom-scroll pr-1"></div>
+        </section>
         <section id="tomorrow-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(129,140,248,.45)">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-indigo-200">🌙 Demain</h2>
@@ -1134,16 +1143,7 @@
       </div>
 
       <div class="flex flex-col gap-3.5">
-        <section class="panel-card home-agenda-card p-3.5 flex flex-col gap-2">
-          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.06]">
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 truncate">📅 Agenda du jour</h2>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" data-jump-tab="agenda" class="text-[13px] text-amber-400 hover:underline font-bold cursor-pointer whitespace-nowrap">Complet →</button>
-              <button id="btn-home-open-agenda-modal" type="button" aria-label="Ajouter un rendez-vous" title="Nouveau RDV" class="w-7 h-7 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 font-black text-sm flex items-center justify-center cursor-pointer transition">+</button>
-            </div>
-          </div>
-          <div id="agenda-container" class="space-y-1.5 max-h-[126px] overflow-y-auto custom-scroll pr-1"></div>
-        </section>
+        <section id="reminders-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(251,191,36,.45)"></section>
 
         <section class="panel-card home-notes-card p-3.5 flex-1 flex flex-col gap-2 min-h-[105px]">
           <div class="flex items-center justify-between gap-2">
