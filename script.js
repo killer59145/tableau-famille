@@ -8682,11 +8682,6 @@
       const title = document.getElementById('pet-page-title');
       if (title) title.textContent = petLabel();
       document.querySelectorAll('#pet-page-modal .pet-name').forEach((el) => { el.textContent = petLabel(); });
-      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
-      const avatarsEl = document.getElementById('pet-universe-avatars');
-      if (avatarsEl) {
-        avatarsEl.innerHTML = homeFamilyProfiles().map((profile) => `<span class="home-profile-button" aria-hidden="true"><span class="home-profile-photo">${homeProfileVisual(profile, uploaded)}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></span>`).join('');
-      }
       const setValue = (id, value) => {
         const el = document.getElementById(id);
         if (el && document.activeElement !== el) el.value = value || '';
@@ -8872,7 +8867,7 @@
           }).join(' ');
           weightChartEl.innerHTML = `<svg class="pet-weight-svg" viewBox="0 0 300 120" role="img" aria-label="Courbe de poids"><polyline points="${points}" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" />${sorted.map((w, i) => {
             const [x, y] = points.split(' ')[i].split(',');
-            return `<circle cx="${x}" cy="${y}" r="4" fill="#fbbf24" />`;
+            return `<circle cx="${x}" cy="${y}" r="4" fill="#2dd4bf" />`;
           }).join('')}</svg>`;
         }
       }
@@ -9054,6 +9049,107 @@
     document.querySelectorAll('[data-pet-nav]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petNav)));
     document.querySelectorAll('[data-pet-goto]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petGoto)));
     document.querySelectorAll('[data-pet-scroll]').forEach((btn) => btn.addEventListener('click', () => document.getElementById(btn.dataset.petScroll)?.scrollIntoView({ behavior: 'smooth', block: 'center' })));
+    // ---------- Modales d'action univers animal ----------
+    const PET_ACTIONS = {
+      rdv: {
+        title: '📅 Nouveau rendez-vous',
+        fields: [
+          { id: 'pa-rdv-at', label: 'Date', type: 'date' },
+          { id: 'pa-rdv-title', label: 'Motif / titre', type: 'text', placeholder: 'Vaccins annuels...' },
+          { id: 'pa-rdv-clinic', label: 'Clinique / vétérinaire', type: 'text', placeholder: 'Clinique du Parc' },
+        ],
+        open: () => {
+          const rdv = state.dog?.rdv || {};
+          return { 'pa-rdv-at': rdv.at || '', 'pa-rdv-title': rdv.title || '', 'pa-rdv-clinic': rdv.clinic || '' };
+        },
+        save: (v) => { state.dog.rdv = { at: v['pa-rdv-at'], title: v['pa-rdv-title'].trim().slice(0, 80), clinic: v['pa-rdv-clinic'].trim().slice(0, 80), motif: '' }; },
+      },
+      traitement: {
+        title: '💊 Ajouter un traitement',
+        fields: [
+          { id: 'pa-treat-name', label: 'Traitement', type: 'text', placeholder: 'Vermifuge, comprimé...', required: true },
+          { id: 'pa-treat-detail', label: 'Détail', type: 'text', placeholder: '2×/jour, matin et soir...' },
+        ],
+        open: () => ({}),
+        save: (v) => {
+          if (!v['pa-treat-name'].trim()) return false;
+          if (!Array.isArray(state.dog.treatments)) state.dog.treatments = [];
+          state.dog.treatments.unshift({ name: v['pa-treat-name'].trim().slice(0, 60), detail: v['pa-treat-detail'].trim().slice(0, 80) });
+        },
+      },
+      vermifuge: {
+        title: '🛡 Suivi du vermifuge',
+        fields: [
+          { id: 'pa-vermi-next', label: 'Prochaine prise', type: 'date' },
+        ],
+        open: () => ({ 'pa-vermi-next': state.dog?.vermifugeNext || '' }),
+        save: (v) => { state.dog.vermifugeNext = v['pa-vermi-next']; },
+      },
+      poids: {
+        title: '⚖ Enregistrer une pesée',
+        fields: [
+          { id: 'pa-weight-kg', label: 'Poids (kg)', type: 'number', step: '0.1', placeholder: '32.4', required: true },
+          { id: 'pa-weight-who', label: 'Qui a pesé ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
+        ],
+        open: () => ({}),
+        save: (v) => {
+          const kg = parseFloat(v['pa-weight-kg']);
+          if (!kg || kg <= 0 || kg > 100) return false;
+          if (!Array.isArray(state.dog.weights)) state.dog.weights = [];
+          state.dog.weights.unshift({ at: new Date().toISOString(), kg, by: v['pa-weight-who'] || 'Papa' });
+        },
+      },
+      document: {
+        title: '📄 Ajouter un document',
+        fields: [
+          { id: 'pa-doc-name', label: 'Document', type: 'text', placeholder: 'Ordonnance vaccins, carnet de santé...', required: true },
+        ],
+        open: () => ({}),
+        save: (v) => {
+          if (!v['pa-doc-name'].trim()) return false;
+          if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
+          state.dog.docs.unshift({ name: v['pa-doc-name'].trim().slice(0, 80) });
+        },
+      },
+    };
+    let petActionKey = null;
+    function openPetAction(key) {
+      const action = PET_ACTIONS[key];
+      if (!action) return;
+      petActionKey = key;
+      if (!state.dog) state.dog = {};
+      document.getElementById('pet-action-title').textContent = action.title;
+      const names = ['Papa', 'Maman', 'Hugo', ...customNames()];
+      const values = action.open() || {};
+      document.getElementById('pet-action-body').innerHTML = action.fields.map((f) => {
+        const value = values[f.id] || '';
+        const required = f.required ? ' required' : '';
+        if (f.type === 'select') {
+          const options = f.options.concat(names.filter((n) => !f.options.includes(n)));
+          return `<label class="pet-label" for="${f.id}">${f.label}</label><select id="${f.id}" class="pet-input">${options.map((o) => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+        }
+        return `<label class="pet-label" for="${f.id}">${f.label}</label><input id="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(value)}" class="pet-input" />`;
+      }).join('');
+      const modal = document.getElementById('pet-action-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closePetAction() {
+      const modal = document.getElementById('pet-action-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      petActionKey = null;
+    }
+    document.getElementById('pet-action-close')?.addEventListener('click', closePetAction);
+    document.getElementById('pet-action-cancel')?.addEventListener('click', closePetAction);
+    document.getElementById('pet-action-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-action-modal') closePetAction(); });
+    document.getElementById('pet-action-ok')?.addEventListener('click', () => {
+      const action = PET_ACTIONS[petActionKey];
+      if (!action || !state.dog) return;
+      const values = {};
+      action.fields.forEach((f) => { values[f.id] = document.getElementById(f.id)?.value || ''; });
+      if (action.save(values) === false) { showToast('Vérifie les champs renseignés'); return; }
+      saveState(); closePetAction(); renderPetPage(); showToast('Enregistré ✓');
+    });
+    document.querySelectorAll('[data-pet-action]').forEach((btn) => btn.addEventListener('click', () => openPetAction(btn.dataset.petAction)));
 
     function closeHomeProfileUniverse() {
       const modal = document.getElementById('profile-universe-modal');
