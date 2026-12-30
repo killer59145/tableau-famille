@@ -8081,17 +8081,29 @@
     function addCustomMember() {
       const nameEl = document.getElementById('profile-new-name');
       const colorEl = document.getElementById('profile-new-color');
+      const photoEl = document.getElementById('profile-new-photo');
       if (!nameEl || !colorEl) return;
       const name = nameEl.value.trim().replace(/\s+/g, ' ').slice(0, 20);
       if (!name) { showToast('Donne un nom au membre'); return; }
       const key = name.toLowerCase();
       const labels = FIXED_OWNERS.concat(FIXED_OWNERS.map((n) => profileLabel(n)), customNames());
       if (labels.some((label) => String(label).toLowerCase() === key)) { showToast('Ce nom existe déjà'); return; }
-      if (!Array.isArray(state.customMembers)) state.customMembers = [];
-      state.customMembers.push({ name, color: colorEl.value });
-      nameEl.value = '';
-      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll();
-      showToast(`${name} ajouté ✓`);
+      const finalize = (photoDataUrl) => {
+        if (!Array.isArray(state.customMembers)) state.customMembers = [];
+        state.customMembers.push({ name, color: colorEl.value });
+        if (photoDataUrl) {
+          if (!state.profilePhotos || typeof state.profilePhotos !== 'object') state.profilePhotos = {};
+          state.profilePhotos[name] = photoDataUrl;
+        }
+        nameEl.value = ''; if (photoEl) photoEl.value = '';
+        saveState(); renderOwnerControls(); renderProfilesUI(); renderAll(); renderHomeFamily();
+        showToast(`${name} ajouté ✓`);
+      };
+      const file = photoEl && photoEl.files && photoEl.files[0];
+      if (!file) { finalize(null); return; }
+      const reader = new FileReader();
+      reader.onload = () => openCropModal(String(reader.result), finalize);
+      reader.readAsDataURL(file);
     }
     function recolorCustomMember(name, color) {
       const m = customMembers().find((x) => x.name === name);
@@ -8138,26 +8150,79 @@
       if (!input) return;
       const file = input.files && input.files[0];
       if (!file) return;
+      const key = input.dataset.profilePhoto;
       const reader = new FileReader();
       reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxSide = 200;
-          const scale = Math.min(maxSide / img.width, maxSide / img.height, 1);
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        openCropModal(String(reader.result), (dataUrl) => {
           if (!state.profilePhotos || typeof state.profilePhotos !== 'object') state.profilePhotos = {};
-          state.profilePhotos[input.dataset.profilePhoto] = canvas.toDataURL('image/jpeg', 0.85);
+          state.profilePhotos[key] = dataUrl;
           saveState(); renderHomeFamily(); renderProfilesUI();
           showToast('Photo mise à jour ✓');
-        };
-        img.src = String(reader.result);
+        });
       };
       reader.readAsDataURL(file);
       input.value = '';
     });
+
+    // ---------- Recadrage de photo de profil ----------
+    let cropOnConfirm = null;
+    function openCropModal(src, onConfirm) {
+      const modal = document.getElementById('crop-modal');
+      const img = document.getElementById('crop-image');
+      if (!modal || !img) { onConfirm(src); return; }
+      cropOnConfirm = onConfirm;
+      const z = document.getElementById('crop-zoom'); if (z) z.value = '1';
+      const x = document.getElementById('crop-x'); if (x) x.value = '0';
+      const y = document.getElementById('crop-y'); if (y) y.value = '0';
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      img.onload = () => updateCrop();
+      img.src = src;
+    }
+    function cropGeometry() {
+      const frame = document.getElementById('crop-frame');
+      const img = document.getElementById('crop-image');
+      const S = (frame && frame.clientWidth) || 260;
+      const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+      const zoom = parseFloat(document.getElementById('crop-zoom')?.value || '1') || 1;
+      const scale = (S / Math.min(iw, ih)) * zoom;
+      const dw = iw * scale, dh = ih * scale;
+      const px = parseFloat(document.getElementById('crop-x')?.value || '0') || 0;
+      const py = parseFloat(document.getElementById('crop-y')?.value || '0') || 0;
+      const minX = Math.min(0, S - dw), minY = Math.min(0, S - dh);
+      const offX = minX + ((px + 100) / 200) * (0 - minX);
+      const offY = minY + ((py + 100) / 200) * (0 - minY);
+      return { S, scale, dw, dh, offX, offY };
+    }
+    function updateCrop() {
+      const img = document.getElementById('crop-image');
+      if (!img || !img.naturalWidth) return;
+      const g = cropGeometry();
+      img.style.width = g.dw + 'px';
+      img.style.height = g.dh + 'px';
+      img.style.left = g.offX + 'px';
+      img.style.top = g.offY + 'px';
+    }
+    function closeCropModal() {
+      const modal = document.getElementById('crop-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      cropOnConfirm = null;
+    }
+    function confirmCrop() {
+      const img = document.getElementById('crop-image');
+      const cb = cropOnConfirm;
+      if (!img || !img.naturalWidth || !cb) { closeCropModal(); return; }
+      const g = cropGeometry();
+      const canvas = document.createElement('canvas');
+      canvas.width = 200; canvas.height = 200;
+      canvas.getContext('2d').drawImage(img, -g.offX / g.scale, -g.offY / g.scale, g.S / g.scale, g.S / g.scale, 0, 0, 200, 200);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      closeCropModal();
+      cb(dataUrl);
+    }
+    ['crop-zoom', 'crop-x', 'crop-y'].forEach((id) => document.getElementById(id)?.addEventListener('input', updateCrop));
+    document.getElementById('crop-confirm')?.addEventListener('click', confirmCrop);
+    document.getElementById('crop-cancel')?.addEventListener('click', closeCropModal);
+    document.getElementById('crop-modal')?.addEventListener('click', (e) => { if (e.target.id === 'crop-modal') closeCropModal(); });
     // ---------- Défi en famille (début) ----------
     function familyChallenge() {
       const c = state.familyChallenge;

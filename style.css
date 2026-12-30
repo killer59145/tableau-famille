@@ -3347,6 +3347,8 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 #note-form { margin-top: auto; }
 
 .object-cover { object-fit: cover; }
+.accent-amber-400 { accent-color: #fbbf24; }
+.border-amber-300\/80 { border-color: rgba(252,211,77,.5); }
 
 /* Bloc repas : cartes Midi / Soir */
 .meal-slot {
