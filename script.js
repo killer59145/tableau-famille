@@ -871,7 +871,6 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      petPaceStats: false,
       dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', treatments: [], consultations: [], docs: [], weights: [] },
       customMembers: [],
       profileNames: {},
@@ -8080,9 +8079,6 @@
           <input data-pet-name-input value="${escapeHtml(petLabel())}" maxlength="20" aria-label="Nom de l'animal" class="min-h-[40px] px-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-white" />
           <button type="button" data-rename-pet class="min-h-[40px] px-2 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Renommer</button>
           ${photoBtn('Pom-Pom')}
-        </div>` + `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2 flex-wrap">
-          <span class="text-xs font-bold text-slate-300 flex-1">🏃 Afficher le rythme des balades (${escapeHtml(petLabel())}) : vitesse et pas</span>
-          <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer"><input type="checkbox" data-pet-pace-toggle style="width:auto;min-height:auto" ${state.petPaceStats ? 'checked' : ''} /> Activer</label>
         </div>`;
       }
       const orderList = document.getElementById('profile-order-list');
@@ -8158,11 +8154,6 @@
       showToast(`${name} supprimé`);
     }
     document.getElementById('btn-add-profile')?.addEventListener('click', addCustomMember);
-    document.getElementById('profiles-fixed')?.addEventListener('change', (e) => {
-      if (!e.target.closest('[data-pet-pace-toggle]')) return;
-      state.petPaceStats = e.target.checked;
-      saveState(); renderPetPage(); showToast(state.petPaceStats ? 'Statistiques de rythme activées ✓' : 'Statistiques de rythme désactivées');
-    });
     document.getElementById('profiles-fixed')?.addEventListener('click', (e) => {
       const button = e.target.closest('[data-rename-profile]');
       if (!button) return;
@@ -8751,24 +8742,26 @@
       const entries = Object.entries(counts);
       const total = entries.reduce((s, [, v]) => s + v, 0);
       if (!total) return '<p class="pet-empty">Note des sorties avec un type pour voir la répartition.</p>';
-      const colors = ['#14b8a6', '#f59e0b', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
+      const colors = ['#2dd4bf', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
+      const cx = 80; const cy = 80; const rOuter = 72; const rInner = 44;
+      const rad = (a) => (a * Math.PI) / 180;
+      const pt = (r, a) => `${(cx + r * Math.cos(rad(a))).toFixed(1)} ${(cy + r * Math.sin(rad(a))).toFixed(1)}`;
       let svg;
       if (entries.length === 1) {
-        svg = `<circle cx="80" cy="80" r="70" fill="${colors[0]}" /><text x="80" y="80" text-anchor="middle" dominant-baseline="middle" font-size="18" font-weight="800" fill="#0f172a">100%</text>`;
+        svg = `<circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="${colors[0]}" /><circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#101a2c" />`;
       } else {
-        const cx = 80; const cy = 80; const r = 70; let angle = -90;
-        const rad = (a) => (a * Math.PI) / 180;
+        let angle = -90;
         svg = entries.map(([, value], i) => {
           const a0 = angle; const a1 = angle + (value / total) * 360; angle = a1;
           const large = a1 - a0 > 180 ? 1 : 0;
-          const x0 = cx + r * Math.cos(rad(a0)); const y0 = cy + r * Math.sin(rad(a0));
-          const x1 = cx + r * Math.cos(rad(a1)); const y1 = cy + r * Math.sin(rad(a1));
           const mid = (a0 + a1) / 2;
-          const tx = cx + r * 0.62 * Math.cos(rad(mid)); const ty = cy + r * 0.62 * Math.sin(rad(mid));
+          const tx = cx + ((rOuter + rInner) / 2) * Math.cos(rad(mid));
+          const ty = cy + ((rOuter + rInner) / 2) * Math.sin(rad(mid));
           const pct = Math.round((value / total) * 100);
-          return `<path d="M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${colors[i % colors.length]}" /><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="800" fill="#0f172a">${pct}%</text>`;
+          return `<path d="M ${pt(rOuter, a0)} A ${rOuter} ${rOuter} 0 ${large} 1 ${pt(rOuter, a1)} L ${pt(rInner, a1)} A ${rInner} ${rInner} 0 ${large} 0 ${pt(rInner, a0)} Z" fill="${colors[i % colors.length]}" stroke="#0b1220" stroke-width="2" /><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="800" fill="#0b1220">${pct}%</text>`;
         }).join('');
       }
+      svg += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="20" font-weight="900" fill="#ffffff">${total}</text><text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="8" font-weight="700" fill="#94a3b8">SORTIE(S)</text>`;
       const legend = entries.map(([label, value], i) => `<div class="pet-info-row"><span><span style="color:${colors[i % colors.length]}">●</span> ${escapeHtml(label)}</span><span class="pet-walk-by">${Math.round((value / total) * 100)}%</span></div>`).join('');
       return `<div class="pet-pie-wrap"><svg viewBox="0 0 160 160" class="pet-pie" role="img" aria-label="Répartition des types de sorties">${svg}</svg><div class="pet-info-list">${legend}</div></div>`;
     }
@@ -8819,7 +8812,20 @@
       if (walksListEl) walksListEl.innerHTML = walksHTML;
       const walksHistoryEl = document.getElementById('pet-walks-history');
       if (walksHistoryEl) {
-        walksHistoryEl.innerHTML = walks.length ? walks.map((w, i) => petWalkFullRow(w, walks.indexOf(w), true)).join('') : '<p class="pet-empty">Aucune sortie notée pour le moment.</p>';
+        const sortedWalks = [...walks].sort((a, b) => new Date(b.at) - new Date(a.at));
+        const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+        const yKey = petLocalDayKey(yesterday);
+        const groups = [];
+        sortedWalks.forEach((w) => {
+          const key = petLocalDayKey(new Date(w.at));
+          let g = groups.find((x) => x.key === key);
+          if (!g) { g = { key, items: [] }; groups.push(g); }
+          g.items.push(w);
+        });
+        walksHistoryEl.innerHTML = groups.length ? groups.map((g) => {
+          const label = g.key === todayKey ? 'Aujourd’hui' : g.key === yKey ? 'Hier' : petFormatDate(g.key);
+          return `<div class="pet-day-header">${label}</div>` + g.items.map((w) => petWalkFullRow(w, walks.indexOf(w), false)).join('');
+        }).join('') : '<p class="pet-empty">Aucune sortie notée pour le moment.</p>';
       }
       const summaryEl = document.getElementById('pet-walks-summary');
       if (summaryEl) {
@@ -8857,15 +8863,28 @@
         const avg = weekWalks.length ? Math.round(weekMin / weekWalks.length) : 0;
         const weekDist = weekWalks.reduce((s, w) => s + (Number(w.distance) || 0), 0);
         const pct = Math.min(100, Math.round((weekMin / 420) * 100));
-        const pace = weekDist > 0 && weekMin > 0 ? (weekDist / (weekMin / 60)).toFixed(1) : null;
-        const stepsDay = weekDist > 0 ? Math.round((weekDist * 1300) / 7) : null;
+        const prevKeys = [];
+        for (let i = 13; i >= 7; i--) { const dt = new Date(); dt.setDate(dt.getDate() - i); prevKeys.push(petLocalDayKey(dt)); }
+        const prevWalks = walks.filter((w) => prevKeys.includes(petLocalDayKey(new Date(w.at))));
+        const prevMin = prevWalks.reduce((s, w) => s + petWalkMinutes(w), 0);
+        const prevDist = prevWalks.reduce((s, w) => s + (Number(w.distance) || 0), 0);
+        const prevAvg = prevWalks.length ? Math.round(prevMin / prevWalks.length) : 0;
+        const prevPace = prevDist > 0 && prevMin > 0 ? prevDist / (prevMin / 60) : null;
+        const pace = weekDist > 0 && weekMin > 0 ? weekDist / (weekMin / 60) : null;
+        const stepsTotal = weekWalks.reduce((s, w) => s + (Number(w.distance) > 0 ? Number(w.distance) * 1300 : petWalkMinutes(w) * 100), 0);
+        const stepsDay = weekWalks.length ? Math.round(stepsTotal / 7) : 0;
+        const delta = (cur, prev) => {
+          if (!prev) return '';
+          const p = Math.round(((cur - prev) / prev) * 100);
+          return `<span class="pet-delta ${p >= 0 ? 'pet-delta-up' : 'pet-delta-down'}">${p >= 0 ? '+' : ''}${p}%</span>`;
+        };
         weekStatsEl.innerHTML = [
           `<div class="pet-row-main"><span>🎯 Objectif : 420 min / semaine</span><span class="pet-walk-by">${pct}%</span></div>`,
           `<div class="pet-progress"><div class="pet-progress-fill" style="width:${pct}%"></div></div>`,
-          `<div class="pet-row-sub">${weekMin} min cumulés • ${weekWalks.length} sortie(s) cette semaine</div>`,
-          petInfoRow('🛣 Distance totale', weekDist > 0 ? `${weekDist.toFixed(1)} km` : '—'),
-          petInfoRow('⏱ Temps moyen / sortie', `${avg} min`),
-          state.petPaceStats ? petInfoRow('🏃 Rythme', pace ? `${pace} km/h${stepsDay ? ` • ~${stepsDay.toLocaleDateString('fr-FR')} pas / jour` : ''}` : '—') : '',
+          `<div class="pet-row-sub">${weekMin} min cumulés ${delta(weekMin, prevMin)} • ${weekWalks.length} sortie(s)</div>`,
+          petInfoRow('🛣 Distance totale', `${weekDist > 0 ? `${weekDist.toFixed(1)} km` : '—'} ${delta(weekDist, prevDist)}`),
+          petInfoRow('⏱ Temps moyen / sortie', `${avg} min ${delta(avg, prevAvg)}`),
+          petInfoRow('🏃 Rythme', `${pace ? `${pace.toFixed(1)} km/h` : '—'}${stepsDay ? ` • ~${stepsDay.toLocaleDateString('fr-FR')} pas / jour` : ''} ${pace && prevPace ? delta(pace, prevPace) : ''}`),
         ].filter(Boolean).join('');
       }
       const sortiesChartEl = document.getElementById('pet-sorties-chart');
@@ -8876,7 +8895,12 @@
         ? Object.entries(typeCounts).map(([type, count]) => petInfoRow(escapeHtml(type), `${count} (${Math.round((count / walks.length) * 100)}%)`)).join('')
         : '<p class="pet-empty">Ajoute une durée et un type lors d\'une sortie pour voir les statistiques.</p>';
       const sortiesTypesEl = document.getElementById('pet-sorties-types');
-      if (sortiesTypesEl) sortiesTypesEl.innerHTML = petPieHTML(typeCounts);
+      if (sortiesTypesEl) {
+        const weekPlaces = {};
+        weekWalks.forEach((w) => { if (w.place) weekPlaces[w.place] = (weekPlaces[w.place] || 0) + 1; });
+        const topPlace = Object.entries(weekPlaces).sort((a, b) => b[1] - a[1])[0];
+        sortiesTypesEl.innerHTML = petPieHTML(typeCounts) + (topPlace ? `<div class="pet-info-row"><span>⭐ Lieu préféré</span><span class="pet-walk-by">${escapeHtml(topPlace[0])} • ${topPlace[1]} visite(s) cette semaine</span></div>` : '');
+      }
       const activityTypesEl = document.getElementById('pet-activity-types');
       if (activityTypesEl) activityTypesEl.innerHTML = petPieHTML(typeCounts);
       const activityChartEl = document.getElementById('pet-activity-chart');
