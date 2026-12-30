@@ -3098,7 +3098,7 @@ button.sk-item { cursor: pointer; }
 .sk-p-frigo { --sk-c: 59, 130, 246; }
 .sk-p-congel { --sk-c: 134, 239, 172; }
 .sk-p-placard { --sk-c: 253, 186, 116; }
-.panel-card.sk-place[class*="sk-p-"] { background: rgba(var(--sk-c), .14); border-color: rgba(var(--sk-c), .55); border-top-width: 5px; }
+.panel-card.sk-place[class*="sk-p-"] { background: linear-gradient(145deg, rgba(var(--sk-c), .30), rgba(15,20,38,.97)); border-color: rgba(var(--sk-c), .55); border-top-width: 5px; }
 /* Liste compacte des produits */
 .tk-list.sk-list { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px; }
 .sk-list > div.sk-row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 10px; border: 1px solid rgba(var(--sk-c), .45); border-left-width: 5px; background: rgba(var(--sk-c), .1); }
