@@ -56,7 +56,13 @@
     .badge-famille { background: var(--color-teal-500); color: #FFFFFF; font-weight: 700; }
 
     html[data-theme="dark"], html[data-theme="dark"] body { background-color: #0C1316; color: #E2E8EA; }
-    html[data-theme="dark"] .card-surface, html[data-theme="dark"] .panel-card { background-color: #111B1E; border-color: rgba(255, 255, 255, 0.08); }
+    html[data-theme="dark"] .card-surface { background-color: #111B1E; border-color: rgba(255, 255, 255, 0.08); }
+    html[data-theme="dark"] .panel-card {
+      background: linear-gradient(145deg, rgba(30,27,50,.92), rgba(15,20,38,.92));
+      border-color: rgba(251,191,36,.35);
+      border-radius: 22px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+    }
     html[data-theme="dark"] .card-soft { background-color: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.07); }
     html[data-theme="dark"] .text-inkMain { color: #ECF5F3; }
     html[data-theme="dark"] .text-inkMuted { color: #98B2B5; }
@@ -3347,6 +3353,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 #note-form { margin-top: auto; }
 
 .object-cover { object-fit: cover; }
+.disabled\:opacity-30:disabled { opacity: .3; }
 .accent-amber-400 { accent-color: #fbbf24; }
 .border-amber-300\/80 { border-color: rgba(252,211,77,.5); }
 

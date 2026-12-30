@@ -8065,9 +8065,23 @@
           </div>`;
         }).join('') + `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2 flex-wrap">
           ${photoPrev('Pom-Pom')}
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-950/80 text-amber-300">🐶 Pom-Pom</span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-950/80 text-amber-300">🐶 ${escapeHtml(petLabel())}</span>
+          <input data-pet-name-input value="${escapeHtml(petLabel())}" maxlength="20" aria-label="Nom de l'animal" class="min-h-[40px] px-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          <button type="button" data-rename-pet class="min-h-[40px] px-2 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Renommer</button>
           ${photoBtn('Pom-Pom')}
         </div>`;
+      }
+      const orderList = document.getElementById('profile-order-list');
+      if (orderList) {
+        const keys = profileOrderKeys();
+        orderList.innerHTML = keys.map((k, i) => {
+          const label = k === 'Pom-Pom' ? petLabel() : profileLabel(k);
+          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2">
+            <span class="text-xs font-bold text-slate-300 flex-1">${i + 1}. ${escapeHtml(label)}</span>
+            <button type="button" data-order-up="${escapeHtml(k)}" ${i === 0 ? 'disabled' : ''} class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer disabled:opacity-30" aria-label="Monter">↑</button>
+            <button type="button" data-order-down="${escapeHtml(k)}" ${i === keys.length - 1 ? 'disabled' : ''} class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer disabled:opacity-30" aria-label="Descendre">↓</button>
+          </div>`;
+        }).join('');
       }
       const list = document.getElementById('profiles-custom');
       if (list) {
@@ -8136,6 +8150,30 @@
       const key = button.dataset.renameProfile;
       const input = document.querySelector(`[data-profile-name-input="${key}"]`);
       renameFixedOwner(key, input?.value);
+    });
+    document.getElementById('profiles-fixed')?.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-rename-pet]')) return;
+      const input = document.querySelector('[data-pet-name-input]');
+      const name = String(input?.value || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (!name) { showToast('Donne un nom à l’animal'); return; }
+      state.petName = name;
+      saveState(); renderHomeFamily(); renderProfilesUI(); renderAll();
+      showToast(`✓ Animal renommé en ${name}`);
+    });
+    function moveProfileOrder(key, dir) {
+      const keys = profileOrderKeys();
+      const i = keys.indexOf(key);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= keys.length) return;
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+      state.profileOrder = keys;
+      saveState(); renderHomeFamily(); renderProfilesUI();
+    }
+    document.getElementById('profile-order-list')?.addEventListener('click', (e) => {
+      const up = e.target.closest('[data-order-up]');
+      const down = e.target.closest('[data-order-down]');
+      if (up) moveProfileOrder(up.dataset.orderUp, -1);
+      else if (down) moveProfileOrder(down.dataset.orderDown, 1);
     });
     document.getElementById('profile-new-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCustomMember(); });
     document.getElementById('profiles-custom')?.addEventListener('click', (e) => {
@@ -8532,6 +8570,15 @@
       scene.setAttribute('data-weather', mood.weather || 'auto');
       scene.setAttribute('data-lights', mood.lights ? 'on' : 'off');
     }
+    function petLabel() {
+      return (state.petName && String(state.petName).trim()) || 'Pom-Pom';
+    }
+    function profileOrderKeys() {
+      const all = ['Maman', 'Papa', 'Pom-Pom', 'Hugo'].concat(customNames());
+      const saved = Array.isArray(state.profileOrder) ? state.profileOrder : [];
+      const ordered = saved.filter((k) => all.includes(k));
+      return ordered.concat(all.filter((k) => !ordered.includes(k)));
+    }
     function renderHomeFamily() {
       const container = document.getElementById('home-family-avatars');
       if (!container) return;
@@ -8539,9 +8586,11 @@
       const profiles = [
         { key: 'Maman', label: profileLabel('Maman'), photo: '1030 50 110 110', icon: '👩' },
         { key: 'Papa', label: profileLabel('Papa'), photo: '', icon: '👨' },
-        { key: 'Pom-Pom', label: 'Pom-Pom', photo: '1290 50 110 110', icon: '🐶' },
+        { key: 'Pom-Pom', label: petLabel(), photo: '1290 50 110 110', icon: '🐶' },
         { key: 'Hugo', label: profileLabel('Hugo'), photo: '1160 50 110 110', icon: '🧒' },
       ].concat(customMembers().map((m) => ({ key: m.name, label: m.name, photo: '', icon: '👤', color: m.color, custom: true })));
+      const order = profileOrderKeys();
+      profiles.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
       container.innerHTML = profiles.map((profile) => {
         const photoUrl = uploaded[profile.key];
         const visual = photoUrl
@@ -8563,7 +8612,7 @@
       const modal = document.getElementById('profile-universe-modal');
       if (!modal) return;
       const dog = key === 'Pom-Pom';
-      const label = dog ? 'Pom-Pom' : profileLabel(key);
+      const label = dog ? petLabel() : profileLabel(key);
       const icon = dog ? '🐶' : key === 'Maman' ? '👩' : '👨';
       const iso = todayISO();
       const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter((task) => getEffectiveTaskOwner(task, iso) === key);
@@ -8571,9 +8620,9 @@
       const events = (Array.isArray(state.agenda) ? state.agenda : []).filter((event) => event.who === key && matchesAgendaOnDate(event, iso)).length;
       document.getElementById('profile-universe-icon').textContent = icon;
       document.getElementById('profile-universe-title').textContent = `Espace ${label}`;
-      document.getElementById('profile-universe-subtitle').textContent = dog ? 'Le coin de Pom-Pom' : `Le coin de ${label}`;
+      document.getElementById('profile-universe-subtitle').textContent = dog ? `Le coin de ${petLabel()}` : `Le coin de ${label}`;
       document.getElementById('profile-universe-description').textContent = dog
-        ? 'Retrouve les balades de Pom-Pom et ses moments de calme à la maison.'
+        ? `Retrouve les balades de ${petLabel()} et ses moments de calme à la maison.`
         : `Retrouve les tâches et les rendez-vous de ${label} au même endroit.`;
       const secondValue = dog ? (state.dog?.lastWalkAt ? '✓' : '—') : String(events);
       const secondLabel = dog ? 'Dernière balade notée' : 'Rendez-vous aujourd’hui';
