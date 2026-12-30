@@ -3300,6 +3300,7 @@ body:not(.home-active) .home-header-actions { display: none; }
 body.home-active #app-shell { max-width: 1500px; }
 #tab-home { display: grid; grid-template-columns: minmax(0,5fr) minmax(0,4fr) minmax(0,3fr); gap: 14px; align-items: stretch; }
 #tab-home > * { min-width: 0; }
+#tab-home > div { overflow: hidden; }
 
 /* Cartes : arrondies, liseré doré, fond semi-transparent */
 #tab-home .panel-card {
@@ -3344,8 +3345,8 @@ body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18
 
 /* Classes de cartes home */
 body.home-active.kiosk #app-shell,
-body.home-active.kiosk #tab-home { overflow: visible; }
-#tab-home .panel-card.home-tasks-card { z-index: 2; overflow: visible; }
+body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
+#tab-home .panel-card.home-tasks-card { z-index: 2; overflow-x: clip; overflow-y: visible; }
 .home-mascot {
   position: absolute;
   top: -210px;
