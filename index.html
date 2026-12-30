@@ -161,15 +161,22 @@
         </div>
         <div class="pet-universe-grid">
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
+            <h4 class="pet-panel-title">ACTIVITÉ &amp; DOCUMENTS</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🐾 Sorties &amp; Balades</div>
-              <div id="pet-walks-summary" class="pet-walks-summary"></div>
-              <div class="pet-walk-form">
-                <select id="pet-walker" class="pet-select" aria-label="Qui promène l'animal ?"></select>
-                <button id="pet-walk-add" type="button" class="pet-action-btn">＋ Noter une sortie</button>
-              </div>
-              <div id="pet-walks-list" class="pet-walks-list custom-scroll"></div>
+              <div class="pet-subcard-title">🆔 Documents &amp; Rappels</div>
+              <div id="pet-accueil-docs" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Dernières activités</div>
+              <div id="pet-activities-list" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⭐ Jalons &amp; Événements clés</div>
+              <div id="pet-milestones" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📝 Notes &amp; Observations</div>
+              <textarea id="pet-observations" class="pet-textarea" rows="4" placeholder="Forme, énergie, comportement..."></textarea>
             </div>
           </section>
           <section class="panel-card pet-panel">
@@ -188,22 +195,15 @@
             </div>
           </section>
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ACTIVITÉ &amp; DOCUMENTS</h4>
+            <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🆔 Documents &amp; Rappels</div>
-              <div id="pet-accueil-docs" class="pet-info-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">🐾 Dernières activités</div>
-              <div id="pet-activities-list" class="pet-walks-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">⭐ Jalons &amp; Événements clés</div>
-              <div id="pet-milestones" class="pet-walks-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">📝 Notes &amp; Observations</div>
-              <textarea id="pet-observations" class="pet-textarea" rows="4" placeholder="Forme, énergie, comportement..."></textarea>
+              <div class="pet-subcard-title">🐾 Sorties &amp; Balades</div>
+              <div id="pet-walks-summary" class="pet-walks-summary"></div>
+              <div class="pet-walk-form">
+                <select id="pet-walker" class="pet-select" aria-label="Qui promène l'animal ?"></select>
+                <button id="pet-walk-add" type="button" class="pet-action-btn">＋ Noter une sortie</button>
+              </div>
+              <div id="pet-walks-list" class="pet-walks-list custom-scroll"></div>
             </div>
           </section>
         </div>
