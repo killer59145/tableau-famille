@@ -144,83 +144,361 @@
         </div>
       </div>
 
-      <div class="pet-title-zone">
-        <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
-        <div class="panel-card pet-title-card">
-          <div class="pet-title-row">
-            <h3 class="font-display pet-title">🐾 TABLEAU DE BORD DE <span id="pet-page-title">POM POM</span> 🐾</h3>
-            <div class="pet-actions">
-              <button id="pet-btn-walk" type="button" class="pet-action-btn">＋ Sortie</button>
-              <button type="button" class="pet-action-btn" data-pet-soon="Repas">＋ Repas</button>
-              <button type="button" class="pet-action-btn" data-pet-soon="Soin / Médoc">＋ Soin / Médoc</button>
-              <button type="button" class="pet-action-btn" data-pet-soon="Pesée">＋ Pesée</button>
-              <button type="button" class="pet-action-btn" data-pet-soon="Véto">＋ Véto</button>
+      <div id="pet-view-accueil" class="pet-view">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🐾 TABLEAU DE BORD DE <span id="pet-page-title" class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button id="pet-btn-walk" type="button" class="pet-action-btn">＋ Sortie</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="repas">＋ Repas</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Soin / Médoc</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="suivi">＋ Pesée</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Véto</button>
+              </div>
             </div>
           </div>
         </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Sorties &amp; Balades</div>
+              <div id="pet-walks-summary" class="pet-walks-summary"></div>
+              <div class="pet-walk-form">
+                <select id="pet-walker" class="pet-select" aria-label="Qui promène l'animal ?"></select>
+                <button id="pet-walk-add" type="button" class="pet-action-btn">＋ Noter une sortie</button>
+              </div>
+              <div id="pet-walks-list" class="pet-walks-list custom-scroll"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">SANTÉ &amp; VÉTÉRINAIRE</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🏥 En un coup d'œil</div>
+              <div id="pet-accueil-sante" class="pet-info-list"></div>
+              <button type="button" class="pet-action-btn" data-pet-goto="sante">Ouvrir le dossier vétérinaire →</button>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ACTIVITÉ &amp; DOCUMENTS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🆔 Documents &amp; Rappels</div>
+              <div id="pet-accueil-docs" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Dernières activités</div>
+              <div id="pet-activities-list" class="pet-walks-list"></div>
+            </div>
+          </section>
+        </div>
       </div>
 
-      <div class="pet-universe-grid">
-        <section class="panel-card pet-panel">
-          <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
-          <div class="pet-subcard">
-            <div class="pet-subcard-title">🐾 Sorties &amp; Balades</div>
-            <div id="pet-walks-summary" class="pet-walks-summary"></div>
-            <div class="pet-walk-form">
-              <select id="pet-walker" class="pet-select" aria-label="Qui promène l'animal ?"></select>
-              <button id="pet-walk-add" type="button" class="pet-action-btn">＋ Noter une sortie</button>
+      <div id="pet-view-sorties" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🐾 SORTIES DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-walk-form-new">＋ Nouvelle Sortie</button>
+                <button type="button" class="pet-action-btn" data-pet-soon="Lancer Chrono">＋ Lancer Chrono</button>
+                <button type="button" class="pet-action-btn" data-pet-soon="Ajouter Parcours">＋ Ajouter Parcours</button>
+                <button type="button" class="pet-action-btn" data-pet-soon="Lieux favoris">＋ Lieux favoris</button>
+              </div>
             </div>
-            <div id="pet-walks-list" class="pet-walks-list custom-scroll"></div>
           </div>
-        </section>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">SUIVI DU JOUR</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Sorties du jour</div>
+              <div id="pet-sorties-today-summary" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-sorties-today-bar" class="pet-progress-fill"></div></div>
+              <div id="pet-sorties-today-list" class="pet-walks-list"></div>
+              <div id="pet-walk-form-new" class="pet-form-grid">
+                <select id="pet-walk-who" class="pet-select" aria-label="Qui promène ?"></select>
+                <input id="pet-walk-duration" type="number" min="1" max="180" value="30" class="pet-input" aria-label="Durée en minutes" />
+                <select id="pet-walk-type" class="pet-select" aria-label="Type de sortie">
+                  <option>Quartier &amp; Laisse</option>
+                  <option>Parc &amp; Nature</option>
+                  <option>Forêt &amp; Randonnée</option>
+                </select>
+                <button id="pet-walk-add-full" type="button" class="pet-action-btn">＋ Noter la sortie</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📊 Statistiques Hebdomadaires</div>
+              <div id="pet-sorties-week-stats" class="pet-info-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTOGRAMME &amp; ANALYSE</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📅 Durée des balades (7 derniers jours)</div>
+              <div id="pet-sorties-chart" class="pet-chart"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🗺 Types de sorties</div>
+              <div id="pet-sorties-types" class="pet-info-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTORIQUE &amp; JOURNAL</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Historique récent des balades</div>
+              <div id="pet-walks-history" class="pet-walks-list custom-scroll"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📝 Notes &amp; Observations</div>
+              <textarea id="pet-walk-notes" class="pet-textarea" rows="4" placeholder="Comportement, besoins, observations..."></textarea>
+            </div>
+          </section>
+        </div>
+      </div>
 
-        <section class="panel-card pet-panel">
-          <h4 class="pet-panel-title">SANTÉ &amp; VÉTÉRINAIRE</h4>
-          <div class="pet-subcard">
-            <div class="pet-subcard-title">🏥 Dossier vétérinaire</div>
-            <div class="pet-field-grid">
-              <div class="pet-field">
-                <label for="pet-antipuce-last" class="pet-label">Anti-puce : dernière prise</label>
-                <input id="pet-antipuce-last" type="date" class="pet-input" />
+      <div id="pet-view-repas" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🍖 REPAS &amp; EAU DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-meal-form">＋ Servir Repas</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-kibble-form">＋ Peser Croquettes</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-water-form">＋ Remplir Eau</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-treat-form">＋ Friandise</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-kibble-form">＋ Suivi Stock</button>
               </div>
-              <div class="pet-field">
-                <label for="pet-antipuce-next" class="pet-label">Anti-puce : prochaine prise</label>
-                <input id="pet-antipuce-next" type="date" class="pet-input" />
-              </div>
-            </div>
-            <div class="pet-field">
-              <label for="pet-next-vaccin" class="pet-label">Prochain vaccin</label>
-              <input id="pet-next-vaccin" type="date" class="pet-input" />
             </div>
           </div>
-          <div class="pet-subcard">
-            <div class="pet-subcard-title">💉 Historique des vaccins</div>
-            <div id="pet-vaccins-list" class="pet-vaccins-list"></div>
-            <div class="pet-vaccin-form">
-              <input id="pet-vaccin-name" type="text" maxlength="60" placeholder="Vaccin (ex. Rage)" class="pet-input" />
-              <input id="pet-vaccin-date" type="date" class="pet-input" />
-              <button id="pet-vaccin-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ROUTINE DU JOUR &amp; HYDRATATION</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🍽 Repas du Jour</div>
+              <div id="pet-meals-today" class="pet-walks-list"></div>
+              <div id="pet-meal-form" class="pet-form-grid">
+                <select id="pet-meal-moment" class="pet-select" aria-label="Moment du repas">
+                  <option>Matin</option><option>Soir</option>
+                </select>
+                <select id="pet-meal-who" class="pet-select" aria-label="Qui sert le repas ?"></select>
+                <button id="pet-meal-add" type="button" class="pet-action-btn">Servir ✓</button>
+              </div>
             </div>
-          </div>
-        </section>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🦴 Friandises / Snacks</div>
+              <div id="pet-treats-today" class="pet-walks-list"></div>
+              <div id="pet-treat-form" class="pet-form-grid">
+                <select id="pet-treat-who" class="pet-select" aria-label="Qui donne la friandise ?"></select>
+                <button id="pet-treat-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">💧 Hydratation (Eau)</div>
+              <div id="pet-water-today" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-water-bar" class="pet-progress-fill pet-progress-fill-blue"></div></div>
+              <div id="pet-water-form" class="pet-form-grid">
+                <input id="pet-water-liters" type="number" min="0.05" max="3" step="0.05" value="0.5" class="pet-input" aria-label="Litres d'eau" />
+                <select id="pet-water-who" class="pet-select" aria-label="Qui remplit l'eau ?"></select>
+                <button id="pet-water-add" type="button" class="pet-action-btn">Remplir</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PORTIONS &amp; STOCK DE CROQUETTES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚖ Ration Quotidienne Recommandée</div>
+              <div id="pet-ration" class="pet-walks-summary"></div>
+              <div id="pet-ration-form" class="pet-form-grid">
+                <input id="pet-ration-grams" type="number" min="50" max="2000" step="50" class="pet-input" aria-label="Ration en grammes" />
+                <button id="pet-ration-save" type="button" class="pet-action-btn">Enregistrer</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🥣 État du Stock de Croquettes</div>
+              <div id="pet-kibble-stock" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-kibble-bar" class="pet-progress-fill pet-progress-fill-amber"></div></div>
+              <div id="pet-kibble-form" class="pet-form-grid">
+                <input id="pet-kibble-grams" type="number" min="0" max="20000" step="100" class="pet-input" aria-label="Stock en grammes" />
+                <button id="pet-kibble-save" type="button" class="pet-action-btn">Mettre à jour</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTORIQUE RÉCENT &amp; NOTES DE DIÈTE</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🕐 Historique des Repas (Dernières 24h)</div>
+              <div id="pet-meals-history" class="pet-walks-list custom-scroll"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🤢 Notes de Digestion &amp; Appétit</div>
+              <textarea id="pet-diet-notes" class="pet-textarea" rows="4" placeholder="Appétit, digestion, rappels..."></textarea>
+            </div>
+          </section>
+        </div>
+      </div>
 
-        <section class="panel-card pet-panel">
-          <h4 class="pet-panel-title">ACTIVITÉ &amp; DOCUMENTS</h4>
-          <div class="pet-subcard">
-            <div class="pet-subcard-title">🆔 Documents &amp; Rappels</div>
-            <div class="pet-field">
-              <label for="pet-id-number" class="pet-label">Numéro d'identification (puce, IDENTIF...)</label>
-              <div class="pet-id-form">
-                <input id="pet-id-number" type="text" maxlength="60" placeholder="N° de puce, identifiant..." class="pet-input" />
-                <button id="pet-id-save" type="button" class="pet-action-btn">Enregistrer</button>
+      <div id="pet-view-sante" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🏥 SANTÉ &amp; VÉTÉRINAIRE DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-rdv-form">＋ Nouveau RDV</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-treatment-form">＋ Traitement</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-prevention">＋ Vermifuge</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="suivi">＋ Poids</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-doc-form">＋ Document</button>
               </div>
             </div>
           </div>
-          <div class="pet-subcard">
-            <div class="pet-subcard-title">🐾 Dernières activités</div>
-            <div id="pet-activities-list" class="pet-walks-list"></div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PROCHAIN RDV &amp; TRAITEMENTS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📅 Prochain Rendez-vous</div>
+              <div id="pet-rdv" class="pet-info-list"></div>
+              <div id="pet-rdv-form" class="pet-form-grid">
+                <input id="pet-rdv-at" type="date" class="pet-input" aria-label="Date du RDV" />
+                <input id="pet-rdv-title" type="text" maxlength="80" placeholder="Motif / titre" class="pet-input" />
+                <input id="pet-rdv-clinic" type="text" maxlength="80" placeholder="Clinique / vétérinaire" class="pet-input" />
+                <button id="pet-rdv-save" type="button" class="pet-action-btn">Enregistrer</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">💊 Traitements Actuels</div>
+              <div id="pet-treatments" class="pet-walks-list"></div>
+              <div id="pet-treatment-form" class="pet-form-grid">
+                <input id="pet-treatment-name" type="text" maxlength="60" placeholder="Traitement (ex. Vermifuge)" class="pet-input" />
+                <input id="pet-treatment-detail" type="text" maxlength="80" placeholder="Détail (2×/jour, matin...)" class="pet-input" />
+                <button id="pet-treatment-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PRÉVENTION &amp; VACCINS</h4>
+            <div id="pet-prevention" class="pet-subcard">
+              <div class="pet-subcard-title">🛡 Antiparasitaires</div>
+              <div class="pet-field-grid">
+                <div class="pet-field">
+                  <label for="pet-antipuce-last" class="pet-label">Anti-puce : dernière prise</label>
+                  <input id="pet-antipuce-last" type="date" class="pet-input" />
+                </div>
+                <div class="pet-field">
+                  <label for="pet-antipuce-next" class="pet-label">Anti-puce : prochaine prise</label>
+                  <input id="pet-antipuce-next" type="date" class="pet-input" />
+                </div>
+              </div>
+              <div class="pet-field">
+                <label for="pet-vermifuge-next" class="pet-label">Vermifuge : prochaine prise</label>
+                <input id="pet-vermifuge-next" type="date" class="pet-input" />
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">💉 Calendrier des Vaccins</div>
+              <div class="pet-field">
+                <label for="pet-next-vaccin" class="pet-label">Prochain vaccin</label>
+                <input id="pet-next-vaccin" type="date" class="pet-input" />
+              </div>
+              <div id="pet-vaccins-list" class="pet-vaccins-list"></div>
+              <div class="pet-vaccin-form">
+                <input id="pet-vaccin-name" type="text" maxlength="60" placeholder="Vaccin (ex. Rage)" class="pet-input" />
+                <input id="pet-vaccin-date" type="date" class="pet-input" />
+                <button id="pet-vaccin-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTORIQUE &amp; ORDONNANCES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🩺 Dernières Consultations</div>
+              <div id="pet-consultations" class="pet-walks-list"></div>
+              <div id="pet-consultation-form" class="pet-form-grid">
+                <input id="pet-consultation-at" type="date" class="pet-input" aria-label="Date de consultation" />
+                <input id="pet-consultation-motif" type="text" maxlength="80" placeholder="Motif de consultation" class="pet-input" />
+                <button id="pet-consultation-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📄 Ordonnances &amp; Documents</div>
+              <div id="pet-docs" class="pet-walks-list"></div>
+              <div id="pet-doc-form" class="pet-form-grid">
+                <input id="pet-doc-name" type="text" maxlength="80" placeholder="Document (ex. Ordonnance vaccins)" class="pet-input" />
+                <button id="pet-doc-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+              </div>
+              <div class="pet-field">
+                <label for="pet-id-number" class="pet-label">Numéro d'identification (puce)</label>
+                <div class="pet-id-form">
+                  <input id="pet-id-number" type="text" maxlength="60" placeholder="N° de puce, identifiant..." class="pet-input" />
+                  <button id="pet-id-save" type="button" class="pet-action-btn">Enregistrer</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-suivi" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">📈 SUIVI &amp; TENDANCES DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-goto="sorties">＋ Sortie</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="repas">＋ Repas</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Soin / Médoc</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-weight-form">＋ Pesée</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Véto</button>
+              </div>
+            </div>
           </div>
-        </section>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ÉVOLUTION DU POIDS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚖ Courbe de poids</div>
+              <div id="pet-weight-current" class="pet-walks-summary"></div>
+              <div id="pet-weight-chart"></div>
+              <div id="pet-weights" class="pet-walks-list"></div>
+              <div id="pet-weight-form" class="pet-form-grid">
+                <input id="pet-weight-kg" type="number" min="1" max="100" step="0.1" class="pet-input" aria-label="Poids en kg" />
+                <select id="pet-weight-who" class="pet-select" aria-label="Qui a pesé ?"></select>
+                <button id="pet-weight-add" type="button" class="pet-action-btn">＋ Enregistrer une pesée</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ACTIVITÉ &amp; EXERCICE</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🔥 Activité hebdomadaire (Minutes de marche)</div>
+              <div id="pet-activity-summary" class="pet-walks-summary"></div>
+              <div id="pet-activity-chart" class="pet-chart"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🗺 Types de balades</div>
+              <div id="pet-activity-types" class="pet-info-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">JOURNAL D'OBSERVATIONS &amp; JALONS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⭐ Jalons &amp; Événements clés</div>
+              <div id="pet-milestones" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📝 Notes &amp; Observations récentes</div>
+              <textarea id="pet-observations" class="pet-textarea" rows="4" placeholder="Forme, énergie, comportement..."></textarea>
+            </div>
+          </section>
+        </div>
       </div>
 
       <nav class="pet-bottomnav" aria-label="Navigation univers animal">
@@ -229,7 +507,7 @@
         <button type="button" class="pet-nav-btn" data-pet-nav="repas">🍖 Repas</button>
         <button type="button" class="pet-nav-btn" data-pet-nav="sante">🏥 Santé &amp; Veto</button>
         <button type="button" class="pet-nav-btn" data-pet-nav="suivi">📈 Suivi</button>
-        <button type="button" class="pet-nav-btn" data-pet-nav="docs">📄 Documents</button>
+        <button type="button" class="pet-nav-btn" data-pet-nav="documents">📄 Documents</button>
         <button type="button" class="pet-nav-btn" data-pet-nav="reglages">⚙ Réglages</button>
       </nav>
     </div>
