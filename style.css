@@ -3331,9 +3331,10 @@ body.home-active.kiosk #app-shell,
 body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 #tab-home .panel-card.home-tasks-card { z-index: 2; overflow-x: clip; overflow-y: visible; justify-content: flex-start; }
 #tab-home .home-tasks-card > div:last-child { margin-top: auto; }
+.border-amber-400\/25 { border-color: rgba(251,191,36,.25); }
 .home-mascot {
   position: absolute;
-  top: -196px;
+  top: -190px;
   left: 63%;
   transform: translateX(-50%);
   width: 215px;
@@ -3370,7 +3371,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-mascot { width: 145px; top: -132px; left: 60%; }
+  .home-mascot { width: 145px; top: -128px; left: 60%; }
   .home-header { display: flex; flex-direction: column; gap: 10px; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
   .home-profile-label { display: none; }
