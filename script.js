@@ -8983,7 +8983,7 @@
           ...meals.map((m) => ({ at: m.at, icon: m.kind === 'eau' ? '💧' : m.kind === 'friandise' ? '🦴' : '🍽', text: `${m.kind === 'eau' ? `Eau ${m.liters || ''} L` : m.kind === 'friandise' ? 'Friandise' : `Repas ${m.moment || ''}`} par ${m.by || '?'}` })),
           ...weights.map((w) => ({ at: w.at, icon: '⚖', text: `Pesée ${w.kg} kg par ${w.by || '?'}` })),
           ...treatments.filter((t) => t.lastDoneAt).map((t) => ({ at: t.lastDoneAt, icon: '💊', text: `${t.name} donné par ${t.lastBy || '?'}` })),
-        ].filter((a) => a.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 5);
+        ].filter((a) => a.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
         accueilActsEl.innerHTML = activities.length
           ? activities.map((a) => {
             const time = new Date(a.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -9101,9 +9101,8 @@
           const minKg = Number(d.weightIdealMin) || null;
           const maxKg = Number(d.weightIdealMax) || null;
           const inZone = (minKg === null || latest.kg >= minKg) && (maxKg === null || latest.kg <= maxKg);
-          const zoneTxt = minKg !== null && maxKg !== null ? ` • Zone idéale ${minKg}–${maxKg} kg` : '';
           const badge = minKg !== null && maxKg !== null ? ` <span class="pet-badge ${inZone ? 'pet-badge-green' : 'pet-badge-amber'}">${inZone ? 'Dans la zone ✓' : 'Hors zone'}</span>` : '';
-          weightCurrentEl.innerHTML = `Poids actuel : <strong>${latest.kg} kg</strong>${zoneTxt}${badge}`;
+          weightCurrentEl.innerHTML = `Poids actuel : <strong>${latest.kg} kg</strong>${badge}`;
         }
       }
       const weightChartEl = document.getElementById('pet-weight-chart');
