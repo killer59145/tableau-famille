@@ -3569,6 +3569,17 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-row-sub { font-size: 11px; color: #94a3b8; font-weight: 400; }
 .pet-doc-open { background: none; border: none; padding: 0; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; text-align: left; }
 .pet-doc-open:hover { color: #5eead4; text-decoration: underline; }
+.pet-settings-tools { flex-shrink: 0; color: #cbd5e1; font-size: 13px; }
+.pet-settings-tools summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 800; color: #e2e8f0; }
+.pet-settings-tools .pet-subcard { margin-top: 8px; }
+.pet-profile-head { display: flex; align-items: center; gap: 10px; }
+.pet-profile-photo { width: 64px; height: 64px; flex-shrink: 0; object-fit: contain; border-radius: 14px; background: rgba(255,255,255,.06); }
+.pet-profile-name { font-size: 16px; font-weight: 800; color: #fff; }
+.pet-switch { position: relative; width: 46px; height: 28px; flex-shrink: 0; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.08); cursor: pointer; }
+.pet-switch span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #94a3b8; transition: left .2s ease, background .2s ease; }
+.pet-switch-on { background: rgba(52,211,153,.28); border-color: rgba(52,211,153,.55); }
+.pet-switch-on span { left: 21px; background: #6ee7b7; }
+.pet-info-row .pet-select { min-width: 130px; min-height: 32px; padding: 4px 6px; font-size: 11px; }
 
 .pet-pie { width: 150px; height: 150px; display: block; margin: 0 auto; }
 .pet-pie-wrap { display: flex; flex-direction: column; gap: 8px; }
@@ -3661,6 +3672,11 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   .pet-doc-tile { min-height: 60px; padding: 8px 4px; font-size: 13px; }
   .pet-doc-tile-icon { font-size: 22px; }
   .pet-label { font-size: 12px; }
+  #pet-view-documents .pet-walks-list, #pet-view-reglages .pet-walks-list { max-height: none; min-height: 0; }
+  #pet-view-documents .pet-panel > .pet-subcard:last-child,
+  #pet-view-reglages .pet-panel > .pet-subcard:last-child { flex: 1 1 0; }
+  .pet-profile-name { font-size: 17px; }
+  .pet-settings-tools summary { font-size: 13px; }
   .pet-col-chart .pet-chart { min-height: 140px; }
   .pet-col-hist { min-height: 0; }
   .pet-col-hist #pet-walks-history { min-height: 0; overflow-y: auto; }

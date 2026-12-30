@@ -409,31 +409,132 @@
         </div>
       </div>
 
+      <div id="pet-view-documents" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">📄 DOCUMENTS &amp; ARCHIVES DE <span class="pet-name">POM POM</span></h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Autres">＋ Ajouter</button>
+                <button type="button" class="pet-action-btn" data-pet-scan>＋ Scanner</button>
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Factures">＋ Facture</button>
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Ordonnances">＋ Ordonnance</button>
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Analyses">＋ Photo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <input id="pet-doc-scan-input" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Scanner un document" />
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">CARNET DE SANTÉ &amp; IDENTITÉ</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🛂 Papiers Officiels &amp; Identité <button type="button" class="pet-mini-btn" data-pet-doc-new="Identité" aria-label="Ajouter un document d’identité">＋</button></div>
+              <div id="pet-archive-identity" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">💉 Certificats de Vaccination</div>
+              <div id="pet-archive-vaccins" class="pet-walks-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-doc-new="Vaccins">＋ Scanner nouveau vaccin</button>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="vaccin">＋ Ajouter un vaccin</button>
+            </div>
+            <div id="pet-archive-others-card" class="pet-subcard hidden">
+              <div class="pet-subcard-title pet-subcard-title-row">📎 Autres documents <button type="button" class="pet-mini-btn" data-pet-doc-new="Autres" aria-label="Ajouter un document">＋</button></div>
+              <div id="pet-archive-others" class="pet-walks-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ASSURANCE &amp; FACTURES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🛡 Assurance Santé Animale <button type="button" class="pet-mini-btn" data-pet-action="assurance" aria-label="Modifier l’assurance">✎</button></div>
+              <div id="pet-archive-insurance" class="pet-info-list"></div>
+              <div id="pet-archive-insurance-docs" class="pet-walks-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-doc-new="Assurance">＋ Ajouter une attestation</button>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="assurance">Déclarer un sinistre / soins</button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🧾 Dernières Factures Clinique <button type="button" class="pet-mini-btn" data-pet-doc-new="Factures" aria-label="Ajouter une facture">＋</button></div>
+              <div id="pet-archive-invoices" class="pet-walks-list"></div>
+              <div id="pet-archive-invoice-total" class="pet-walks-summary"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ORDONNANCES &amp; ANALYSES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">📄 Ordonnances Médicales <button type="button" class="pet-mini-btn" data-pet-doc-new="Ordonnances" aria-label="Ajouter une ordonnance">＋</button></div>
+              <div id="pet-archive-prescriptions" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🔬 Analyses &amp; Imagerie <button type="button" class="pet-mini-btn" data-pet-doc-new="Analyses" aria-label="Ajouter une analyse">＋</button></div>
+              <div id="pet-archive-analyses" class="pet-walks-list"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
       <div id="pet-view-reglages" class="pet-view hidden">
         <div class="pet-title-zone">
           <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
           <div class="panel-card pet-title-card">
             <div class="pet-title-row">
-              <h3 class="font-display pet-title">⚙ RÉGLAGES DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <h3 class="font-display pet-title">⚙ RÉGLAGES &amp; CONFIGURATION DE <span class="pet-name">POM POM</span></h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-action="profil">Modifier Profil</button>
+                <button type="button" class="pet-action-btn" data-pet-action="clinique">Clinique</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-notifications-card">Notifications</button>
+                <button id="pet-settings-export" type="button" class="pet-action-btn">Exporter</button>
+              </div>
             </div>
           </div>
         </div>
         <div class="pet-universe-grid">
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">PRÉFÉRENCES</h4>
+            <h4 class="pet-panel-title">PROFIL DE POM POM</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">⚖ Zone idéale de poids</div>
-              <div class="pet-form-grid">
-                <input id="pet-ideal-min" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Min (kg)" aria-label="Poids idéal minimum" />
-                <input id="pet-ideal-max" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Max (kg)" aria-label="Poids idéal maximum" />
-                <button id="pet-ideal-save" type="button" class="pet-action-btn">Enregistrer</button>
-              </div>
-              <p class="pet-row-sub">La courbe de poids se colore en vert quand le poids est dans cette zone, en orange sinon.</p>
+              <div class="pet-subcard-title">🐾 Profil de l’Animal</div>
+              <div id="pet-settings-profile" class="pet-info-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="profil">Modifier la fiche de Pom Pom</button>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🧪 Données de test</div>
-              <button id="pet-demo-data" type="button" class="pet-action-btn pet-btn-block">Charger des pesées de démonstration</button>
-              <p class="pet-row-sub">Remplace les pesées par un exemple pour visualiser la courbe et ses couleurs.</p>
+              <div class="pet-subcard-title">🥣 Alimentation &amp; Objectifs</div>
+              <div id="pet-settings-diet" class="pet-info-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-goto="repas">Modifier l’alimentation</button>
+            </div>
+            <details class="pet-settings-tools">
+              <summary>Suivi &amp; outils</summary>
+              <div class="pet-subcard">
+                <div class="pet-subcard-title">⚖ Zone idéale de poids</div>
+                <div class="pet-form-grid">
+                  <input id="pet-ideal-min" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Min (kg)" aria-label="Poids idéal minimum" />
+                  <input id="pet-ideal-max" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Max (kg)" aria-label="Poids idéal maximum" />
+                  <button id="pet-ideal-save" type="button" class="pet-action-btn">Enregistrer</button>
+                </div>
+                <button id="pet-demo-data" type="button" class="pet-action-btn pet-btn-block">Charger des pesées de démonstration</button>
+              </div>
+            </details>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">CLINIQUE &amp; VÉTÉRENTAIRE RÉFÉRENT</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🏥 Coordonnées vétérinaires <button type="button" class="pet-mini-btn" data-pet-action="clinique" aria-label="Modifier la clinique">✎</button></div>
+              <div id="pet-settings-clinic" class="pet-info-list"></div>
+              <div id="pet-settings-clinic-actions" class="pet-form-grid"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">NOTIFICATIONS, UNITÉS &amp; SYNC</h4>
+            <div id="pet-notifications-card" class="pet-subcard">
+              <div class="pet-subcard-title">🔔 Notifications &amp; Alertes</div>
+              <div id="pet-settings-notifications" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚙ Unités &amp; Préférences</div>
+              <div class="pet-info-list">
+                <div class="pet-info-row"><span>Unités</span><select id="pet-units" class="pet-select" aria-label="Unités"><option value="metric">Métrique (kg, g, km, °C)</option><option value="imperial">Impérial (lb, oz, mi, °F)</option></select></div>
+                <div class="pet-info-row"><span>Langue</span><select id="pet-language" class="pet-select" aria-label="Langue"><option value="fr">Français (FR)</option><option value="en">Anglais (EN)</option></select></div>
+                <div class="pet-info-row"><span>Thème</span><select id="pet-theme" class="pet-select" aria-label="Thème de l’univers"><option value="dark">Sombre</option><option value="light">Clair</option><option value="auto">Auto</option></select></div>
+              </div>
             </div>
           </section>
         </div>

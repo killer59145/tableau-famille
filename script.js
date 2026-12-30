@@ -871,7 +871,7 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [] },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [], profileBreed: '', profileSex: '', profileBirthDate: '', profileWeightTarget: '', profileSigns: '', clinicName: '', clinicPractitioner: '', clinicPhone: '', clinicEmergency: '', clinicAddress: '', insurance: { provider: '', contract: '', coverage: '', active: true }, notifications: { meals: true, walks: true, care: true, stock: true, sms: false }, units: 'metric', language: 'fr' },
       customMembers: [],
       profileNames: {},
       lastTaskDate: todayISO(),
@@ -8634,7 +8634,7 @@
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
     }
     // ---------- Univers animal : navigation entre les pages ----------
-    const PET_VIEWS = { accueil: 'pet-view-accueil', sorties: 'pet-view-sorties', repas: 'pet-view-repas', sante: 'pet-view-sante', reglages: 'pet-view-reglages' };
+    const PET_VIEWS = { accueil: 'pet-view-accueil', sorties: 'pet-view-sorties', repas: 'pet-view-repas', sante: 'pet-view-sante', documents: 'pet-view-documents', reglages: 'pet-view-reglages' };
     function showPetView(name) {
       const target = PET_VIEWS[name];
       if (!target) { showToast('Page à venir dans une prochaine version'); return; }
@@ -8871,6 +8871,99 @@
       const labels = points.map((p) => `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="#94a3b8">${p.month}</text>`).join('');
       return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${defs}${gridLines}${zoneRect}${zoneLabel}${area}${line}${dots}${labels}</svg>`;
     }
+    const PET_DOC_CATEGORIES = ['Identité', 'Vaccins', 'Assurance', 'Factures', 'Ordonnances', 'Analyses', 'Autres'];
+    function petDocCategory(doc) {
+      return PET_DOC_CATEGORIES.includes(doc?.category) ? doc.category : 'Autres';
+    }
+    function petMoney(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toFixed(2) : '0.00';
+    }
+    function petArchiveDocsHTML(docs, category, emptyText = 'Aucun document enregistré.') {
+      const rows = docs.map((doc, index) => ({ doc, index })).filter(({ doc }) => petDocCategory(doc) === category);
+      if (!rows.length) return emptyText ? `<p class="pet-empty">${escapeHtml(emptyText)}</p>` : '';
+      return rows.map(({ doc, index }) => {
+        const meta = [
+          doc.date ? petFormatDate(doc.date) : '',
+          doc.amount !== undefined && doc.amount !== '' ? `${petMoney(doc.amount)} €` : '',
+          doc.data || doc.url ? 'Fichier joint' : '',
+        ].filter(Boolean).map((value) => escapeHtml(value)).join(' • ');
+        const paid = Number(doc.paid) > 0 ? ` · Remboursé : ${petMoney(doc.paid)} €` : '';
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-pet-doc-open="${index}">📄 ${escapeHtml(doc.name || 'Document')}</button><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="document" data-pet-index="${index}" aria-label="Modifier">✎</button><button type="button" data-pet-del="docs:${index}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${meta || paid ? `<div class="pet-row-sub">${meta}${escapeHtml(paid)}</div>` : ''}</div>`;
+      }).join('');
+    }
+    function petArchiveVaccinsHTML(d, docs) {
+      const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
+      const vaccineRows = vaccins.map((v, i) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💉 ${escapeHtml(v.name || 'Vaccin')}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="vaccin" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="vaccins:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${v.date ? `Valable jusqu’au ${petFormatDate(v.date)}` : 'Date non renseignée'}</div></div>`).join('');
+      const content = vaccineRows + petArchiveDocsHTML(docs, 'Vaccins', '');
+      return content || '<p class="pet-empty">Aucun certificat de vaccination enregistré.</p>';
+    }
+    function petArchiveInsuranceHTML(d) {
+      const insurance = { ...DEFAULT_STATE.dog.insurance, ...(d.insurance || {}) };
+      if (!insurance.provider && !insurance.contract) return '<p class="pet-empty">Aucune assurance renseignée.</p>';
+      const active = insurance.active !== false;
+      return `<div class="pet-rdv-compact"><div class="pet-rdv-compact-title">🛡 ${escapeHtml(insurance.provider || 'Assurance santé animale')}</div><div class="pet-rdv-compact-sub">${escapeHtml(insurance.contract || 'Contrat non renseigné')}</div>${insurance.coverage ? `<div class="pet-row-sub">${escapeHtml(insurance.coverage)}</div>` : ''}<span class="pet-badge ${active ? 'pet-badge-green' : 'pet-badge-grey'}">${active ? 'Actif ✓ · Tiers payant inclus' : 'Inactif'}</span></div>`;
+    }
+    function petArchiveInvoiceTotalHTML(docs) {
+      const invoices = docs.filter((doc) => petDocCategory(doc) === 'Factures');
+      if (!invoices.length) return 'Aucune facture enregistrée';
+      const total = invoices.reduce((sum, doc) => sum + (Number(doc.amount) || 0), 0);
+      const paid = invoices.reduce((sum, doc) => sum + (Number(doc.paid) || 0), 0);
+      return `Total : ${petMoney(total)} €${paid ? ` · Remboursé : ${petMoney(paid)} €` : ''}`;
+    }
+    function petSettingsProfileHTML(d) {
+      const rows = [
+        ['Race', d.profileBreed || 'Non renseigné'],
+        ['Sexe', d.profileSex || 'Non renseigné'],
+        ['Date de naissance', d.profileBirthDate ? petFormatDate(d.profileBirthDate) : 'Non renseignée'],
+        ['Poids cible', d.profileWeightTarget ? `${d.profileWeightTarget} kg` : `${d.weightIdealMin || '—'}–${d.weightIdealMax || '—'} kg`],
+        ['Identification', d.idNumber || 'Non renseignée'],
+        ['Signes distinctifs', d.profileSigns || 'Non renseignés'],
+      ];
+      return `<div class="pet-profile-head"><img src="assets/pet-mascot.png" alt="" class="pet-profile-photo" /><div><div class="pet-profile-name">${escapeHtml(petLabel())}</div><div class="pet-row-sub">Statut : ${d.idNumber ? 'Enregistré I-CAD ✓' : 'À compléter'}</div></div></div><div class="pet-info-list">${rows.map(([label, value]) => `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${escapeHtml(value)}</span></div>`).join('')}</div>`;
+    }
+    function petSettingsDietHTML(d) {
+      const kibble = Number(d.kibbleGrams) || 0;
+      return [
+        petInfoRow('🥣 Croquettes', escapeHtml(`${(kibble / 1000).toFixed(2)} kg en stock`)),
+        petInfoRow('⚖ Ration', escapeHtml(`${d.rationGrams || 500} g / jour`)),
+        petInfoRow('🐾 Anti-puces', escapeHtml(d.antipuceNext ? `Prochain : ${petFormatDate(d.antipuceNext)}` : 'Non renseigné')),
+        petInfoRow('💊 Vermifuge', escapeHtml(d.vermifugeNext ? `Prochain : ${petFormatDate(d.vermifugeNext)}` : 'Non renseigné')),
+      ].join('');
+    }
+    function petSettingsClinicHTML(d) {
+      return [
+        ['🏥 Clinique', d.clinicName || 'Non renseignée'],
+        ['👩‍⚕ Praticien', d.clinicPractitioner || 'Non renseigné'],
+        ['📞 Téléphone', d.clinicPhone || 'Non renseigné'],
+        ['🚑 Urgence 24h/24', d.clinicEmergency || 'Non renseigné'],
+        ['📍 Adresse', d.clinicAddress || 'Non renseignée'],
+      ].map(([label, value]) => `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${escapeHtml(value)}</span></div>`).join('');
+    }
+    function petSettingsClinicActionsHTML(d) {
+      const phone = d.clinicPhone || d.clinicEmergency || '';
+      const call = phone
+        ? `<a class="pet-action-btn" href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}">Appeler la clinique</a>`
+        : '<button type="button" class="pet-action-btn" data-pet-action="clinique">Appeler la clinique</button>';
+      const route = d.clinicAddress
+        ? `<a class="pet-action-btn" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(d.clinicAddress)}" target="_blank" rel="noopener">Itinéraire</a>`
+        : '<button type="button" class="pet-action-btn" data-pet-action="clinique">Ajouter une adresse</button>';
+      return call + route;
+    }
+    function petSettingsNotificationsHTML(d) {
+      const prefs = { ...DEFAULT_STATE.dog.notifications, ...(d.notifications || {}) };
+      const labels = {
+        meals: 'Alertes repas oubliés (19:30)',
+        walks: 'Alerte sortie non effectuée',
+        care: 'Rappels soins & vaccins',
+        stock: 'Rappels stock de croquettes',
+        sms: 'Notifications SMS Urgences',
+      };
+      return Object.entries(labels).map(([key, label]) => {
+        const on = Boolean(prefs[key]);
+        return `<div class="pet-info-row"><span>${label}</span><button type="button" class="pet-switch${on ? ' pet-switch-on' : ''}" role="switch" aria-checked="${on}" data-pet-notification="${key}" aria-label="${label}"><span></span></button></div>`;
+      }).join('');
+    }
     function renderPetPage() {
       const d = state.dog || {};
       const walks = Array.isArray(d.walks) ? d.walks : [];
@@ -8893,6 +8986,9 @@
       setValue('pet-kibble-grams', d.kibbleGrams ?? 4200);
       setValue('pet-ideal-min', d.weightIdealMin ?? 31);
       setValue('pet-ideal-max', d.weightIdealMax ?? 34);
+      setValue('pet-units', d.units || 'metric');
+      setValue('pet-language', d.language || 'fr');
+      setValue('pet-theme', state.themeMode || 'dark');
 
       const walksHistoryEl = document.getElementById('pet-walks-history');
       if (walksHistoryEl) {
@@ -9095,6 +9191,27 @@
       const docsHtml = petDocsHTML(docs);
       const docsEl = document.getElementById('pet-docs');
       if (docsEl) docsEl.innerHTML = docsHtml;
+
+      const setPetHTML = (id, html) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      };
+      setPetHTML('pet-archive-identity', petIdentificationHTML(d) + petArchiveDocsHTML(docs, 'Identité', 'Aucun papier d’identité enregistré.'));
+      setPetHTML('pet-archive-vaccins', petArchiveVaccinsHTML(d, docs));
+      setPetHTML('pet-archive-insurance', petArchiveInsuranceHTML(d));
+      setPetHTML('pet-archive-insurance-docs', petArchiveDocsHTML(docs, 'Assurance', ''));
+      setPetHTML('pet-archive-invoices', petArchiveDocsHTML(docs, 'Factures', 'Aucune facture enregistrée.'));
+      setPetHTML('pet-archive-invoice-total', petArchiveInvoiceTotalHTML(docs));
+      setPetHTML('pet-archive-prescriptions', petArchiveDocsHTML(docs, 'Ordonnances', 'Aucune ordonnance enregistrée.'));
+      setPetHTML('pet-archive-analyses', petArchiveDocsHTML(docs, 'Analyses', 'Aucune analyse ou imagerie enregistrée.'));
+      const otherDocs = docs.filter((doc) => petDocCategory(doc) === 'Autres');
+      setPetHTML('pet-archive-others', petArchiveDocsHTML(docs, 'Autres', ''));
+      document.getElementById('pet-archive-others-card')?.classList.toggle('hidden', !otherDocs.length);
+      setPetHTML('pet-settings-profile', petSettingsProfileHTML(d));
+      setPetHTML('pet-settings-diet', petSettingsDietHTML(d));
+      setPetHTML('pet-settings-clinic', petSettingsClinicHTML(d));
+      setPetHTML('pet-settings-clinic-actions', petSettingsClinicActionsHTML(d));
+      setPetHTML('pet-settings-notifications', petSettingsNotificationsHTML(d));
 
       const weightCurrentEl = document.getElementById('pet-weight-current');
       if (weightCurrentEl) {
@@ -9346,11 +9463,17 @@
           { id: 'pa-vaccin-name', label: 'Vaccin', type: 'text', placeholder: 'Rage (R), CHPP...', required: true },
           { id: 'pa-vaccin-date', label: 'Date de validité', type: 'date' },
         ],
-        open: () => ({}),
-        save: (v) => {
+        open: (index) => {
+          const list = Array.isArray(state.dog?.vaccins) ? state.dog.vaccins : [];
+          const vaccin = index !== null && list[index] ? list[index] : {};
+          return { 'pa-vaccin-name': vaccin.name || '', 'pa-vaccin-date': vaccin.date || '' };
+        },
+        save: (v, index) => {
           if (!(v['pa-vaccin-name'] || '').trim()) return false;
           if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
-          state.dog.vaccins.unshift({ id: `v-${Date.now()}`, name: (v['pa-vaccin-name'] || '').trim().slice(0, 60), date: v['pa-vaccin-date'] });
+          const existing = index !== null && state.dog.vaccins[index] ? state.dog.vaccins[index] : null;
+          const entry = { id: existing ? existing.id : `v-${Date.now()}`, name: (v['pa-vaccin-name'] || '').trim().slice(0, 60), date: v['pa-vaccin-date'] || '' };
+          if (existing) Object.assign(existing, entry); else state.dog.vaccins.unshift(entry);
         },
       },
       consultation: {
@@ -9382,13 +9505,17 @@
         title: '📄 Document',
         fields: [
           { id: 'pa-doc-name', label: 'Nom du document', type: 'text', placeholder: 'Ordonnance vaccins...', required: true },
+          { id: 'pa-doc-category', label: 'Catégorie', type: 'select', options: PET_DOC_CATEGORIES, staticOptions: true },
+          { id: 'pa-doc-date', label: 'Date', type: 'date' },
+          { id: 'pa-doc-amount', label: 'Montant (€, factures)', type: 'number', step: '0.01' },
+          { id: 'pa-doc-paid', label: 'Remboursé (€)', type: 'number', step: '0.01' },
           { id: 'pa-doc-url', label: 'Lien (URL)', type: 'text', placeholder: 'https://...' },
           { id: 'pa-doc-file', label: 'Fichier (PDF, photo...)', type: 'file', accept: '.pdf,image/*' },
         ],
         open: (index) => {
           const list = Array.isArray(state.dog?.docs) ? state.dog.docs : [];
           const doc = index !== null && list[index] ? list[index] : {};
-          return { 'pa-doc-name': doc.name || '', 'pa-doc-url': doc.url || '' };
+          return { 'pa-doc-name': doc.name || '', 'pa-doc-category': petDocCategory(doc), 'pa-doc-date': doc.date || '', 'pa-doc-amount': doc.amount ?? '', 'pa-doc-paid': doc.paid ?? '', 'pa-doc-url': doc.url || '' };
         },
         save: (v, index) => {
           if (!(v['pa-doc-name'] || '').trim()) return false;
@@ -9396,10 +9523,82 @@
           const existing = index !== null && state.dog.docs[index] ? state.dog.docs[index] : null;
           const entry = {
             id: existing ? existing.id : `d-${Date.now()}`,
-            name: (v['pa-doc-name'] || '').trim().slice(0, 80), url: (v['pa-doc-url'] || '').trim().slice(0, 500),
+            name: (v['pa-doc-name'] || '').trim().slice(0, 80),
+            category: PET_DOC_CATEGORIES.includes(v['pa-doc-category']) ? v['pa-doc-category'] : 'Autres',
+            date: v['pa-doc-date'] || '',
+            amount: v['pa-doc-amount'] === '' || v['pa-doc-amount'] === undefined ? '' : Math.max(0, Number(v['pa-doc-amount']) || 0),
+            paid: v['pa-doc-paid'] === '' || v['pa-doc-paid'] === undefined ? '' : Math.max(0, Number(v['pa-doc-paid']) || 0),
+            url: (v['pa-doc-url'] || '').trim().slice(0, 500),
             data: v['pa-doc-fileData'] || (existing ? existing.data || '' : ''),
           };
           if (existing) Object.assign(existing, entry); else state.dog.docs.push(entry);
+        },
+      },
+      profil: {
+        title: '👤 Fiche de Pom Pom',
+        fields: [
+          { id: 'pa-profile-breed', label: 'Race', type: 'text' },
+          { id: 'pa-profile-sex', label: 'Sexe', type: 'select', options: ['Mâle', 'Femelle'], staticOptions: true },
+          { id: 'pa-profile-birth', label: 'Date de naissance', type: 'date' },
+          { id: 'pa-profile-weight', label: 'Poids cible (kg)', type: 'number', step: '0.1' },
+          { id: 'pa-profile-id', label: 'Identification / puce', type: 'text' },
+          { id: 'pa-profile-signs', label: 'Signes distinctifs', type: 'text' },
+        ],
+        open: () => ({
+          'pa-profile-breed': state.dog?.profileBreed || '', 'pa-profile-sex': state.dog?.profileSex || 'Mâle',
+          'pa-profile-birth': state.dog?.profileBirthDate || '', 'pa-profile-weight': state.dog?.profileWeightTarget || '',
+          'pa-profile-id': state.dog?.idNumber || '', 'pa-profile-signs': state.dog?.profileSigns || '',
+        }),
+        save: (v) => {
+          state.dog.profileBreed = (v['pa-profile-breed'] || '').trim().slice(0, 80);
+          state.dog.profileSex = v['pa-profile-sex'] || '';
+          state.dog.profileBirthDate = v['pa-profile-birth'] || '';
+          state.dog.profileWeightTarget = v['pa-profile-weight'] || '';
+          state.dog.idNumber = (v['pa-profile-id'] || '').trim().slice(0, 60);
+          state.dog.profileSigns = (v['pa-profile-signs'] || '').trim().slice(0, 160);
+        },
+      },
+      clinique: {
+        title: '🏥 Clinique & vétérinaire référent',
+        fields: [
+          { id: 'pa-clinic-name', label: 'Clinique', type: 'text' },
+          { id: 'pa-clinic-practitioner', label: 'Praticien', type: 'text' },
+          { id: 'pa-clinic-phone', label: 'Téléphone', type: 'text' },
+          { id: 'pa-clinic-emergency', label: 'Urgence 24h/24', type: 'text' },
+          { id: 'pa-clinic-address', label: 'Adresse', type: 'text' },
+        ],
+        open: () => ({
+          'pa-clinic-name': state.dog?.clinicName || '', 'pa-clinic-practitioner': state.dog?.clinicPractitioner || '',
+          'pa-clinic-phone': state.dog?.clinicPhone || '', 'pa-clinic-emergency': state.dog?.clinicEmergency || '',
+          'pa-clinic-address': state.dog?.clinicAddress || '',
+        }),
+        save: (v) => {
+          state.dog.clinicName = (v['pa-clinic-name'] || '').trim().slice(0, 100);
+          state.dog.clinicPractitioner = (v['pa-clinic-practitioner'] || '').trim().slice(0, 80);
+          state.dog.clinicPhone = (v['pa-clinic-phone'] || '').trim().slice(0, 40);
+          state.dog.clinicEmergency = (v['pa-clinic-emergency'] || '').trim().slice(0, 40);
+          state.dog.clinicAddress = (v['pa-clinic-address'] || '').trim().slice(0, 160);
+        },
+      },
+      assurance: {
+        title: '🛡 Assurance santé animale',
+        fields: [
+          { id: 'pa-insurance-provider', label: 'Assurance / assureur', type: 'text' },
+          { id: 'pa-insurance-contract', label: 'Numéro de contrat', type: 'text' },
+          { id: 'pa-insurance-coverage', label: 'Garantie / couverture', type: 'text' },
+          { id: 'pa-insurance-active', label: 'Statut', type: 'select', options: ['Actif', 'Inactif'], staticOptions: true },
+        ],
+        open: () => {
+          const insurance = { ...DEFAULT_STATE.dog.insurance, ...(state.dog?.insurance || {}) };
+          return { 'pa-insurance-provider': insurance.provider || '', 'pa-insurance-contract': insurance.contract || '', 'pa-insurance-coverage': insurance.coverage || '', 'pa-insurance-active': insurance.active === false ? 'Inactif' : 'Actif' };
+        },
+        save: (v) => {
+          state.dog.insurance = {
+            provider: (v['pa-insurance-provider'] || '').trim().slice(0, 100),
+            contract: (v['pa-insurance-contract'] || '').trim().slice(0, 80),
+            coverage: (v['pa-insurance-coverage'] || '').trim().slice(0, 160),
+            active: v['pa-insurance-active'] !== 'Inactif',
+          };
         },
       },
       identification: {
@@ -9443,12 +9642,12 @@
         const required = f.required ? ' required' : '';
         let control;
         if (f.type === 'select') {
-          const options = f.options.concat(names.filter((n) => !f.options.includes(n)));
-          control = `<select id="${f.id}" class="pet-input">${options.map((o) => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+          const options = f.options.concat(f.staticOptions ? [] : names.filter((n) => !f.options.includes(n)));
+          control = `<select id="${f.id}" data-pet-field="${f.id}" class="pet-input">${options.map((o) => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
         } else if (f.type === 'file') {
-          control = `<input id="${f.id}" type="file"${f.accept ? ` accept="${f.accept}"` : ''} class="pet-input" />`;
+          control = `<input id="${f.id}" data-pet-field="${f.id}" type="file"${f.accept ? ` accept="${f.accept}"` : ''} class="pet-input" />`;
         } else {
-          control = `<input id="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}"${f.list ? ` list="${f.list}"` : ''} value="${escapeHtml(value)}" class="pet-input" />`;
+          control = `<input id="${f.id}" data-pet-field="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}"${f.list ? ` list="${f.list}"` : ''} value="${escapeHtml(value)}" class="pet-input" />`;
         }
         return `<div class="pet-field"><label class="pet-label" for="${f.id}">${f.label}</label>${control}</div>`;
       }).join('');
@@ -9458,6 +9657,11 @@
       }
       const modal = document.getElementById('pet-action-modal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function openPetDocument(category) {
+      openPetAction('document', null);
+      const select = document.querySelector('#pet-action-body [data-pet-field="pa-doc-category"]');
+      if (select && PET_DOC_CATEGORIES.includes(category)) select.value = category;
     }
     function renderPetRdvsList() {
       const el = document.getElementById('pet-rdvs-list');
@@ -9613,6 +9817,51 @@
       const btn = e.target.closest('[data-pet-action]');
       if (btn) openPetAction(btn.dataset.petAction, btn.dataset.petIndex);
     });
+    document.addEventListener('click', (e) => {
+      const docButton = e.target.closest('[data-pet-doc-new]');
+      if (docButton) openPetDocument(docButton.dataset.petDocNew);
+      if (e.target.closest('[data-pet-scan]')) document.getElementById('pet-doc-scan-input')?.click();
+    });
+    document.getElementById('pet-doc-scan-input')?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!state.dog) state.dog = {};
+        pushUndoSnapshot();
+        if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
+        state.dog.docs.unshift({ id: `scan-${Date.now()}`, name: `Scan ${new Date().toLocaleDateString('fr-FR')}`, category: 'Autres', date: todayISO(), data: String(reader.result || '') });
+        saveState(); renderPetPage(); showToast('Document scanné et ajouté ✓');
+      };
+      reader.onerror = () => showToast('Impossible de lire ce fichier');
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-pet-notification]');
+      if (!button) return;
+      const key = button.dataset.petNotification;
+      if (!Object.keys(DEFAULT_STATE.dog.notifications).includes(key)) return;
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      state.dog.notifications = { ...DEFAULT_STATE.dog.notifications, ...(state.dog.notifications || {}) };
+      state.dog.notifications[key] = !state.dog.notifications[key];
+      saveState(); renderPetPage(); showToast('Notification mise à jour ✓');
+    });
+    [['pet-units', 'units'], ['pet-language', 'language']].forEach(([id, key]) => {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        if (!state.dog) state.dog = {};
+        state.dog[key] = e.target.value;
+        saveState(); renderPetPage(); showToast('Préférence enregistrée ✓');
+      });
+    });
+    document.getElementById('pet-theme')?.addEventListener('change', (e) => {
+      pushUndoSnapshot();
+      state.themeMode = e.target.value;
+      saveState(); applyThemeAndPrefs(); renderPetPage(); showToast('Thème mis à jour ✓');
+    });
+    document.getElementById('pet-settings-export')?.addEventListener('click', () => downloadBackup());
     document.getElementById('pet-rdv-details')?.addEventListener('click', () => openPetRdvsList());
     document.getElementById('pet-accueil-rdv-details')?.addEventListener('click', () => openPetRdvsList());
     document.getElementById('pet-weight-history-btn')?.addEventListener('click', () => {
