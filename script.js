@@ -3338,7 +3338,6 @@
       if (!evening) missionInPlace = false; // « Demain » revient le soir suivant
       const show = evening && !missionInPlace && !missionRunning; // un chrono en cours reste visible
       card.classList.toggle('hidden', !show); card.classList.toggle('flex', show);
-      document.getElementById('mission-card').classList.toggle('hidden', show);
       document.getElementById('tomorrow-open').classList.toggle('hidden', !evening || missionRunning);
       if (!show) return;
       const d = new Date(); d.setDate(d.getDate() + 1);
@@ -6136,6 +6135,9 @@
       advanceMission();
       missionSec = (getCurrentMission().min || 7) * 60;
       saveState(); renderDashboard(); renderKidSpace(); showToast(`Mission réussie • +${mStars} ⭐ pour Hugo !`);
+    });
+    document.getElementById('mission-check').addEventListener('click', (e) => {
+      document.getElementById('mission-btn-done').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
     });
     document.getElementById('mission-next').addEventListener('click', () => {
       missionRunning = false;
