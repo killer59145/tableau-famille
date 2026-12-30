@@ -3343,7 +3343,7 @@ body.home-active #bottom-nav button { min-height: 42px; border-radius: 999px; }
 body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18); color: #ffd977; }
 
 /* Classes de cartes home */
-.home-tasks-card { z-index: 2; overflow: visible; }
+#tab-home .panel-card.home-tasks-card { z-index: 2; overflow: visible; }
 .home-mascot {
   position: absolute;
   top: -102px;
