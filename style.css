@@ -3589,3 +3589,9 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-col-hist #pet-walks-history { flex: 1; max-height: none; overflow-y: auto; min-height: 160px; }
 .pet-col-note { flex-grow: 2; min-height: 140px; }
 .pet-col-note #pet-walk-notes { flex: 1; min-height: 100px; resize: none; }
+
+.pet-bar-row, .pet-bars, #pet-sorties-types { flex-shrink: 0; }
+.pet-lieu-row { margin-top: 14px; }
+.pet-col-chart { flex-grow: 3; }
+.pet-col-chart .pet-chart { flex: 1; height: auto; min-height: 200px; }
+.pet-col-types { flex-grow: 2; }

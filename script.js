@@ -8889,7 +8889,7 @@
         const weekPlaces = {};
         weekWalks.forEach((w) => { if (w.place) weekPlaces[w.place] = (weekPlaces[w.place] || 0) + 1; });
         const topPlace = Object.entries(weekPlaces).sort((a, b) => b[1] - a[1])[0];
-        sortiesTypesEl.innerHTML = petTypesBarsHTML(typeCounts) + (topPlace ? `<div class="pet-info-row"><span>⭐ Lieu préféré</span><span class="pet-walk-by">${escapeHtml(topPlace[0])} • ${topPlace[1]} visite(s) cette semaine</span></div>` : '');
+        sortiesTypesEl.innerHTML = petTypesBarsHTML(typeCounts) + (topPlace ? `<div class="pet-info-row pet-lieu-row"><span>⭐ Lieu préféré</span><span class="pet-walk-by">${escapeHtml(topPlace[0])} • ${topPlace[1]} visite(s) cette semaine</span></div>` : '');
       }
       const activityTypesEl = document.getElementById('pet-activity-types');
       if (activityTypesEl) activityTypesEl.innerHTML = petTypesBarsHTML(typeCounts);
