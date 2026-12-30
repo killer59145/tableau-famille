@@ -8921,6 +8921,7 @@
         }
       };
       renderToday('pet-sorties');
+      renderToday('pet-accueil');
       const accueilTodayListEl = document.getElementById('pet-accueil-today-list');
       if (accueilTodayListEl) {
         const latestWalks = [...walks].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3);
@@ -9596,6 +9597,14 @@
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
     });
     document.getElementById('pet-weight-history-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-weight-history-modal') e.target.classList.add('hidden'); });
+    document.getElementById('pet-demo-data')?.addEventListener('click', () => {
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      const now = new Date();
+      const mk = (daysAgo, kg, by) => { const dt = new Date(now); dt.setDate(dt.getDate() - daysAgo); return { at: dt.toISOString(), kg, by }; };
+      state.dog.weights = [mk(0, 32.4, 'Papa'), mk(30, 33.1, 'Maman'), mk(60, 33.8, 'Papa'), mk(90, 34.2, 'Maman'), mk(120, 34.6, 'Papa'), mk(150, 35.1, 'Maman')];
+      saveState(); renderPetPage(); showToast('Pesées de démonstration chargées ✓');
+    });
     document.getElementById('pet-ideal-save')?.addEventListener('click', () => {
       const min = parseFloat(document.getElementById('pet-ideal-min')?.value);
       const max = parseFloat(document.getElementById('pet-ideal-max')?.value);

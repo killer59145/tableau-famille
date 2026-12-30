@@ -3611,3 +3611,6 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-rdv-compact-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
 .pet-nav-btn { font-weight: 800; letter-spacing: -0.02em; color: #f1f5f9; }
 .pet-nav-btn.active { background: rgba(45, 212, 191, .35); color: #5eead4; }
+
+#pet-accueil-activity-chart { height: 150px; }
+#pet-accueil-activities { min-height: 210px; }
