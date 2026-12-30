@@ -3343,13 +3343,15 @@ body.home-active #bottom-nav button { min-height: 42px; border-radius: 999px; }
 body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18); color: #ffd977; }
 
 /* Classes de cartes home */
+body.home-active.kiosk #app-shell,
+body.home-active.kiosk #tab-home { overflow: visible; }
 #tab-home .panel-card.home-tasks-card { z-index: 2; overflow: visible; }
 .home-mascot {
   position: absolute;
-  top: -102px;
+  top: -146px;
   left: 50%;
   transform: translateX(-50%);
-  width: 130px;
+  width: 180px;
   height: auto;
   z-index: 3;
   pointer-events: none;
@@ -3384,7 +3386,7 @@ body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-mascot { width: 96px; top: -82px; }
+  .home-mascot { width: 120px; top: -98px; }
   .home-tasks-content { padding-top: 18px; }
   .home-header { display: flex; flex-direction: column; gap: 10px; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
