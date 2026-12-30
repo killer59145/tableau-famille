@@ -2178,7 +2178,8 @@
       const hadStars = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
       pushUndoSnapshot();
       if (!t.ownerOverrides) t.ownerOverrides = {};
-      if (newOwner === (t.owner || 'Famille')) delete t.ownerOverrides[iso]; else t.ownerOverrides[iso] = newOwner;
+      const hasRotation = Boolean(t.rotationEnabled && Array.isArray(t.rotationOwners) && t.rotationOwners.length > 0);
+      if (newOwner === (t.owner || 'Famille') && !hasRotation) delete t.ownerOverrides[iso]; else t.ownerOverrides[iso] = newOwner;
       if (!Object.keys(t.ownerOverrides).length) delete t.ownerOverrides;
       if (newOwner === 'Hugo' && t.stars === undefined) t.stars = 1;
       const newStars = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
