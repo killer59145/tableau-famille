@@ -1044,15 +1044,16 @@
             <button id="mission-check" type="button" class="mission-check" aria-label="Marquer la mission comme faite">✓</button>
             <span class="mission-bolt" aria-hidden="true">⚡</span>
             <span id="mission-title" class="mission-label">Dégager le canapé &amp; ranger le salon</span>
+            <button id="mission-play" type="button" class="mission-play" aria-label="Lancer ou pause le chrono de la mission">▶</button>
+            <div id="mission-clock" class="mission-timer">⏱️ 07:00</div>
             <p id="mission-tip" class="hidden">Panier de tri ou sa place, sans chercher la perfection.</p>
-            <div id="mission-clock" class="hidden">⏱️ 07:00</div>
             <button id="mission-btn-start" type="button" class="hidden">Démarrer</button>
             <button id="mission-btn-reset" type="button" class="hidden">↺</button>
             <button id="mission-btn-done" type="button" class="hidden">Terminé ✓</button>
             <button id="mission-next" type="button" class="hidden">Changer ↷</button>
             <button id="tomorrow-open" type="button" class="hidden">🌙 Demain</button>
           </section>
-          <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
+          <div class="hidden w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
             <div id="tasks-bar" class="h-full bg-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div>
           </div>
           <div id="tasks-container" class="divide-y divide-white/[0.06] flex-1 min-h-[120px] overflow-y-auto custom-scroll pr-1"></div>

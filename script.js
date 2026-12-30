@@ -3523,6 +3523,8 @@
       document.getElementById('mission-tip').textContent = m.tip || '';
       document.getElementById('mission-clock').textContent = `⏱️ ${formatClock(missionSec)}`;
       document.getElementById('mission-btn-start').textContent = missionRunning ? 'Pause' : 'Démarrer';
+      const missionPlayBtn = document.getElementById('mission-play');
+      if (missionPlayBtn) missionPlayBtn.textContent = missionRunning ? '⏸' : '▶';
       document.getElementById('ss-mission').textContent = m.title;
 
       const todayMeal = state.meals[todayDayIndex()] || { lunch: '', dinner: '' };
@@ -6138,6 +6140,9 @@
     });
     document.getElementById('mission-check').addEventListener('click', (e) => {
       document.getElementById('mission-btn-done').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
+    });
+    document.getElementById('mission-play').addEventListener('click', () => {
+      document.getElementById('mission-btn-start').click();
     });
     document.getElementById('mission-next').addEventListener('click', () => {
       missionRunning = false;

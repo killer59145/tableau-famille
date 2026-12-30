@@ -3334,9 +3334,10 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .border-amber-400\/25 { border-color: rgba(251,191,36,.25); }
 .home-mascot {
   position: absolute;
-  top: -192px;
+  top: -190px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(7deg);
+  transform-origin: bottom center;
   width: 215px;
   height: auto;
   z-index: 3;
@@ -3382,6 +3383,30 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.mission-play {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(251,191,36,.4);
+  background: rgba(251,191,36,.12);
+  color: #fcd34d;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.mission-play:hover { background: rgba(251,191,36,.25); }
+.mission-timer {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fcd34d;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .home-meals-card, .home-groceries-card, .home-agenda-card, .home-notes-card, .home-dog-card { display: flex; flex-direction: column; }
 .home-family-avatars { display: flex; align-items: center; }
