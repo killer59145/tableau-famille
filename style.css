@@ -3334,7 +3334,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .border-amber-400\/25 { border-color: rgba(251,191,36,.25); }
 .home-mascot {
   position: absolute;
-  top: -190px;
+  top: -180px;
   left: 58%;
   transform: translateX(-50%) rotate(2deg);
   transform-origin: bottom center;
@@ -3436,7 +3436,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-mascot { width: 145px; top: -126px; left: 52%; }
+  .home-mascot { width: 145px; top: -116px; left: 52%; }
   .home-header { display: flex; flex-direction: column; gap: 10px; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
   .home-profile-label { display: none; }
