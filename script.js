@@ -8033,7 +8033,7 @@
       fillSelectOptions('tp-owner', names);
       fillSelectOptions('dog-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
       fillSelectOptions('pet-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
-      ['pet-meal-who', 'pet-treat-who', 'pet-water-who', 'pet-weight-who'].forEach((id) => fillSelectOptions(id, ['Papa', 'Maman', 'Hugo', ...customNames()]));
+      ['pet-meal-who', 'pet-treat-who', 'pet-water-who'].forEach((id) => fillSelectOptions(id, ['Papa', 'Maman', 'Hugo', ...customNames()]));
       fillSelectOptions('all-tasks-filter-owner', names, 'Tout le monde');
       fillSelectOptions('agenda-filter-who', names, 'Tous');
       fillSelectOptions('agenda-who', names);
@@ -8622,7 +8622,7 @@
     function openPetPage() {
       const modal = document.getElementById('pet-page-modal');
       if (!modal) return;
-      ['pet-walker', 'pet-meal-who', 'pet-treat-who', 'pet-water-who', 'pet-weight-who'].forEach((id) => fillSelectOptions(id, ['Papa', 'Maman', 'Hugo', ...customNames()]));
+      ['pet-walker', 'pet-meal-who', 'pet-treat-who', 'pet-water-who'].forEach((id) => fillSelectOptions(id, ['Papa', 'Maman', 'Hugo', ...customNames()]));
       showPetView('accueil');
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -8631,7 +8631,7 @@
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
     }
     // ---------- Univers animal : navigation entre les pages ----------
-    const PET_VIEWS = { accueil: 'pet-view-accueil', sorties: 'pet-view-sorties', repas: 'pet-view-repas', sante: 'pet-view-sante', suivi: 'pet-view-suivi' };
+    const PET_VIEWS = { accueil: 'pet-view-accueil', sorties: 'pet-view-sorties', repas: 'pet-view-repas', sante: 'pet-view-sante' };
     function showPetView(name) {
       const target = PET_VIEWS[name];
       if (!target) { showToast('Page à venir dans une prochaine version'); return; }
@@ -8891,12 +8891,6 @@
         const topPlace = Object.entries(weekPlaces).sort((a, b) => b[1] - a[1])[0];
         sortiesTypesEl.innerHTML = petTypesBarsHTML(typeCounts) + (topPlace ? `<div class="pet-info-row pet-lieu-row"><span>⭐ Lieu préféré</span><span class="pet-walk-by">${escapeHtml(topPlace[0])} • ${topPlace[1]} visite(s) cette semaine</span></div>` : '');
       }
-      const activityTypesEl = document.getElementById('pet-activity-types');
-      if (activityTypesEl) activityTypesEl.innerHTML = petTypesBarsHTML(typeCounts);
-      const activityChartEl = document.getElementById('pet-activity-chart');
-      if (activityChartEl) activityChartEl.innerHTML = petChartHTML(days7, minutesByDay, ' min');
-      const activitySummaryEl = document.getElementById('pet-activity-summary');
-      if (activitySummaryEl) activitySummaryEl.textContent = `Moyenne : ${days7.length ? Math.round(weekMin / 7) : 0} min / jour • Objectif : 60 min`;
 
       const mealRow = (m) => {
         const label = m.kind === 'eau' ? `💧 Eau ${m.liters || ''} L` : m.kind === 'friandise' ? '🦴 Friandise' : `🍽 Repas ${m.moment || ''}`;
@@ -9121,17 +9115,6 @@
       if (!state.dog) state.dog = {};
       state.dog.kibbleGrams = grams;
       saveState(); renderPetPage(); showToast('Stock de croquettes mis à jour ✓');
-    });
-    document.getElementById('pet-weight-add')?.addEventListener('click', () => {
-      const kg = parseFloat(document.getElementById('pet-weight-kg')?.value);
-      if (!kg || kg <= 0 || kg > 100) { showToast('Indique un poids valide en kg'); return; }
-      const by = document.getElementById('pet-weight-who')?.value || 'Papa';
-      if (!state.dog) state.dog = {};
-      if (!Array.isArray(state.dog.weights)) state.dog.weights = [];
-      state.dog.weights.unshift({ at: new Date().toISOString(), kg, by });
-      const kgEl = document.getElementById('pet-weight-kg');
-      if (kgEl) kgEl.value = '';
-      saveState(); renderPetPage(); showToast(`Pesée enregistrée : ${kg} kg (${by}) ⚖`);
     });
     [['pet-walk-notes', 'walkNotes'], ['pet-diet-notes', 'dietNotes'], ['pet-observations', 'observations']].forEach(([id, key]) => {
       document.getElementById(id)?.addEventListener('change', (e) => {

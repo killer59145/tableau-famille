@@ -153,7 +153,7 @@
                 <button id="pet-btn-walk" type="button" class="pet-action-btn">＋ Sortie</button>
                 <button type="button" class="pet-action-btn" data-pet-goto="repas">＋ Repas</button>
                 <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Soin / Médoc</button>
-                <button type="button" class="pet-action-btn" data-pet-goto="suivi">＋ Pesée</button>
+                <button type="button" class="pet-action-btn" data-pet-action="poids">＋ Pesée</button>
                 <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Véto</button>
               </div>
             </div>
@@ -179,6 +179,13 @@
               <div id="pet-accueil-sante" class="pet-info-list"></div>
               <button type="button" class="pet-action-btn" data-pet-goto="sante">Ouvrir le dossier vétérinaire →</button>
             </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚖ Courbe de poids</div>
+              <div id="pet-weight-current" class="pet-walks-summary"></div>
+              <div id="pet-weight-chart"></div>
+              <div id="pet-weights" class="pet-walks-list"></div>
+              <button type="button" class="pet-action-btn" data-pet-action="poids">＋ Enregistrer une pesée</button>
+            </div>
           </section>
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">ACTIVITÉ &amp; DOCUMENTS</h4>
@@ -189,6 +196,14 @@
             <div class="pet-subcard">
               <div class="pet-subcard-title">🐾 Dernières activités</div>
               <div id="pet-activities-list" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⭐ Jalons &amp; Événements clés</div>
+              <div id="pet-milestones" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📝 Notes &amp; Observations</div>
+              <textarea id="pet-observations" class="pet-textarea" rows="4" placeholder="Forme, énergie, comportement..."></textarea>
             </div>
           </section>
         </div>
@@ -387,70 +402,12 @@
         </div>
       </div>
 
-      <div id="pet-view-suivi" class="pet-view hidden">
-        <div class="pet-title-zone">
-          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
-          <div class="panel-card pet-title-card">
-            <div class="pet-title-row">
-              <h3 class="font-display pet-title">📈 SUIVI &amp; TENDANCES DE <span class="pet-name">POM POM</span> 🐾</h3>
-              <div class="pet-actions">
-                <button type="button" class="pet-action-btn" data-pet-goto="sorties">＋ Sortie</button>
-                <button type="button" class="pet-action-btn" data-pet-goto="repas">＋ Repas</button>
-                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Soin / Médoc</button>
-                <button type="button" class="pet-action-btn" data-pet-scroll="pet-weight-form">＋ Pesée</button>
-                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Véto</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="pet-universe-grid">
-          <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ÉVOLUTION DU POIDS</h4>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">⚖ Courbe de poids</div>
-              <div id="pet-weight-current" class="pet-walks-summary"></div>
-              <div id="pet-weight-chart"></div>
-              <div id="pet-weights" class="pet-walks-list"></div>
-              <div id="pet-weight-form" class="pet-form-grid">
-                <input id="pet-weight-kg" type="number" min="1" max="100" step="0.1" class="pet-input" aria-label="Poids en kg" />
-                <select id="pet-weight-who" class="pet-select" aria-label="Qui a pesé ?"></select>
-                <button id="pet-weight-add" type="button" class="pet-action-btn">＋ Enregistrer une pesée</button>
-              </div>
-            </div>
-          </section>
-          <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ACTIVITÉ &amp; EXERCICE</h4>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">🔥 Activité hebdomadaire (Minutes de marche)</div>
-              <div id="pet-activity-summary" class="pet-walks-summary"></div>
-              <div id="pet-activity-chart" class="pet-chart"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">🗺 Types de balades</div>
-              <div id="pet-activity-types" class="pet-info-list"></div>
-            </div>
-          </section>
-          <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">JOURNAL D'OBSERVATIONS &amp; JALONS</h4>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">⭐ Jalons &amp; Événements clés</div>
-              <div id="pet-milestones" class="pet-walks-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">📝 Notes &amp; Observations récentes</div>
-              <textarea id="pet-observations" class="pet-textarea" rows="4" placeholder="Forme, énergie, comportement..."></textarea>
-            </div>
-          </section>
-        </div>
-      </div>
-
     </div>
         <nav class="pet-bottomnav" aria-label="Navigation univers animal">
           <button type="button" class="pet-nav-btn active" data-pet-nav="accueil">🐾 Accueil</button>
           <button type="button" class="pet-nav-btn" data-pet-nav="sorties">🦮 Sorties</button>
           <button type="button" class="pet-nav-btn" data-pet-nav="repas">🍖 Repas</button>
           <button type="button" class="pet-nav-btn" data-pet-nav="sante">🏥 Santé &amp; Veto</button>
-          <button type="button" class="pet-nav-btn" data-pet-nav="suivi">📈 Suivi</button>
           <button type="button" class="pet-nav-btn" data-pet-nav="documents">📄 Documents</button>
           <button type="button" class="pet-nav-btn" data-pet-nav="reglages">⚙ Réglages</button>
         </nav>
