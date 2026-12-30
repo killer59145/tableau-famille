@@ -1107,6 +1107,35 @@
         categories: cats,
       };
     }
+    function petObjectEntries(list) {
+      return (Array.isArray(list) ? list : [])
+        .map((value, index) => ({ value, index }))
+        .filter(({ value }) => value && typeof value === 'object' && !Array.isArray(value));
+    }
+    function normalizePetObjectList(list) {
+      return petObjectEntries(list).map(({ value }) => value);
+    }
+    function normalizePetDog(dog) {
+      const source = dog && typeof dog === 'object' && !Array.isArray(dog) ? dog : {};
+      const objectOrEmpty = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      return {
+        ...DEFAULT_STATE.dog,
+        ...source,
+        rdv: { ...DEFAULT_STATE.dog.rdv, ...objectOrEmpty(source.rdv) },
+        insurance: { ...DEFAULT_STATE.dog.insurance, ...objectOrEmpty(source.insurance) },
+        notifications: { ...DEFAULT_STATE.dog.notifications, ...objectOrEmpty(source.notifications) },
+        walks: normalizePetObjectList(source.walks),
+        parcours: normalizePetObjectList(source.parcours),
+        lieux: normalizePetObjectList(source.lieux),
+        vaccins: normalizePetObjectList(source.vaccins),
+        meals: normalizePetObjectList(source.meals),
+        rdvs: normalizePetObjectList(source.rdvs),
+        treatments: normalizePetObjectList(source.treatments),
+        consultations: normalizePetObjectList(source.consultations),
+        docs: normalizePetObjectList(source.docs),
+        weights: normalizePetObjectList(source.weights),
+      };
+    }
     function normalizeImportedState(parsed) {
       const isoToday = todayISO();
       const allowedOwners = [...FIXED_OWNERS, ...normalizeCustomMembers(parsed.customMembers).map((m) => m.name)];
@@ -1196,7 +1225,7 @@
           };
         })(),
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
-        dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
+        dog: normalizePetDog(parsed.dog),
         hugo: {
           ...structuredClone(DEFAULT_STATE.hugo),
           ...(parsed.hugo || {}),
@@ -8827,15 +8856,16 @@
       }).join('') : '<p class="pet-empty">Aucun traitement en cours.</p>';
     }
     function petDocsHTML(docs) {
-      return docs.length
-        ? docs.map((doc, i) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-pet-doc-open="${i}">📄 ${escapeHtml(doc.name)}</button><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="document" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="docs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${doc.data ? '<div class="pet-row-sub">📎 Fichier joint — cliquer pour ouvrir</div>' : doc.url ? `<div class="pet-row-sub">${escapeHtml(doc.url)}</div>` : ''}</div>`).join('')
+      const entries = petObjectEntries(docs);
+      return entries.length
+        ? entries.map(({ value: doc, index: i }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-pet-doc-open="${i}">📄 ${escapeHtml(doc.name)}</button><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="document" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="docs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${doc.data ? '<div class="pet-row-sub">📎 Fichier joint — cliquer pour ouvrir</div>' : doc.url ? `<div class="pet-row-sub">${escapeHtml(doc.url)}</div>` : ''}</div>`).join('')
         : '<p class="pet-empty">Aucun document enregistré.</p>';
     }
     function petIdentificationHTML(d) {
       return `<div class="pet-info-row"><span>🆔 N° identification</span><span class="pet-row-actions"><span class="pet-walk-by">${d.idNumber ? escapeHtml(d.idNumber) : 'Non renseigné'}</span><button type="button" class="pet-mini-btn" data-pet-action="identification" aria-label="Modifier">✎</button></span></div>`;
     }
     function petWeightChartHTML(weights, d) {
-      const sorted = [...weights].sort((a, b) => new Date(a.at) - new Date(b.at)).slice(-12);
+      const sorted = petObjectEntries(weights).map(({ value }) => value).sort((a, b) => new Date(a.at) - new Date(b.at)).slice(-12);
       const minKg = Number(d.weightIdealMin) || null;
       const maxKg = Number(d.weightIdealMax) || null;
       const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -8880,9 +8910,9 @@
       return Number.isFinite(number) ? number.toFixed(2) : '0.00';
     }
     function petArchiveDocsHTML(docs, category, emptyText = 'Aucun document enregistré.') {
-      const rows = docs.map((doc, index) => ({ doc, index })).filter(({ doc }) => petDocCategory(doc) === category);
+      const rows = petObjectEntries(docs).filter(({ value: doc }) => petDocCategory(doc) === category);
       if (!rows.length) return emptyText ? `<p class="pet-empty">${escapeHtml(emptyText)}</p>` : '';
-      return rows.map(({ doc, index }) => {
+      return rows.map(({ value: doc, index }) => {
         const meta = [
           doc.date ? petFormatDate(doc.date) : '',
           doc.amount !== undefined && doc.amount !== '' ? `${petMoney(doc.amount)} €` : '',
@@ -8894,7 +8924,7 @@
     }
     function petArchiveVaccinsHTML(d, docs) {
       const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
-      const vaccineRows = vaccins.map((v, i) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💉 ${escapeHtml(v.name || 'Vaccin')}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="vaccin" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="vaccins:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${v.date ? `Valable jusqu’au ${petFormatDate(v.date)}` : 'Date non renseignée'}</div></div>`).join('');
+      const vaccineRows = petObjectEntries(vaccins).map(({ value: v, index: i }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💉 ${escapeHtml(v.name || 'Vaccin')}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="vaccin" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="vaccins:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${v.date ? `Valable jusqu’au ${petFormatDate(v.date)}` : 'Date non renseignée'}</div></div>`).join('');
       const content = vaccineRows + petArchiveDocsHTML(docs, 'Vaccins', '');
       return content || '<p class="pet-empty">Aucun certificat de vaccination enregistré.</p>';
     }
@@ -8905,7 +8935,7 @@
       return `<div class="pet-rdv-compact"><div class="pet-rdv-compact-title">🛡 ${escapeHtml(insurance.provider || 'Assurance santé animale')}</div><div class="pet-rdv-compact-sub">${escapeHtml(insurance.contract || 'Contrat non renseigné')}</div>${insurance.coverage ? `<div class="pet-row-sub">${escapeHtml(insurance.coverage)}</div>` : ''}<span class="pet-badge ${active ? 'pet-badge-green' : 'pet-badge-grey'}">${active ? 'Actif ✓ · Tiers payant inclus' : 'Inactif'}</span></div>`;
     }
     function petArchiveInvoiceTotalHTML(docs) {
-      const invoices = docs.filter((doc) => petDocCategory(doc) === 'Factures');
+      const invoices = petObjectEntries(docs).map(({ value }) => value).filter((doc) => petDocCategory(doc) === 'Factures');
       if (!invoices.length) return 'Aucune facture enregistrée';
       const total = invoices.reduce((sum, doc) => sum + (Number(doc.amount) || 0), 0);
       const paid = invoices.reduce((sum, doc) => sum + (Number(doc.paid) || 0), 0);
@@ -9200,7 +9230,7 @@
       setPetHTML('pet-archive-invoice-total', petArchiveInvoiceTotalHTML(docs));
       setPetHTML('pet-archive-prescriptions', petArchiveDocsHTML(docs, 'Ordonnances', 'Aucune ordonnance enregistrée.'));
       setPetHTML('pet-archive-analyses', petArchiveDocsHTML(docs, 'Analyses', 'Aucune analyse ou imagerie enregistrée.'));
-      const otherDocs = docs.filter((doc) => petDocCategory(doc) === 'Autres');
+      const otherDocs = petObjectEntries(docs).filter(({ value }) => petDocCategory(value) === 'Autres');
       setPetHTML('pet-archive-others', petArchiveDocsHTML(docs, 'Autres', ''));
       document.getElementById('pet-archive-others-card')?.classList.toggle('hidden', !otherDocs.length);
       setPetHTML('pet-settings-profile', petSettingsProfileHTML(d));
@@ -9325,7 +9355,13 @@
     });
     document.addEventListener('click', (e) => {
       const tile = e.target.closest('[data-pet-doc-tile]');
-      if (tile) showToast(`« ${tile.dataset.petDocTile} » : liaison à définir prochainement`);
+      if (tile) {
+        const targets = { Passeport: 'pet-archive-identity', Assurance: 'pet-archive-insurance', Ordonnances: 'pet-archive-prescriptions', Photos: 'pet-archive-analyses' };
+        showPetView('documents');
+        const target = targets[tile.dataset.petDocTile];
+        if (target) setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+        return;
+      }
       const docBtn = e.target.closest('[data-pet-doc-open]');
       if (!docBtn) return;
       const doc = (state.dog && Array.isArray(state.dog.docs) ? state.dog.docs : [])[parseInt(docBtn.dataset.petDocOpen, 10)];
@@ -9334,10 +9370,14 @@
       if (target) window.open(target, '_blank', 'noopener');
       else showToast('Aucun fichier ou lien joint à ce document');
     });
-    document.querySelectorAll('[data-pet-soon]').forEach((btn) => btn.addEventListener('click', () => showToast(`« ${btn.dataset.petSoon} » arrive dans une prochaine version`)));
     document.querySelectorAll('[data-pet-nav]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petNav)));
     document.querySelectorAll('[data-pet-goto]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petGoto)));
-    document.querySelectorAll('[data-pet-scroll]').forEach((btn) => btn.addEventListener('click', () => document.getElementById(btn.dataset.petScroll)?.scrollIntoView({ behavior: 'smooth', block: 'center' })));
+    document.querySelectorAll('[data-pet-scroll]').forEach((btn) => btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.petScroll);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.querySelector('input, select, button')?.focus({ preventScroll: true });
+    }));
     // ---------- Modales d'action univers animal ----------
     const PET_ACTIONS = {
       rdv: {
