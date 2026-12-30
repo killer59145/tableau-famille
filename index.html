@@ -546,6 +546,116 @@
         </nav>
   </div>
 
+  <div id="mobilite-page-modal" class="fixed inset-0 z-[60] hidden flex-col mobilite-universe" role="dialog" aria-modal="true" aria-label="Univers Mobilité">
+    <div class="pet-universe-scroll custom-scroll mobilite-scroll">
+      <div class="pet-universe-topbar">
+        <div class="pet-topbar-left">
+          <button id="mobilite-page-close" type="button" class="pet-back-btn">← Retour à la page principale</button>
+          <button id="btn-mobilite-undo" type="button" class="pet-back-btn" disabled title="Annuler la dernière action">↶ Annuler</button>
+        </div>
+        <div class="pet-topbar-right">
+          <span class="mobilite-topbar-label">🚗 Maison &amp; Famille · Mobilité</span>
+        </div>
+      </div>
+
+      <div class="pet-title-zone mobilite-title-zone">
+        <img src="assets/mobilite-mascot.png" alt="" class="pet-mascot mobilite-mascot" aria-hidden="true" />
+        <div class="panel-card pet-title-card mobilite-title-card">
+          <div class="pet-title-row">
+            <div>
+              <h3 id="mobilite-page-title" class="font-display pet-title">🚗 TABLEAU DE BORD MOBILITÉ</h3>
+              <p id="mobilite-page-subtitle" class="mobilite-title-subtitle">Véhicules, carburant, entretien et échéances de la famille</p>
+            </div>
+            <div class="pet-actions">
+              <button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button>
+              <button type="button" class="pet-action-btn" data-mobilite-action="fill">＋ Plein / conso</button>
+              <button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button>
+              <button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="mobilite-view-accueil" class="pet-view">
+        <div id="mobilite-stats" class="mobilite-stats"></div>
+        <div class="pet-universe-grid mobilite-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">VOS VÉHICULES <span id="mobilite-vehicle-count"></span></h4>
+            <div id="mobilite-vehicles" class="mobilite-vehicle-list"></div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="vehicules">Gérer les véhicules</button>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ÉCHÉANCES, ASSURANCE &amp; AMENDES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📅 Prochaines échéances</div>
+              <div id="mobilite-deadlines" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🛡 Assurances</div>
+              <div id="mobilite-insurance" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚠ Amendes</div>
+              <div id="mobilite-fines" class="pet-info-list"></div>
+            </div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="echeances">Voir les échéances</button>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">CARBURANT, ENTRETIEN &amp; DOCUMENTS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⛽ Dernier plein / consommation</div>
+              <div id="mobilite-fuel-summary" class="pet-info-list"></div>
+              <button type="button" class="pet-link-btn" data-mobilite-goto="carburant">Ouvrir le carnet carburant →</button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🔧 Dernier entretien</div>
+              <div id="mobilite-maintenance-summary" class="pet-info-list"></div>
+              <button type="button" class="pet-link-btn" data-mobilite-goto="entretien">Ouvrir le carnet d’entretien →</button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📄 Documents</div>
+              <div class="pet-doc-grid">
+                <button type="button" class="pet-doc-tile" data-mobilite-goto="documents"><span class="pet-doc-tile-icon">📄</span><span>Documents</span></button>
+                <button type="button" class="pet-doc-tile" data-mobilite-action="document"><span class="pet-doc-tile-icon">＋</span><span>Ajouter</span></button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="mobilite-view-detail" class="pet-view hidden">
+        <div id="mobilite-detail-content" class="mobilite-detail-content"></div>
+      </div>
+    </div>
+    <nav class="pet-bottomnav mobilite-bottomnav" aria-label="Navigation univers Mobilité">
+      <button type="button" class="pet-nav-btn active" data-mobilite-nav="accueil">🚗 Accueil</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="vehicules">🚘 Véhicules</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="carburant">⛽ Carburant</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="entretien">🔧 Entretien</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="echeances">📅 Échéances</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="documents">📄 Documents</button>
+    </nav>
+  </div>
+
+  <div id="mobilite-action-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Action Mobilité">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 id="mobilite-action-title" class="font-display text-lg font-extrabold text-white"></h3>
+        <button id="mobilite-action-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="mobilite-action-body" class="space-y-3 mobilite-action-body"></div>
+      <div class="flex gap-2 pt-2">
+        <button id="mobilite-action-cancel" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+        <button id="mobilite-action-ok" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer ✓</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODALE ACTION UNIVERS ANIMAL -->
   <div id="pet-action-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Action animal de compagnie">
     <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
@@ -1510,6 +1620,7 @@
           <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
             <span id="fullscreen-btn-label">⛶ Plein écran</span>
           </button>
+          <button id="btn-open-mobilite" type="button" title="Ouvrir l’univers Mobilité" aria-label="Ouvrir l’univers Mobilité" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">🚗</button>
           <button id="btn-home-settings" type="button" data-jump-tab="settings" title="Réglages" aria-label="Réglages" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">⚙</button>
         </div>
       </div>

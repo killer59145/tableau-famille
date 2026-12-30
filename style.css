@@ -3711,3 +3711,47 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   .pet-doc-tile { min-height: 45px; }
   .pet-bottomnav { margin-bottom: 6px; padding: 8px 12px; gap: 10px; }
 }
+
+#btn-open-mobilite::before { content: "🚗"; }
+.mobilite-universe { background: #0b1220 url('assets/mobilite-bg.jpg') center / cover no-repeat; }
+.mobilite-universe::before { content: ''; position: absolute; inset: 0; background: rgba(8, 12, 24, .58); pointer-events: none; }
+.mobilite-scroll { position: relative; }
+.mobilite-topbar-label { display: inline-block; padding: 9px 13px; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(10,15,28,.78); color: #f4c95d; font-size: 13px; font-weight: 800; }
+.mobilite-title-zone { margin-top: 42px; }
+.mobilite-mascot { left: 18%; top: -106px; width: 132px; }
+.mobilite-title-card { background: rgba(15, 27, 43, .96); }
+.mobilite-title-subtitle { margin: 4px 0 0; color: #aebecd; font-size: 12px; font-weight: 600; }
+.mobilite-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
+.mobilite-stat { min-width: 0; padding: 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(20,35,54,.96); }
+.mobilite-stat-label { color: #aebecd; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.mobilite-stat-value { margin-top: 4px; color: #f4f7fa; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.mobilite-grid { flex: 1 1 0; min-height: 0; }
+.mobilite-vehicle-list, .mobilite-detail-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.mobilite-vehicle-card { min-width: 0; padding: 10px 11px; border: 1px solid rgba(255,255,255,.10); border-radius: 12px; background: rgba(255,255,255,.05); }
+.mobilite-vehicle-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mobilite-vehicle-color { width: 12px; height: 38px; flex-shrink: 0; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; }
+.mobilite-vehicle-meta { flex: 1; min-width: 0; }
+.mobilite-vehicle-meta .pet-row-main { font-size: 14px; }
+.mobilite-detail-content { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.mobilite-detail-section { min-height: 0; }
+.mobilite-action-body { max-height: 65vh; overflow-y: auto; }
+.mobilite-bottomnav { gap: 12px; }
+
+@media (min-width: 1024px) {
+  .mobilite-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (min-width: 1024px) {
+  .mobilite-universe { overflow: hidden; }
+  .mobilite-scroll { overflow-y: hidden; }
+  .mobilite-title-zone { margin-top: 42px; }
+  .mobilite-mascot { top: -106px; width: 132px; }
+  .mobilite-detail-content { overflow-y: auto; padding-right: 4px; }
+  .mobilite-bottomnav { flex-wrap: nowrap; }
+}
+@media (max-width: 640px) {
+  .mobilite-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobilite-mascot { top: -82px; width: 100px; }
+  .mobilite-bottomnav { flex-wrap: wrap; gap: 8px; }
+}
+.mobilite-title-card .pet-title-row, .mobilite-title-card .pet-actions { flex-wrap: wrap; }
+.mobilite-action-body select option { color: #0f172a; }
