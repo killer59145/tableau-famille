@@ -161,19 +161,16 @@
         </div>
         <div class="pet-universe-grid">
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ACTIVITÉ, ÉTAT &amp; CHRONOLOGIE</h4>
+            <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🔥 Activité de la semaine</div>
-              <div id="pet-accueil-activity-chart" class="pet-chart"></div>
+              <div class="pet-subcard-title">🐾 Sortie du jour</div>
+              <div id="pet-accueil-today-summary" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-accueil-today-bar" class="pet-progress-fill"></div></div>
+              <div id="pet-accueil-today-list" class="pet-walks-list"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🕐 Dernières activités</div>
-              <div id="pet-accueil-activities" class="pet-walks-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title pet-subcard-title-row">📄 Documents &amp; Rappels <button type="button" class="pet-mini-btn" data-pet-action="document" aria-label="Ajouter un document">＋</button></div>
-              <div id="pet-accueil-docs" class="pet-walks-list"></div>
-              <div id="pet-accueil-identification" class="pet-info-list"></div>
+              <div class="pet-subcard-title pet-subcard-title-row">💊 Soins &amp; Traitements <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
+              <div id="pet-accueil-treatments" class="pet-walks-list"></div>
             </div>
           </section>
           <section class="panel-card pet-panel">
@@ -194,16 +191,23 @@
             </div>
           </section>
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
+            <h4 class="pet-panel-title">ACTIVITÉ, ÉTAT &amp; CHRONOLOGIE</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🐾 Sortie du jour</div>
-              <div id="pet-accueil-today-summary" class="pet-walks-summary"></div>
-              <div class="pet-progress"><div id="pet-accueil-today-bar" class="pet-progress-fill"></div></div>
-              <div id="pet-accueil-today-list" class="pet-walks-list"></div>
+              <div class="pet-subcard-title">🔥 Activité de la semaine</div>
+              <div id="pet-accueil-activity-chart" class="pet-chart"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title pet-subcard-title-row">💊 Soins &amp; Traitements <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
-              <div id="pet-accueil-treatments" class="pet-walks-list"></div>
+              <div class="pet-subcard-title">🕐 Dernières activités</div>
+              <div id="pet-accueil-activities" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📄 Documents &amp; Rappels</div>
+              <div class="pet-doc-grid">
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Passeport"><span class="pet-doc-tile-icon">🛂</span><span>Passeport</span></button>
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Assurance"><span class="pet-doc-tile-icon">🛡</span><span>Assurance</span></button>
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Ordonnances"><span class="pet-doc-tile-icon">📄</span><span>Ordonnances</span></button>
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Photos"><span class="pet-doc-tile-icon">📷</span><span>Photos</span></button>
+              </div>
             </div>
           </section>
         </div>

@@ -8775,6 +8775,14 @@
         next.address ? `<div class="pet-info-row"><span>📍 ${escapeHtml(next.address)}</span></div>` : '',
       ].filter(Boolean).join('');
     }
+    function petRdvCompactHTML() {
+      const next = petNextRdv();
+      if (!next) return '<p class="pet-empty">Aucun rendez-vous planifié.</p>';
+      const dateStr = next.at ? petFormatDate(next.at) : 'Date à définir';
+      const timeStr = next.time ? ` à ${escapeHtml(next.time)}` : '';
+      const clinic = [next.clinic, next.practitioner].filter(Boolean).map(escapeHtml).join(' • ');
+      return `<div class="pet-rdv-compact"><div class="pet-rdv-compact-title">💉 ${escapeHtml(next.title || 'Rendez-vous vétérinaire')}</div><div class="pet-rdv-compact-sub">${dateStr}${timeStr}${clinic ? ` • ${clinic}` : ''}</div></div>`;
+    }
     function petPreventionBadge(next) {
       if (!next) return '<span class="pet-badge pet-badge-grey">Non renseigné</span>';
       const days = petDaysUntil(next);
@@ -8782,15 +8790,22 @@
       if (days <= 7) return `<span class="pet-badge pet-badge-amber">${days === 0 ? 'À donner aujourd’hui' : `À donner • ${petFormatDate(next)}`}</span>`;
       return `<span class="pet-badge pet-badge-green">À jour • Prochain le ${petFormatDate(next)}</span>`;
     }
-    function petPreventionRowsHTML(d) {
-      const row = (icon, label, last, next, action) => {
-        const pct = petProgressPct(last, next);
-        return `<div class="pet-info-row pet-row-col pet-row-click" data-pet-action="${action}"><div class="pet-row-main"><span>${icon} ${label}</span><span class="pet-row-actions">${petPreventionBadge(next)}</span></div>${pct !== null ? `<div class="pet-progress"><div class="pet-progress-fill" style="width:${pct}%"></div></div>` : ''}</div>`;
+    function petPreventionRowsHTML(d, withProgress) {
+      const row = (icon, label, last, next, action, badgeKind) => {
+        const pct = withProgress ? petProgressPct(last, next) : null;
+        let badge = petPreventionBadge(next);
+        if (badgeKind === 'grooming' && next) {
+          const days = petDaysUntil(next);
+          badge = days !== null && days < 0
+            ? `<span class="pet-badge pet-badge-amber">En retard de ${Math.abs(days)} j</span>`
+            : `<span class="pet-badge pet-badge-teal">Prévu le ${petFormatDate(next)}</span>`;
+        }
+        return `<div class="pet-info-row pet-row-col pet-row-click" data-pet-action="${action}"><div class="pet-row-main"><span>${icon} ${label}</span><span class="pet-row-actions">${badge}</span></div>${pct !== null ? `<div class="pet-progress"><div class="pet-progress-fill" style="width:${pct}%"></div></div>` : ''}</div>`;
       };
       return [
         row('🐾', 'Anti-puces / Tiques', d.antipuceLast, d.antipuceNext, 'antipuce'),
         row('💊', 'Vermifuge', d.vermifugeLast, d.vermifugeNext, 'vermifuge'),
-        row('✂', 'Toilettage', d.groomingLast, d.groomingNext, 'vermifuge'),
+        row('✂', 'Toilettage', d.groomingLast, d.groomingNext, 'vermifuge', 'grooming'),
       ].join('');
     }
     function petTreatmentsHTML(treatments) {
@@ -8812,7 +8827,12 @@
     }
     function petWeightChartHTML(weights, d) {
       const sorted = [...weights].sort((a, b) => new Date(a.at) - new Date(b.at)).slice(-12);
-      if (sorted.length < 2) return '<p class="pet-empty">Ajoute au moins 2 pesées pour voir la courbe.</p>';
+      if (sorted.length < 2) {
+        const minKg = Number(d.weightIdealMin) || null;
+        const maxKg = Number(d.weightIdealMax) || null;
+        const zone = minKg !== null && maxKg !== null ? `<rect x="0" y="20" width="300" height="70" fill="rgba(52, 211, 153, .10)" /><text x="150" y="60" text-anchor="middle" font-size="10" fill="#6ee7b7">Zone idéale ${minKg}–${maxKg} kg</text>` : '';
+        return `<svg class="pet-weight-svg" viewBox="0 0 300 120" role="img" aria-label="Courbe de poids">${zone}<line x1="10" y1="110" x2="290" y2="110" stroke="rgba(255,255,255,.15)" stroke-width="1" /><text x="150" y="95" text-anchor="middle" font-size="11" fill="#64748b">En attente de pesées</text></svg>`;
+      }
       const minKg = Number(d.weightIdealMin) || null;
       const maxKg = Number(d.weightIdealMax) || null;
       const kgs = sorted.map((w) => Number(w.kg) || 0);
@@ -8896,7 +8916,13 @@
         }
       };
       renderToday('pet-sorties');
-      renderToday('pet-accueil');
+      const accueilTodayListEl = document.getElementById('pet-accueil-today-list');
+      if (accueilTodayListEl) {
+        const latestWalks = [...walks].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3);
+        accueilTodayListEl.innerHTML = latestWalks.length
+          ? latestWalks.map((w) => petWalkFullRow(w, walks.indexOf(w), false)).join('')
+          : '<p class="pet-empty">Aucune sortie notée. À toi de jouer ! 🐾</p>';
+      }
       const weekStatsEl = document.getElementById('pet-sorties-week-stats');
       if (weekStatsEl) {
         const avg = weekWalks.length ? Math.round(weekMin / weekWalks.length) : 0;
@@ -9008,17 +9034,16 @@
       const rdvEl = document.getElementById('pet-rdv');
       if (rdvEl) rdvEl.innerHTML = rdvHtml;
       const accueilRdvEl = document.getElementById('pet-accueil-rdv');
-      if (accueilRdvEl) accueilRdvEl.innerHTML = rdvHtml;
+      if (accueilRdvEl) accueilRdvEl.innerHTML = petRdvCompactHTML();
       const treatHtml = petTreatmentsHTML(treatments);
       const treatmentsEl = document.getElementById('pet-treatments');
       if (treatmentsEl) treatmentsEl.innerHTML = treatHtml;
       const accueilTreatmentsEl = document.getElementById('pet-accueil-treatments');
       if (accueilTreatmentsEl) accueilTreatmentsEl.innerHTML = treatHtml;
-      const prevHtml = petPreventionRowsHTML(d);
       const preventionEl = document.getElementById('pet-prevention');
-      if (preventionEl) preventionEl.innerHTML = prevHtml;
+      if (preventionEl) preventionEl.innerHTML = petPreventionRowsHTML(d, true);
       const accueilPreventionEl = document.getElementById('pet-accueil-prevention');
-      if (accueilPreventionEl) accueilPreventionEl.innerHTML = prevHtml;
+      if (accueilPreventionEl) accueilPreventionEl.innerHTML = petPreventionRowsHTML(d, false);
       const vaccinesEl = document.getElementById('pet-vaccins-list');
       if (vaccinesEl) {
         vaccinesEl.innerHTML = vaccins.length ? vaccins.map((v, i) => {
@@ -9049,13 +9074,9 @@
       const idHtml = petIdentificationHTML(d);
       const identificationEl = document.getElementById('pet-identification');
       if (identificationEl) identificationEl.innerHTML = idHtml;
-      const accueilIdentificationEl = document.getElementById('pet-accueil-identification');
-      if (accueilIdentificationEl) accueilIdentificationEl.innerHTML = idHtml;
       const docsHtml = petDocsHTML(docs);
       const docsEl = document.getElementById('pet-docs');
       if (docsEl) docsEl.innerHTML = docsHtml;
-      const accueilDocsEl = document.getElementById('pet-accueil-docs');
-      if (accueilDocsEl) accueilDocsEl.innerHTML = docsHtml;
 
       const weightCurrentEl = document.getElementById('pet-weight-current');
       if (weightCurrentEl) {
@@ -9153,6 +9174,8 @@
       saveState(); renderDashboard(); renderPetPage(); renderPetRdvsList(); showToast('Élément supprimé');
     });
     document.addEventListener('click', (e) => {
+      const tile = e.target.closest('[data-pet-doc-tile]');
+      if (tile) showToast(`« ${tile.dataset.petDocTile} » : liaison à définir prochainement`);
       const docBtn = e.target.closest('[data-pet-doc-open]');
       if (!docBtn) return;
       const doc = (state.dog && Array.isArray(state.dog.docs) ? state.dog.docs : [])[parseInt(docBtn.dataset.petDocOpen, 10)];

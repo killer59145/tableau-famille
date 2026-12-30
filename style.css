@@ -3599,3 +3599,15 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-badge-grey { background: rgba(148, 163, 184, .15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, .4); }
 .pet-row-click { cursor: pointer; }
 .pet-row-click:hover { background: rgba(255, 255, 255, .08); }
+
+#pet-accueil-today-list, #pet-accueil-activities { max-height: none; overflow-y: visible; }
+#pet-accueil-treatments { min-height: 90px; }
+.pet-doc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pet-doc-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; padding: 10px 4px; color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer; min-height: 66px; }
+.pet-doc-tile:hover { background: rgba(255, 255, 255, .12); }
+.pet-doc-tile-icon { font-size: 22px; }
+.pet-rdv-compact { border: 1px solid rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .08); border-radius: 10px; padding: 10px 12px; }
+.pet-rdv-compact-title { font-size: 13px; font-weight: 800; color: #fff; }
+.pet-rdv-compact-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+.pet-nav-btn { font-weight: 800; letter-spacing: -0.02em; color: #f1f5f9; }
+.pet-nav-btn.active { background: rgba(45, 212, 191, .35); color: #5eead4; }
