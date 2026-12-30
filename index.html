@@ -1040,23 +1040,18 @@
               </div>
             </div>
           </div>
-          <section id="mission-card" class="p-3 flex flex-col gap-2 rounded-2xl border border-amber-400/25 bg-white/[0.04]">
-            <div class="flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-400">
-              <span class="truncate">⚡ Mission anti-bazar</span>
-              <button id="tomorrow-open" type="button" class="hidden min-h-[36px] px-2.5 rounded-lg bg-white/10 text-indigo-200 text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">🌙 Demain</button>
-              <button id="mission-next" type="button" class="min-h-[36px] px-2.5 text-slate-400 hover:text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">Changer ↷</button>
+          <section id="mission-card" class="p-2.5 flex flex-col gap-1.5 rounded-2xl border border-amber-400/25 bg-white/[0.04]">
+            <div class="flex items-center gap-2">
+              <span class="truncate text-xs font-extrabold uppercase tracking-wider text-amber-400 flex-1">⚡ <span id="mission-title" class="normal-case">Dégager le canapé &amp; ranger le salon</span></span>
+              <div id="mission-clock" class="text-base font-extrabold text-amber-400 tabular-nums shrink-0">⏱️ 07:00</div>
             </div>
-            <div class="space-y-1">
-              <div id="mission-title" class="text-base sm:text-lg font-extrabold text-white leading-snug">Dégager le canapé &amp; ranger le salon</div>
-              <p id="mission-tip" class="text-xs text-slate-400 leading-snug">Panier de tri ou sa place, sans chercher la perfection.</p>
-            </div>
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-1 min-w-[180px]">
-                <button id="mission-btn-start" type="button" class="flex-1 bg-amber-600/20 border border-amber-500/40 hover:bg-amber-600/30 text-amber-300 h-10 px-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap">Démarrer</button>
-                <button id="mission-btn-reset" type="button" title="Réinitialiser le chrono" class="bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 h-10 px-3 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shrink-0">↺</button>
-                <button id="mission-btn-done" type="button" class="flex-1 bg-white/5 hover:bg-white/10 text-white h-10 px-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap">Terminé ✓</button>
-              </div>
-              <div id="mission-clock" class="text-xl sm:text-2xl font-extrabold text-amber-400 tracking-tight tabular-nums shrink-0 pl-1">⏱️ 07:00</div>
+            <p id="mission-tip" class="hidden text-xs text-slate-400">Panier de tri ou sa place, sans chercher la perfection.</p>
+            <div class="flex items-center gap-1.5">
+              <button id="mission-btn-start" type="button" class="flex-1 bg-amber-600/20 border border-amber-500/40 hover:bg-amber-600/30 text-amber-300 h-8 px-2 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap">Démarrer</button>
+              <button id="mission-btn-reset" type="button" title="Réinitialiser le chrono" class="bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 h-8 px-2.5 rounded-lg text-xs font-bold cursor-pointer shrink-0">↺</button>
+              <button id="mission-btn-done" type="button" class="flex-1 bg-white/5 hover:bg-white/10 text-white h-8 px-2 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap">Terminé ✓</button>
+              <button id="mission-next" type="button" class="h-8 px-2 text-slate-400 hover:text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">Changer ↷</button>
+              <button id="tomorrow-open" type="button" class="hidden h-8 px-2 rounded-lg bg-white/10 text-indigo-200 text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">🌙 Demain</button>
             </div>
           </section>
           <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
@@ -1137,7 +1132,7 @@
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">📝 Notes famille</h2>
             <span class="text-[13px] text-slate-500">Partagées</span>
           </div>
-          <div id="notes-list" class="flex-1 space-y-1.5 overflow-y-auto custom-scroll pr-1 max-h-[180px]"></div>
+          <div id="notes-list" class="flex-1 space-y-1.5 overflow-y-auto custom-scroll pr-1"></div>
           <form id="note-form" class="flex items-center gap-1.5">
             <input id="note-text" type="text" maxlength="140" required placeholder="Ajouter une note…" class="flex-1 min-w-0 min-h-[40px] px-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs sm:text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500/40" />
             <select id="note-author" aria-label="Auteur de la note" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"></select>
