@@ -8742,16 +8742,17 @@
       const entries = Object.entries(counts);
       const total = entries.reduce((s, [, v]) => s + v, 0);
       if (!total) return '<p class="pet-empty">Note des sorties avec un type pour voir la répartition.</p>';
+      const active = entries.filter(([, v]) => v > 0);
       const colors = ['#2dd4bf', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
       const cx = 80; const cy = 80; const rOuter = 72; const rInner = 44;
       const rad = (a) => (a * Math.PI) / 180;
       const pt = (r, a) => `${(cx + r * Math.cos(rad(a))).toFixed(1)} ${(cy + r * Math.sin(rad(a))).toFixed(1)}`;
       let svg;
-      if (entries.length === 1) {
-        svg = `<circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="${colors[0]}" /><circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#101a2c" />`;
+      if (active.length === 1) {
+        svg = `<circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="${colors[entries.indexOf(active[0]) % colors.length]}" /><circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#101a2c" />`;
       } else {
         let angle = -90;
-        svg = entries.map(([, value], i) => {
+        svg = active.map(([, value], i) => {
           const a0 = angle; const a1 = angle + (value / total) * 360; angle = a1;
           const large = a1 - a0 > 180 ? 1 : 0;
           const mid = (a0 + a1) / 2;
@@ -8885,11 +8886,17 @@
           petInfoRow('🛣 Distance totale', `${weekDist > 0 ? `${weekDist.toFixed(1)} km` : '—'} ${delta(weekDist, prevDist)}`),
           petInfoRow('⏱ Temps moyen / sortie', `${avg} min ${delta(avg, prevAvg)}`),
           petInfoRow('🏃 Rythme', `${pace ? `${pace.toFixed(1)} km/h` : '—'}${stepsDay ? ` • ~${stepsDay.toLocaleString('fr-FR')} pas / jour` : ''} ${pace && prevPace ? delta(pace, prevPace) : ''}`),
+          petInfoRow('🏆 Meilleure journée', (() => {
+            let best = null;
+            days7.forEach((day, i) => { if (!best || minutesByDay[i] > best.min) best = { label: day.label, min: minutesByDay[i] }; });
+            return best && best.min > 0 ? `${best.label} • ${best.min} min` : '—';
+          })()),
+          petInfoRow('📅 Jours actifs', `${minutesByDay.filter((m) => m > 0).length}/7 jours avec sortie`),
         ].filter(Boolean).join('');
       }
       const sortiesChartEl = document.getElementById('pet-sorties-chart');
       if (sortiesChartEl) sortiesChartEl.innerHTML = petChartHTML(days7, minutesByDay, ' min');
-      const typeCounts = {};
+      const typeCounts = { 'Quartier & Laisse': 0, 'Parc & Nature': 0, 'Forêt & Randonnée': 0 };
       walks.forEach((w) => { if (w.type) typeCounts[w.type] = (typeCounts[w.type] || 0) + 1; });
       const typesHTML = Object.keys(typeCounts).length
         ? Object.entries(typeCounts).map(([type, count]) => petInfoRow(escapeHtml(type), `${count} (${Math.round((count / walks.length) * 100)}%)`)).join('')

@@ -3535,7 +3535,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-progress-fill { height: 100%; width: 0%; background: #34d399; border-radius: 6px; transition: width .3s; }
 .pet-progress-fill-blue { background: #38bdf8; }
 .pet-progress-fill-teal { background: #2dd4bf; }
-.pet-chart { display: flex; align-items: flex-end; gap: 6px; min-height: 180px; flex: 1; padding-top: 6px; }
+.pet-chart { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-top: 6px; }
 .pet-chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; min-width: 0; }
 .pet-chart-bar { width: 100%; max-width: 34px; background: #14b8a6; border-radius: 6px 6px 0 0; min-height: 3px; }
 .pet-chart-bar.pet-chart-bar-empty { background: rgba(255, 255, 255, .12); }
@@ -3574,3 +3574,8 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-delta { font-size: 11px; font-weight: 800; margin-left: 6px; }
 .pet-delta-up { color: #6ee7b7; }
 .pet-delta-down { color: #fda4af; }
+
+#pet-sorties-today-list { max-height: none; overflow-y: visible; }
+.pet-bottomnav { background: rgba(8, 12, 24, .96); border-color: rgba(255, 255, 255, .22); box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }
+.pet-nav-btn { color: #e2e8f0; font-size: 13px; }
+.pet-nav-btn.active { background: rgba(45, 212, 191, .32); color: #5eead4; font-weight: 800; }

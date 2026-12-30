@@ -1,7 +1,7 @@
 /* Service worker — Tableau familial : application installable et hors-ligne.
    Stratégie « réseau d'abord, cache en secours » pour toujours servir la version la plus récente. */
 
-const SW_VERSION = 'v36';
+const SW_VERSION = 'v37';
 const SHELL_CACHE = 'tableau-famille-shell-' + SW_VERSION;
 const RUNTIME_CACHE = 'tableau-famille-runtime-' + SW_VERSION;
 const APP_SHELL = [
