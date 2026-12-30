@@ -9231,10 +9231,22 @@
       const weightsEl = document.getElementById('pet-weights');
       if (weightsEl) {
         weightsEl.innerHTML = weights.length
-          ? weights.map((w, i) => `<div class="pet-walk-row"><span>⚖ ${petFormatDate(w.at)} : <strong>${w.kg} kg</strong></span><span class="pet-walk-by">${escapeHtml(w.by || '')}</span><button type="button" data-pet-del="weights:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('')
+          ? weights.map((w, i) => `<div class="pet-walk-row"><span>⚖ ${petFormatDate(w.at)} : <strong>${w.kg} kg</strong></span><span class="pet-walk-by">${escapeHtml(w.by || '')}</span><button type="button" class="pet-action-btn pet-delete-weight" data-pet-delete-weight="${i}" aria-label="Supprimer la pesée">Supprimer</button></div>`).join('')
           : '<p class="pet-empty">Aucune pesée enregistrée.</p>';
       }
     }
+    function deletePetWeight(index) {
+      if (!state.dog || !Array.isArray(state.dog.weights)) return;
+      const i = Number(index);
+      if (!Number.isInteger(i) || i < 0 || i >= state.dog.weights.length) return;
+      pushUndoSnapshot();
+      state.dog.weights.splice(i, 1);
+      saveState(); renderPetPage(); showToast('Pesée supprimée ✓');
+    }
+    document.getElementById('pet-weights')?.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-pet-delete-weight]');
+      if (button) deletePetWeight(button.dataset.petDeleteWeight);
+    });
     document.getElementById('pet-page-close')?.addEventListener('click', closePetPage);
     document.getElementById('pet-page-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-page-modal') closePetPage(); });
     document.getElementById('pet-vaccins-list')?.addEventListener('click', (e) => {
