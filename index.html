@@ -161,49 +161,49 @@
         </div>
         <div class="pet-universe-grid">
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ACTIVITÉ &amp; DOCUMENTS</h4>
+            <h4 class="pet-panel-title">ACTIVITÉ, ÉTAT &amp; CHRONOLOGIE</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🆔 Documents &amp; Rappels</div>
-              <div id="pet-accueil-docs" class="pet-info-list"></div>
+              <div class="pet-subcard-title">🔥 Activité de la semaine</div>
+              <div id="pet-accueil-activity-chart" class="pet-chart"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🐾 Dernières activités</div>
-              <div id="pet-activities-list" class="pet-walks-list"></div>
+              <div class="pet-subcard-title">🕐 Dernières activités</div>
+              <div id="pet-accueil-activities" class="pet-walks-list"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">⭐ Jalons &amp; Événements clés</div>
-              <div id="pet-milestones" class="pet-walks-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">📝 Notes &amp; Observations</div>
-              <textarea id="pet-observations" class="pet-textarea" rows="4" placeholder="Forme, énergie, comportement..."></textarea>
+              <div class="pet-subcard-title pet-subcard-title-row">📄 Documents &amp; Rappels <button type="button" class="pet-mini-btn" data-pet-action="document" aria-label="Ajouter un document">＋</button></div>
+              <div id="pet-accueil-docs" class="pet-walks-list"></div>
+              <div id="pet-accueil-identification" class="pet-info-list"></div>
             </div>
           </section>
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">SANTÉ &amp; VÉTÉRINAIRE</h4>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">🏥 En un coup d'œil</div>
-              <div id="pet-accueil-sante" class="pet-info-list"></div>
-              <button type="button" class="pet-action-btn" data-pet-goto="sante">Ouvrir le dossier vétérinaire →</button>
+            <div class="pet-subcard pet-rdv-card">
+              <div class="pet-subcard-title">📅 Prochain Rendez-vous</div>
+              <div id="pet-accueil-rdv" class="pet-info-list"></div>
+              <button id="pet-accueil-rdv-details" type="button" class="pet-action-btn pet-btn-block">📅 Voir tous les RDV</button>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">⚖ Courbe de poids</div>
+              <div class="pet-subcard-title">🛡 Prévention &amp; Antiparasitaires</div>
+              <div id="pet-accueil-prevention" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">⚖ Courbe de poids <button id="pet-weight-history-btn" type="button" class="pet-mini-btn" aria-label="Historique des pesées">📊</button></div>
               <div id="pet-weight-current" class="pet-walks-summary"></div>
               <div id="pet-weight-chart"></div>
-              <div id="pet-weights" class="pet-walks-list"></div>
-              <button type="button" class="pet-action-btn" data-pet-action="poids">＋ Enregistrer une pesée</button>
             </div>
           </section>
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🐾 Sorties &amp; Balades</div>
-              <div id="pet-walks-summary" class="pet-walks-summary"></div>
-              <div class="pet-walk-form">
-                <select id="pet-walker" class="pet-select" aria-label="Qui promène l'animal ?"></select>
-                <button id="pet-walk-add" type="button" class="pet-action-btn">＋ Noter une sortie</button>
-              </div>
-              <div id="pet-walks-list" class="pet-walks-list custom-scroll"></div>
+              <div class="pet-subcard-title">🐾 Sortie du jour</div>
+              <div id="pet-accueil-today-summary" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-accueil-today-bar" class="pet-progress-fill"></div></div>
+              <div id="pet-accueil-today-list" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">💊 Soins &amp; Traitements <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
+              <div id="pet-accueil-treatments" class="pet-walks-list"></div>
             </div>
           </section>
         </div>
@@ -378,7 +378,7 @@
           <section class="panel-card pet-panel">
             <h4 class="pet-panel-title">PRÉVENTION &amp; VACCINS</h4>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🛡 Antiparasitaires</div>
+              <div class="pet-subcard-title">🛡 Prévention &amp; Antiparasitaires</div>
               <div id="pet-prevention" class="pet-info-list"></div>
             </div>
             <div class="pet-subcard">
@@ -397,6 +397,31 @@
               <div class="pet-subcard-title">📄 Ordonnances &amp; Documents</div>
               <div id="pet-docs" class="pet-walks-list"></div>
               <div id="pet-identification" class="pet-info-list"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-reglages" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">⚙ RÉGLAGES DE <span class="pet-name">POM POM</span> 🐾</h3>
+            </div>
+          </div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PRÉFÉRENCES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚖ Zone idéale de poids</div>
+              <div class="pet-form-grid">
+                <input id="pet-ideal-min" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Min (kg)" aria-label="Poids idéal minimum" />
+                <input id="pet-ideal-max" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Max (kg)" aria-label="Poids idéal maximum" />
+                <button id="pet-ideal-save" type="button" class="pet-action-btn">Enregistrer</button>
+              </div>
+              <p class="pet-row-sub">La courbe de poids se colore en vert quand le poids est dans cette zone, en orange sinon.</p>
             </div>
           </section>
         </div>
@@ -468,6 +493,17 @@
         <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
       </div>
       <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block">🏁 Terminer et noter la sortie</button>
+    </div>
+  </div>
+
+  <!-- MODALE HISTORIQUE DES PESÉES -->
+  <div id="pet-weight-history-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Historique des pesées">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">📊 Historique des pesées</h3>
+        <button id="pet-weight-history-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-weights" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
     </div>
   </div>
 
