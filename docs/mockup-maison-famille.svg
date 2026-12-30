@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title desc">
+<title id="title">Maquette Maison &amp; Famille</title><desc id="desc">Hub familial avec sous-menu Mobilité et entretien commun.</desc>
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#111d32"/><stop offset="1" stop-color="#070d18"/></linearGradient>
+<linearGradient id="card" x2="0" y2="1"><stop stop-color="#172940"/><stop offset="1" stop-color="#101d30"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#f4c95d" stop-opacity=".18"/><stop offset="1" stop-color="#f4c95d" stop-opacity="0"/></radialGradient>
+<filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-opacity=".28"/></filter>
+<style>.label{font:700 12px Arial;letter-spacing:1.4px;fill:#8fa4ba}.title{font:700 30px Arial;fill:#f8fafc}.subtitle{font:14px Arial;fill:#a9b8c9}.card-title{font:700 21px Arial;fill:#f8fafc}.card-text{font:13px Arial;fill:#b7c5d4}.small{font:12px Arial;fill:#9fb1c4}.nav{font:700 14px Arial;fill:#d7e0e9}.nav-small{font:12px Arial;fill:#9fb1c4}.button{font:700 12px Arial;fill:#102033}.light-button{font:700 12px Arial;fill:#f4c95d}</style>
+</defs>
+<rect x="0" y="0" width="1280" height="800" rx="0" fill="url(#bg)"/>
+<circle cx="1110" cy="80" r="260" fill="url(#glow)"/><circle cx="110" cy="770" r="300" fill="url(#glow)" opacity=".35"/>
+<g fill="#fff" opacity=".22"><circle cx="90" cy="70" r="2"/><circle cx="420" cy="45" r="1.5"/><circle cx="780" cy="82" r="2"/><circle cx="1190" cy="160" r="1.5"/><circle cx="70" cy="420" r="1.5"/><circle cx="1220" cy="570" r="2"/></g>
+<text x="32" y="32" class="label">ACCUEIL  /  MAISON &amp; FAMILLE</text>
+<text x="32" y="70" class="title">Maison &amp; Famille</text>
+<text x="32" y="96" class="subtitle">Le hub des univers de la famille</text>
+<rect x="1000" y="24" width="248" height="34" rx="17" fill="#1b3044" stroke="#38506b" stroke-width="1"/>
+<text x="1124" y="46" class="label" text-anchor="middle" fill="#f4c95d">GALAXIE SECONDAIRE</text>
+<rect x="32" y="130" width="250" height="580" rx="20" fill="#111e31" stroke="#2a3d55" stroke-width="1"/>
+<text x="54" y="162" class="label">EXPLORER</text>
+<text x="64" y="190" class="nav">▦  Dashboard</text>
+<text x="64" y="238" class="nav">⌂  Foyer</text>
+<rect x="48" y="262" width="218" height="40" rx="10" fill="#3a2d25"/>
+<text x="64" y="286" class="nav" fill="#f4c95d">🚗  Mobilité</text>
+<path d="M62 306 V438" stroke="#38506b" stroke-width="2"/>
+<circle cx="62" cy="314" r="3" fill="#f4c95d"/>
+<text x="76" y="318" class="nav-small">Tableau de bord</text>
+<circle cx="62" cy="342" r="3" fill="#f4c95d"/>
+<text x="76" y="346" class="nav-small">Véhicules</text>
+<circle cx="62" cy="370" r="3" fill="#f4c95d"/>
+<text x="76" y="374" class="nav-small">Carburant</text>
+<circle cx="62" cy="398" r="3" fill="#f4c95d"/>
+<text x="76" y="402" class="nav-small">Entretien</text>
+<circle cx="62" cy="426" r="3" fill="#f4c95d"/>
+<text x="76" y="430" class="nav-small">Échéances</text>
+<text x="64" y="478" class="nav">🐾  Pom-Pom</text>
+<text x="64" y="526" class="nav">★  Hugo</text>
+<text x="54" y="674" class="nav-small" fill="#f4c95d">←  Retour à l’accueil</text>
+<rect x="306" y="130" width="300" height="140" rx="18" fill="url(#card)" stroke="#2a3d55" stroke-width="1"/>
+<rect x="306" y="130" width="5" height="140" rx="3" fill="#42b8a5"/>
+<text x="328" y="162" class="card-title">⌂  Foyer</text>
+<text x="328" y="188" class="card-text">Tâches · Repas · Agenda</text>
+<text x="328" y="220" class="small">✓  3 tâches du jour</text>
+<text x="328" y="246" class="small">🍽  Repas du soir · 19:30</text>
+<rect x="622" y="130" width="620" height="140" rx="18" fill="url(#card)" stroke="#2a3d55" stroke-width="1"/>
+<rect x="622" y="130" width="5" height="140" rx="3" fill="#e88b3c"/>
+<text x="648" y="162" class="card-title" fill="#f4c95d">🚗  Mobilité</text>
+<text x="648" y="188" class="card-text">Véhicules · Carburant · Échéances</text>
+<rect x="648" y="204" width="100" height="28" rx="14" fill="#3a2d25"/>
+<text x="698.0" y="223" class="small" text-anchor="middle" fill="#f4c95d">Véhicules</text>
+<rect x="756" y="204" width="100" height="28" rx="14" fill="#3a2d25"/>
+<text x="806.0" y="223" class="small" text-anchor="middle" fill="#f4c95d">Carburant</text>
+<rect x="864" y="204" width="100" height="28" rx="14" fill="#3a2d25"/>
+<text x="914.0" y="223" class="small" text-anchor="middle" fill="#f4c95d">Entretien</text>
+<rect x="648" y="242" width="180" height="22" rx="11" fill="#f4c95d"/>
+<text x="738" y="258" class="button" text-anchor="middle">Ouvrir Mobilité  →</text>
+<g transform="translate(1060 142)">
+<path d="M10 55 L25 30 Q30 22 45 22 H90 Q105 22 115 35 L130 52 Q145 55 145 70 V85 H5 V65 Q5 55 10 55Z" fill="#e88b3c"/>
+<path d="M42 30 H88 Q98 30 106 42 L115 52 H30Z" fill="#b9d7e8"/>
+<circle cx="35" cy="85" r="14" fill="#0b1220" stroke="#f4c95d" stroke-width="4"/><circle cx="115" cy="85" r="14" fill="#0b1220" stroke="#f4c95d" stroke-width="4"/>
+<rect x="8" y="58" width="18" height="8" rx="4" fill="#fff3b0"/>
+</g>
+<rect x="306" y="286" width="300" height="120" rx="18" fill="url(#card)" stroke="#2a3d55" stroke-width="1"/>
+<rect x="306" y="286" width="5" height="120" rx="3" fill="#a78bfa"/>
+<text x="328" y="318" class="card-title">🐾  Pom-Pom</text>
+<text x="328" y="344" class="card-text">Balades · Santé · Repas</text>
+<text x="328" y="376" class="small">Son univers, son routine</text>
+<rect x="622" y="286" width="300" height="120" rx="18" fill="url(#card)" stroke="#2a3d55" stroke-width="1"/>
+<rect x="622" y="286" width="5" height="120" rx="3" fill="#60a5fa"/>
+<text x="644" y="318" class="card-title">★  Hugo</text>
+<text x="644" y="344" class="card-text">Missions · Étoiles · Jeux</text>
+<text x="644" y="376" class="small">Son progression</text>
+<rect x="940" y="286" width="308" height="120" rx="18" fill="url(#card)" stroke="#2a3d55" stroke-width="1"/>
+<rect x="940" y="286" width="5" height="120" rx="3" fill="#42b8a5"/>
+<text x="962" y="318" class="card-title">💶  Budget</text>
+<text x="962" y="344" class="card-text">Frais partagés</text>
+<rect x="962" y="360" width="164" height="28" rx="14" fill="#173b35"/>
+<text x="1044.0" y="379" class="small" text-anchor="middle" fill="#7ee2c2">Synchronisé  ✓</text>
+<rect x="306" y="422" width="942" height="278" rx="18" fill="url(#card)" stroke="#2a3d55" stroke-width="1"/>
+<rect x="306" y="422" width="5" height="278" rx="3" fill="#f4c95d"/>
+<text x="330" y="456" class="card-title">🔧  Entretien</text>
+<text x="330" y="480" class="card-text">Un carnet commun pour la mobilité et la maison</text>
+<rect x="330" y="496" width="82" height="28" rx="14" fill="#20364b"/>
+<text x="371.0" y="515" class="small" text-anchor="middle" fill="#d7e0e9">Tous</text>
+<rect x="420" y="496" width="112" height="28" rx="14" fill="#3a2d25"/>
+<text x="476.0" y="515" class="small" text-anchor="middle" fill="#f4c95d">Véhicules</text>
+<rect x="540" y="496" width="100" height="28" rx="14" fill="#20364b"/>
+<text x="590.0" y="515" class="small" text-anchor="middle" fill="#d7e0e9">Maison</text>
+<rect x="1000" y="442" width="220" height="28" rx="14" fill="#173b35"/>
+<text x="1110.0" y="461" class="small" text-anchor="middle" fill="#7ee2c2">Budget synchronisé  ✓</text>
+<rect x="330" y="552" width="890" height="56" rx="12" fill="#162a3d" stroke="#2a3d55" stroke-width="1"/>
+<text x="350" y="575" class="card-text" fill="#f8fafc">🚗  Vidange — MG ZS Hybrid+</text>
+<text x="350" y="595" class="small">Véhicule · 12 janv. 2026</text>
+<text x="1060" y="586" class="small" text-anchor="middle" fill="#f4c95d">Mobilité</text>
+<text x="1188" y="586" class="card-title" text-anchor="end" fill="#f4c95d">248 €</text>
+<rect x="330" y="620" width="890" height="56" rx="12" fill="#162a3d" stroke="#2a3d55" stroke-width="1"/>
+<text x="350" y="643" class="card-text" fill="#f8fafc">⌂  Révision chaudière</text>
+<text x="350" y="663" class="small">Maison · 18 janv. 2026</text>
+<text x="1060" y="654" class="small" text-anchor="middle" fill="#7ee2c2">Maison</text>
+<text x="1188" y="654" class="card-title" text-anchor="end" fill="#f4c95d">390 €</text>
+<text x="330" y="692" class="small" fill="#7ee2c2">Les frais sont synchronisés avec Budget  ✓</text>
+<text x="1198" y="692" class="light-button" text-anchor="end">Ouvrir le carnet  →</text>
+<text x="306" y="738" class="small">Parcours : Accueil  ›  Maison &amp; Famille  ›  Mobilité</text>
+<text x="1224" y="738" class="label" text-anchor="end">MAQUETTE CONCEPTUELLE · 10,1&quot; paysage</text>
+</svg>
