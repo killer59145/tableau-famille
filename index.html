@@ -549,9 +549,9 @@
   <div id="mobilite-page-modal" class="fixed inset-0 z-[60] hidden flex-col mobilite-universe" role="dialog" aria-modal="true" aria-label="Univers Mobilité">
     <div class="pet-universe-scroll custom-scroll mobilite-scroll">
       <div class="pet-universe-topbar">
-        <div class="pet-topbar-left">
+        <div class="pet-topbar-left mobilite-topbar-left">
           <button id="mobilite-page-close" type="button" class="pet-back-btn">← Retour à la page principale</button>
-          <button id="btn-mobilite-undo" type="button" class="pet-back-btn" disabled title="Annuler la dernière action">↶ Annuler</button>
+          <button id="btn-mobilite-undo" type="button" class="pet-back-btn hidden" disabled title="Annuler la dernière action Mobilité et Budget">↶ Annuler</button>
         </div>
         <div class="pet-topbar-right">
           <span class="mobilite-topbar-label">🚗 Maison &amp; Famille · Mobilité</span>
@@ -568,7 +568,6 @@
             </div>
             <div class="pet-actions">
               <button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button>
-              <button type="button" class="pet-action-btn" data-mobilite-action="fill">＋ Plein / conso</button>
               <button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button>
               <button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>
             </div>
@@ -580,37 +579,36 @@
         <div id="mobilite-stats" class="mobilite-stats"></div>
         <div class="pet-universe-grid mobilite-grid">
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">VOS VÉHICULES <span id="mobilite-vehicle-count"></span></h4>
+            <h4 class="pet-panel-title">VÉHICULES <span id="mobilite-vehicle-count"></span></h4>
             <div id="mobilite-vehicles" class="mobilite-vehicle-list"></div>
             <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="vehicules">Gérer les véhicules</button>
           </section>
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">ÉCHÉANCES, ASSURANCE &amp; AMENDES</h4>
+            <h4 class="pet-panel-title">ALERTES &amp; ÉCHÉANCES</h4>
             <div class="pet-subcard">
               <div class="pet-subcard-title">📅 Prochaines échéances</div>
               <div id="mobilite-deadlines" class="pet-info-list"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">🛡 Assurances</div>
+              <div class="pet-subcard-title">🛡 Assurances · ⚠ Amendes</div>
               <div id="mobilite-insurance" class="pet-info-list"></div>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">⚠ Amendes</div>
               <div id="mobilite-fines" class="pet-info-list"></div>
             </div>
             <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="echeances">Voir les échéances</button>
           </section>
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">CARBURANT, ENTRETIEN &amp; DOCUMENTS</h4>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">⛽ Dernier plein / consommation</div>
-              <div id="mobilite-fuel-summary" class="pet-info-list"></div>
-              <button type="button" class="pet-link-btn" data-mobilite-goto="carburant">Ouvrir le carnet carburant →</button>
-            </div>
+            <h4 class="pet-panel-title">ENTRETIEN &amp; DOCUMENTS</h4>
             <div class="pet-subcard">
               <div class="pet-subcard-title">🔧 Dernier entretien</div>
               <div id="mobilite-maintenance-summary" class="pet-info-list"></div>
               <button type="button" class="pet-link-btn" data-mobilite-goto="entretien">Ouvrir le carnet d’entretien →</button>
+            </div>
+            <div class="mobilite-sync-note">
+              <span>💶 Frais véhicules synchronisés avec Budget</span>
+              <div class="mobilite-quick-links">
+                <button type="button" class="pet-link-btn" data-mobilite-goto="carburant">⛽ Relevé ponctuel</button>
+                <button type="button" class="pet-link-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>
+              </div>
             </div>
             <div class="pet-subcard">
               <div class="pet-subcard-title">📄 Documents</div>

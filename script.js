@@ -1094,6 +1094,12 @@
             qui,
             type,
             note: String((d && d.note) || '').slice(0, 120),
+            ...(d && (d.source === 'mobilite' || d.mobiliteId) ? {
+              source: 'mobilite',
+              mobiliteKind: String(d.mobiliteKind || ''),
+              mobiliteId: String(d.mobiliteId || ''),
+              vehicleId: String(d.vehicleId || ''),
+            } : {}),
           };
         }),
         plafonds,
@@ -1434,6 +1440,7 @@
       try {
         petRebuildSync();
         mobiliteRebuildSync();
+        mobiliteBudgetSync();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         return true;
       } catch {
@@ -1447,6 +1454,8 @@
     function syncUndoButton() {
       const dis = undoStack.length === 0;
       ['btn-undo-global', 'btn-undo-kid', 'btn-pet-undo', 'btn-mobilite-undo'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
+      const mobiliteUndo = document.getElementById('btn-mobilite-undo');
+      if (mobiliteUndo) mobiliteUndo.classList.toggle('hidden', dis);
     }
     function performUndo() {
       if (!undoStack.length) return;
@@ -2738,6 +2747,7 @@
     function openBudgetEditExpense(id) {
       const d = ((state.budget && state.budget.depenses) || []).find((x) => x.id === id);
       if (!d) return;
+      if (d.source === 'mobilite' || d.mobiliteId) { showToast('Modifie cette dépense depuis l’univers Mobilité'); return; }
       budgetEditingId = id;
       const budget = state.budget;
       const setVal = (gid, v) => { const el = document.getElementById(gid); if (el) el.value = v; };
@@ -2783,6 +2793,7 @@
       if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
     function renderBudget() {
+      mobiliteBudgetSync();
       const section = document.getElementById('tab-budget');
       if (!section) return;
       const budget = state.budget || normalizeBudget(null, todayISO());
@@ -2821,16 +2832,20 @@
       const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('');
       const typeBadge = (t) => t === 'personnelle' ? budgetStatusBadge('warn', '👤 perso') : budgetStatusBadge('ok', '🏠 famille');
       const kpiCard = (label, value, gold) => `<div class="fin-card"><div class="fin-kpi-label">${label}</div><div class="fin-kpi-value${gold ? ' fin-gold' : ''}">${value}</div></div>`;
+      const linkedExpense = (d) => d.source === 'mobilite' || Boolean(d.mobiliteId);
+      const expActions = (d) => linkedExpense(d)
+        ? '<span class="fin-muted text-xs">Géré dans Mobilité</span>'
+        : `<span class="flex gap-1">
+              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
+              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+            </span>`;
       const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr>
             <td class="fin-muted" style="white-space:nowrap">${escapeHtml(String(d.date).split('-').reverse().join('/'))}</td>
-            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}</td>
+            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}${linkedExpense(d) ? '<div class="fin-muted" style="font-size:11px">🚗 Synchronisé avec Mobilité</div>' : ''}</td>
             <td>${escapeHtml(profileLabel(d.qui))}</td>
             <td>${typeBadge(d.type)}</td>
             <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</td>
-            ${withActions ? `<td><span class="flex gap-1">
-              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
-              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-            </span></td>` : ''}
+            ${withActions ? `<td>${expActions(d)}</td>` : ''}
           </tr>`).join('')}</tbody></table>` : '<p class="fin-muted text-sm">Aucune dépense pour ce mois/filtre.</p>';
       const subsTable = subsPage.total > 0 ? `<table class="fin-table"><thead><tr><th>Nom</th><th>Montant</th><th>Type</th><th>Qui</th><th></th></tr></thead><tbody>${subsPage.items.map((s) => `<tr>
             <td>${escapeHtml(s.nom)}</td>
@@ -3225,6 +3240,8 @@
         }
         const expDel = e.target.closest('button[data-budget-del-exp]');
         if (expDel) {
+          const linked = state.budget.depenses.find((d) => d.id === expDel.dataset.budgetDelExp);
+          if (linked && (linked.source === 'mobilite' || linked.mobiliteId)) { showToast('Supprime cette dépense depuis l’univers Mobilité'); return; }
           state.budget.depenses = state.budget.depenses.filter((d) => d.id !== expDel.dataset.budgetDelExp);
           saveState(); renderBudget(); showToast('Dépense supprimée'); return;
         }
@@ -10044,8 +10061,8 @@
     function mobiliteEmpty(message) {
       return `<p class="pet-empty">${escapeHtml(message)}</p>`;
     }
-    function mobiliteRowActions(kind, index, action) {
-      return `<span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-mobilite-action="${action}" data-mobilite-index="${index}" aria-label="Modifier">✎</button><button type="button" class="pet-mini-btn" data-mobilite-del="${kind}:${index}" aria-label="Supprimer">✕</button></span>`;
+    function mobiliteRowActions(kind, index, action, allowDelete = true) {
+      return `<span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-mobilite-action="${action}" data-mobilite-index="${index}" aria-label="Modifier">✎</button>${allowDelete ? `<button type="button" class="pet-mini-btn" data-mobilite-del="${kind}:${index}" aria-label="Supprimer">✕</button>` : ''}</span>`;
     }
     function mobiliteVehicleCard(vehicle, index, full) {
       const color = /vert/i.test(String(vehicle.color || '')) ? '#68ae7d' : /blanc/i.test(String(vehicle.color || '')) ? '#f1f5f9' : '#94a3b8';
@@ -10058,7 +10075,7 @@
         full && vehicle.mileage !== '' && vehicle.mileage !== null && vehicle.mileage !== undefined ? `${mobiliteNumber(vehicle.mileage)} km` : '',
         full && vehicle.tank ? `Réservoir ${mobiliteNumber(vehicle.tank)}` : '',
       ].filter(Boolean).map(escapeHtml).join(' • ');
-      return `<div class="mobilite-vehicle-card"><div class="mobilite-vehicle-head"><span class="mobilite-vehicle-color" style="background:${color}"></span><div class="mobilite-vehicle-meta"><div class="pet-row-main"><span>${escapeHtml(vehicle.name || 'Véhicule')}</span>${mobiliteRowActions('vehicles', index, 'vehicle')}</div><div class="pet-row-sub">${details || 'Informations à compléter'}</div></div><span class="pet-badge pet-badge-green">🚗</span></div>${full ? `<div class="pet-row-sub">Fiche véhicule · ${escapeHtml(vehicle.fuel || 'Énergie non renseignée')}</div>` : ''}</div>`;
+      return `<div class="mobilite-vehicle-card"><div class="mobilite-vehicle-head"><span class="mobilite-vehicle-color" style="background:${color}"></span><div class="mobilite-vehicle-meta"><div class="pet-row-main"><span>${escapeHtml(vehicle.name || 'Véhicule')}</span>${mobiliteRowActions('vehicles', index, 'vehicle', full)}</div><div class="pet-row-sub">${details || 'Informations à compléter'}</div></div><span class="pet-badge pet-badge-green">🚗</span></div>${full ? `<div class="pet-row-sub">Fiche véhicule · ${escapeHtml(vehicle.fuel || 'Énergie non renseignée')}</div>` : ''}</div>`;
     }
     function mobiliteDeadlineBadge(deadline) {
       const vehicle = mobiliteVehicle(deadline.vehicleId);
@@ -10089,20 +10106,20 @@
           deadline.mileage !== '' && deadline.mileage !== null && deadline.mileage !== undefined ? `${mobiliteNumber(deadline.mileage)} km` : '',
           deadline.notes,
         ].filter(Boolean).map(escapeHtml).join(' • ');
-        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>📅 ${escapeHtml(deadline.type || 'Échéance')}</span>${mobiliteRowActions('deadlines', index, 'deadline')}</div><div class="pet-row-sub">${meta}</div><div>${mobiliteDeadlineBadge(deadline)}</div></div>`;
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>📅 ${escapeHtml(deadline.type || 'Échéance')}</span>${limit ? '' : mobiliteRowActions('deadlines', index, 'deadline')}</div><div class="pet-row-sub">${meta}</div><div>${mobiliteDeadlineBadge(deadline)}</div></div>`;
       }).join('');
     }
     function mobiliteInsuranceRows(limit) {
       const entries = petObjectEntries(mobiliteData().insurance);
       const visible = limit ? entries.slice(0, limit) : entries;
       if (!visible.length) return mobiliteEmpty('Aucune assurance enregistrée.');
-      return visible.map(({ value: insurance, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>🛡 ${escapeHtml(insurance.provider || 'Assurance')}</span>${mobiliteRowActions('insurance', index, 'insurance')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(insurance.vehicleId), insurance.contract, insurance.expiry ? `Échéance : ${mobiliteDateLabel(insurance.expiry)}` : ''].filter(Boolean).join(' • '))}</div><div><span class="pet-badge ${insurance.active === false ? 'pet-badge-grey' : 'pet-badge-green'}">${insurance.active === false ? 'Inactif' : 'Actif ✓'}</span></div></div>`).join('');
+      return visible.map(({ value: insurance, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>🛡 ${escapeHtml(insurance.provider || 'Assurance')}</span>${limit ? '' : mobiliteRowActions('insurance', index, 'insurance')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(insurance.vehicleId), insurance.contract, insurance.expiry ? `Échéance : ${mobiliteDateLabel(insurance.expiry)}` : ''].filter(Boolean).join(' • '))}</div><div><span class="pet-badge ${insurance.active === false ? 'pet-badge-grey' : 'pet-badge-green'}">${insurance.active === false ? 'Inactif' : 'Actif ✓'}</span></div></div>`).join('');
     }
     function mobiliteFineRows(limit) {
       const entries = petObjectEntries(mobiliteData().fines).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
       const visible = limit ? entries.slice(0, limit) : entries;
       if (!visible.length) return mobiliteEmpty('Aucune amende enregistrée.');
-      return visible.map(({ value: fine, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>⚠ ${escapeHtml(fine.reason || 'Amende')}</span>${mobiliteRowActions('fines', index, 'fine')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(fine.vehicleId), fine.date ? mobiliteDateLabel(fine.date) : '', `${petMoney(fine.amount)} €`].filter(Boolean).join(' • '))}</div><div><span class="pet-badge ${fine.status === 'Payée' ? 'pet-badge-green' : 'pet-badge-amber'}">${escapeHtml(fine.status || 'À payer')}</span></div></div>`).join('');
+      return visible.map(({ value: fine, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>⚠ ${escapeHtml(fine.reason || 'Amende')}</span>${limit ? '' : mobiliteRowActions('fines', index, 'fine')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(fine.vehicleId), fine.date ? mobiliteDateLabel(fine.date) : '', `${petMoney(fine.amount)} €`].filter(Boolean).join(' • '))}</div><div><span class="pet-badge ${fine.status === 'Payée' ? 'pet-badge-green' : 'pet-badge-amber'}">${escapeHtml(fine.status || 'À payer')}</span></div></div>`).join('');
     }
     function mobiliteFuelRows(limit) {
       const entries = petObjectEntries(mobiliteData().fills).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
@@ -10114,42 +10131,44 @@
         const cost = mobiliteNumber(fill.cost);
         const consumption = distance > 0 && volume > 0 ? `${(volume / distance * 100).toFixed(1)} /100 km` : 'Distance requise pour le calcul';
         const costKm = distance > 0 && cost > 0 ? `${(cost / distance).toFixed(2)} €/km` : '';
-        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>⛽ ${escapeHtml(mobiliteVehicleLabel(fill.vehicleId))}</span>${mobiliteRowActions('fills', index, 'fill')}</div><div class="pet-row-sub">${escapeHtml([mobiliteDateLabel(fill.date), `${volume} L/kWh`, `${distance} km`, `${petMoney(cost)} €`, fill.station].filter(Boolean).join(' • '))}</div><div class="pet-row-sub">${escapeHtml([consumption, costKm].filter(Boolean).join(' • '))}</div></div>`;
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>⛽ ${escapeHtml(mobiliteVehicleLabel(fill.vehicleId))}</span>${limit ? '' : mobiliteRowActions('fills', index, 'fill')}</div><div class="pet-row-sub">${escapeHtml([mobiliteDateLabel(fill.date), `${volume} L/kWh`, `${distance} km`, `${petMoney(cost)} €`, fill.station].filter(Boolean).join(' • '))}</div><div class="pet-row-sub">${escapeHtml([consumption, costKm].filter(Boolean).join(' • '))}</div></div>`;
       }).join('');
     }
     function mobiliteMaintenanceRows(limit) {
       const entries = petObjectEntries(mobiliteData().maintenance).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
       const visible = limit ? entries.slice(0, limit) : entries;
       if (!visible.length) return mobiliteEmpty('Aucun entretien enregistré.');
-      return visible.map(({ value: item, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>🔧 ${escapeHtml(item.type || 'Entretien')}</span>${mobiliteRowActions('maintenance', index, 'maintenance')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(item.vehicleId), mobiliteDateLabel(item.date), item.garage, `${petMoney(item.cost)} €`].filter(Boolean).join(' • '))}</div>${item.nextDate || item.nextMileage !== '' && item.nextMileage !== null && item.nextMileage !== undefined ? `<div class="pet-row-sub">Prochain : ${escapeHtml([item.nextDate ? mobiliteDateLabel(item.nextDate) : '', item.nextMileage !== '' && item.nextMileage !== null && item.nextMileage !== undefined ? `${mobiliteNumber(item.nextMileage)} km` : ''].filter(Boolean).join(' • '))}</div>` : ''}</div>`).join('');
+      return visible.map(({ value: item, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>🔧 ${escapeHtml(item.type || 'Entretien')}</span>${limit ? '' : mobiliteRowActions('maintenance', index, 'maintenance')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(item.vehicleId), mobiliteDateLabel(item.date), item.garage, `${petMoney(item.cost)} €`].filter(Boolean).join(' • '))}</div>${item.nextDate || item.nextMileage !== '' && item.nextMileage !== null && item.nextMileage !== undefined ? `<div class="pet-row-sub">Prochain : ${escapeHtml([item.nextDate ? mobiliteDateLabel(item.nextDate) : '', item.nextMileage !== '' && item.nextMileage !== null && item.nextMileage !== undefined ? `${mobiliteNumber(item.nextMileage)} km` : ''].filter(Boolean).join(' • '))}</div>` : ''}</div>`).join('');
     }
     function mobiliteDocumentRows(limit) {
       const entries = petObjectEntries(mobiliteData().documents);
       const visible = limit ? entries.slice(0, limit) : entries;
       if (!visible.length) return mobiliteEmpty('Aucun document enregistré.');
-      return visible.map(({ value: doc, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-mobilite-doc-open="${index}">📄 ${escapeHtml(doc.name || 'Document')}</button>${mobiliteRowActions('documents', index, 'document')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(doc.vehicleId), doc.category, mobiliteDateLabel(doc.date), doc.data || doc.url ? 'Fichier joint' : ''].filter(Boolean).join(' • '))}</div></div>`).join('');
+      return visible.map(({ value: doc, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-mobilite-doc-open="${index}">📄 ${escapeHtml(doc.name || 'Document')}</button>${limit ? '' : mobiliteRowActions('documents', index, 'document')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(doc.vehicleId), doc.category, mobiliteDateLabel(doc.date), doc.data || doc.url ? 'Fichier joint' : ''].filter(Boolean).join(' • '))}</div></div>`).join('');
     }
     function mobiliteRenderDashboard() {
       const data = mobiliteData();
       const setHTML = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
       const dated = petObjectEntries(data.deadlines).filter(({ value }) => value.date || (value.mileage !== '' && value.mileage !== null && value.mileage !== undefined)).sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')));
       const next = dated[0]?.value;
-      const fuelTotal = data.fills.reduce((sum, item) => sum + mobiliteNumber(item?.cost), 0);
-      const maintenanceTotal = data.maintenance.reduce((sum, item) => sum + mobiliteNumber(item?.cost), 0);
+      const vehicleExpensesTotal = data.fills.reduce((sum, item) => sum + Math.max(0, mobiliteNumber(item?.cost)), 0)
+        + data.maintenance.reduce((sum, item) => sum + Math.max(0, mobiliteNumber(item?.cost)), 0)
+        + data.fines.reduce((sum, item) => sum + Math.max(0, mobiliteNumber(item?.amount)), 0);
       const nextValue = next ? `${next.type || 'Échéance'} • ${next.date ? petFormatDate(next.date) : `${mobiliteNumber(next.mileage)} km`}` : 'À planifier';
       setHTML('mobilite-stats', [
         ['🚗 VÉHICULES', String(data.vehicles.length)],
         ['📅 PROCHAINE ÉCHÉANCE', nextValue],
-        ['⛽ CARBURANT', `${petMoney(fuelTotal)} €`],
-        ['🔧 ENTRETIEN', `${petMoney(maintenanceTotal)} €`],
+        ['💶 DÉPENSES VÉHICULES', `${petMoney(vehicleExpensesTotal)} €`],
       ].map(([label, value]) => `<div class="mobilite-stat"><div class="mobilite-stat-label">${escapeHtml(label)}</div><div class="mobilite-stat-value">${escapeHtml(value)}</div></div>`).join(''));
       setHTML('mobilite-vehicle-count', `(${data.vehicles.length})`);
       setHTML('mobilite-vehicles', data.vehicles.length ? data.vehicles.map((vehicle, index) => mobiliteVehicleCard(vehicle, index, false)).join('') : mobiliteEmpty('Ajoutez votre premier véhicule.'));
       setHTML('mobilite-deadlines', mobiliteDeadlineRows(2));
-      setHTML('mobilite-insurance', mobiliteInsuranceRows(2));
-      setHTML('mobilite-fines', mobiliteFineRows(2));
-      setHTML('mobilite-fuel-summary', mobiliteFuelRows(1));
+      setHTML('mobilite-insurance', mobiliteInsuranceRows(1));
+      setHTML('mobilite-fines', mobiliteFineRows(1));
       setHTML('mobilite-maintenance-summary', mobiliteMaintenanceRows(1));
+    }
+    function mobiliteBudgetNote() {
+      return `<div class="mobilite-sync-note"><span>💶 Carburant, entretien et amendes synchronisés avec Budget</span><div class="mobilite-quick-links"><button type="button" class="pet-link-btn" data-mobilite-goto="carburant">⛽ Relevé ponctuel</button><button type="button" class="pet-link-btn" data-mobilite-budget>💶 Ouvrir Budget →</button></div></div>`;
     }
     function mobiliteDetailSection(title, body, action, actionLabel) {
       return `<section class="panel-card pet-panel mobilite-detail-section"><div class="pet-subcard-title-row"><h4 class="pet-panel-title">${title}</h4><button type="button" class="pet-action-btn" data-mobilite-action="${action}">${actionLabel}</button></div>${body}</section>`;
@@ -10164,7 +10183,7 @@
       } else if (mobiliteCurrentView === 'carburant') {
         html = mobiliteDetailSection('⛽ CARBURANT & CONSOMMATION', `<p class="pet-row-sub">La consommation est calculée avec le volume ÷ distance × 100. Le coût au km avec le coût ÷ distance.</p><div class="mobilite-detail-list">${mobiliteFuelRows()}</div>`, 'fill', '＋ Plein / conso');
       } else if (mobiliteCurrentView === 'entretien') {
-        html = mobiliteDetailSection('🔧 CARNET D’ENTRETIEN', `<div class="mobilite-detail-list">${mobiliteMaintenanceRows()}</div>`, 'maintenance', '＋ Entretien');
+        html = mobiliteDetailSection('🔧 CARNET D’ENTRETIEN', `${mobiliteBudgetNote()}<div class="mobilite-detail-list">${mobiliteMaintenanceRows()}</div>`, 'maintenance', '＋ Entretien');
       } else if (mobiliteCurrentView === 'echeances') {
         html = mobiliteDetailSection('📅 ÉCHÉANCES', `<div class="mobilite-detail-list">${mobiliteDeadlineRows()}</div>`, 'deadline', '＋ Échéance')
           + mobiliteDetailSection('🛡 ASSURANCES', `<div class="mobilite-detail-list">${mobiliteInsuranceRows()}</div>`, 'insurance', '＋ Assurance')
@@ -10210,12 +10229,46 @@
       document.querySelectorAll('[data-mobilite-nav]').forEach((button) => button.classList.toggle('active', button.dataset.mobiliteNav === name));
       renderMobilitePage();
     }
-    function mobiliteAfterChange(message = 'Enregistré ✓') {
+    function mobiliteAfterChange(message = 'Enregistré ✓ · Budget à jour') {
       saveState();
       renderMobilitePage();
       renderDashboard();
       renderAgenda();
+      if (state.activeTab === 'budget') renderBudget();
       showToast(message);
+    }
+    function mobiliteBudgetSync() {
+      if (!state.budget) state.budget = normalizeBudget(null, todayISO());
+      if (!Array.isArray(state.budget.depenses)) state.budget.depenses = [];
+      const data = mobiliteData();
+      state.budget.depenses = state.budget.depenses.filter((entry) => !entry || (entry.source !== 'mobilite' && !entry.mobiliteId));
+      const categories = Array.isArray(state.budget.categories) ? state.budget.categories : [];
+      const category = categories.some((cat) => cat?.id === 'autres') ? 'autres' : categories[0]?.id || 'autres';
+      const entries = [];
+      const add = (kind, item, index, amount, label, date) => {
+        const value = Math.max(0, mobiliteNumber(amount));
+        if (!item || value <= 0) return;
+        const vehicle = mobiliteVehicle(item.vehicleId);
+        const owner = vehicle?.owner || 'Famille';
+        const key = String(item.id || `${kind}-${index}`);
+        entries.push({
+          id: `mobilite-budget-${kind}-${key}`,
+          montant: value,
+          categorie: category,
+          date: date || todayISO(),
+          qui: owner,
+          type: owner === 'Famille' ? 'familiale' : 'personnelle',
+          note: `[Mobilité] ${label} — ${vehicle?.name || 'Véhicule'}`.slice(0, 120),
+          source: 'mobilite',
+          mobiliteKind: kind,
+          mobiliteId: key,
+          vehicleId: String(item.vehicleId || ''),
+        });
+      };
+      data.fills.forEach((item, index) => add('fill', item, index, item?.cost, `Carburant${item?.station ? ` · ${item.station}` : ''}`, item?.date));
+      data.maintenance.forEach((item, index) => add('maintenance', item, index, item?.cost, `Entretien${item?.type ? ` · ${item.type}` : ''}`, item?.date));
+      data.fines.forEach((item, index) => add('fine', item, index, item?.amount, `Amende${item?.reason ? ` · ${item.reason}` : ''}`, item?.date));
+      state.budget.depenses.push(...entries);
     }
     function mobiliteRebuildSync() {
       const data = mobiliteData();
@@ -10244,7 +10297,7 @@
           data[key] = data[key].filter((item) => String(item?.vehicleId || '') !== String(vehicle.id || ''));
         });
       }
-      mobiliteAfterChange('Élément supprimé ✓');
+      mobiliteAfterChange('Élément supprimé ✓ · Budget à jour');
     }
     function mobiliteOpenDocument(index) {
       const doc = mobiliteData().documents[Number(index)];
@@ -10497,9 +10550,17 @@
         return;
       }
       closeMobiliteAction();
-      mobiliteAfterChange('Enregistré ✓');
+      mobiliteAfterChange('Enregistré ✓ · Budget à jour');
     });
     document.addEventListener('click', (event) => {
+      const budgetLink = event.target.closest('[data-mobilite-budget]');
+      if (budgetLink) {
+        if (state.appMode === 'essentiel') { showToast('Le Budget est disponible en mode Complet'); return; }
+        closeMobilitePage();
+        state.activeTab = 'budget';
+        saveState(); renderNavigation();
+        return;
+      }
       const nav = event.target.closest('[data-mobilite-nav]');
       if (nav) { showMobiliteView(nav.dataset.mobiliteNav); return; }
       const goto = event.target.closest('[data-mobilite-goto]');

@@ -3755,3 +3755,58 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 }
 .mobilite-title-card .pet-title-row, .mobilite-title-card .pet-actions { flex-wrap: wrap; }
 .mobilite-action-body select option { color: #0f172a; }
+
+.mobilite-topbar-left { flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+#btn-mobilite-undo.hidden { display: none; }
+.mobilite-sync-note { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid rgba(244,197,93,.25); border-radius: 12px; background: rgba(244,197,93,.07); color: #f4d58a; font-size: 12px; font-weight: 700; }
+.mobilite-quick-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.mobilite-universe::before { background: rgba(8,12,24,.68); }
+.mobilite-title-card { background: rgba(15,27,43,.98); }
+.mobilite-title-zone { margin-top: 100px; }
+.mobilite-mascot { top: auto; bottom: 100%; left: 18%; width: 112px; }
+.mobilite-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mobilite-universe .pet-panel-title { color: #f1f5f9; }
+.mobilite-universe .pet-row-sub, .mobilite-universe .pet-empty { color: #b8c5d3; }
+.mobilite-universe .pet-back-btn,
+.mobilite-universe .pet-action-btn,
+.mobilite-universe .pet-nav-btn,
+.mobilite-universe .pet-link-btn,
+.mobilite-universe .pet-doc-tile { min-height: 48px; }
+.mobilite-universe .pet-back-btn,
+.mobilite-universe .pet-action-btn { padding: 10px 14px; font-size: 13px; }
+.mobilite-universe .pet-link-btn { display: inline-flex; align-items: center; padding: 8px 4px; }
+.mobilite-universe .pet-doc-tile { min-height: 56px; }
+.mobilite-universe .pet-mini-btn { width: 48px; min-width: 48px; height: 48px; min-height: 48px; font-size: 16px; }
+.mobilite-universe .pet-actions { gap: 8px; }
+.mobilite-universe .pet-panel, .mobilite-universe .pet-subcard { gap: 10px; }
+.mobilite-universe .pet-bottomnav { gap: 10px; padding: 10px 12px; }
+.mobilite-grid { grid-template-columns: 1fr; }
+
+@media (min-width: 1024px) {
+  .mobilite-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (orientation: landscape) and (min-width: 1024px) {
+  .mobilite-title-zone { margin-top: 96px; }
+  .mobilite-mascot { top: auto; bottom: 100%; width: 112px; }
+  .mobilite-universe .pet-bottomnav { flex-wrap: nowrap; }
+}
+@media (orientation: landscape) and (min-width: 1024px) and (max-height: 800px) {
+  .mobilite-title-zone { margin-top: 86px; }
+  .mobilite-mascot { width: 100px; }
+  .mobilite-universe .pet-panel { gap: 6px; }
+  .mobilite-universe .pet-subcard { gap: 6px; }
+  .mobilite-stat { padding: 8px 10px; }
+  .mobilite-stat-value { font-size: 14px; }
+}
+@media (max-width: 640px) {
+  .mobilite-title-zone { margin-top: 76px; }
+  .mobilite-mascot { top: auto; bottom: 100%; width: 92px; }
+  .mobilite-stats { grid-template-columns: 1fr; }
+}
+.mobilite-universe .pet-doc-open { display: inline-flex; align-items: center; min-height: 48px; }
+#btn-open-mobilite { width: 48px; min-width: 48px; height: 48px; min-height: 48px; }
+#mobilite-action-modal button { min-height: 48px; }
+#mobilite-action-modal .pet-input, #mobilite-action-modal .pet-textarea { min-height: 48px; }
+#mobilite-action-body { display: flex; flex-direction: column; gap: 12px; }
+#mobilite-action-body .pet-field { gap: 6px; }
