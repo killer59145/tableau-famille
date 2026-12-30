@@ -9198,9 +9198,9 @@
           const existing = index !== null && list[index] ? list[index] : null;
           const entry = {
             id: existing ? existing.id : `r-${Date.now()}`,
-            at: v['pa-rdv-at'], time: v['pa-rdv-time'].trim().slice(0, 10),
-            title: v['pa-rdv-title'].trim().slice(0, 80), practitioner: v['pa-rdv-practitioner'].trim().slice(0, 60),
-            clinic: v['pa-rdv-clinic'].trim().slice(0, 80), address: v['pa-rdv-address'].trim().slice(0, 120),
+            at: v['pa-rdv-at'], time: (v['pa-rdv-time'] || '').trim().slice(0, 10),
+            title: (v['pa-rdv-title'] || '').trim().slice(0, 80), practitioner: (v['pa-rdv-practitioner'] || '').trim().slice(0, 60),
+            clinic: (v['pa-rdv-clinic'] || '').trim().slice(0, 80), address: (v['pa-rdv-address'] || '').trim().slice(0, 120),
           };
           if (existing) Object.assign(existing, entry); else list.push(entry);
         },
@@ -9241,8 +9241,8 @@
             duration: Math.max(0, Math.min(600, parseInt(v['pa-sortie-duration'], 10) || 0)),
             type: v['pa-sortie-type'] || '',
             distance: Math.max(0, parseFloat(v['pa-sortie-distance']) || 0),
-            place: v['pa-sortie-place'].trim().slice(0, 80),
-            notes: v['pa-sortie-note'].trim().slice(0, 120),
+            place: (v['pa-sortie-place'] || '').trim().slice(0, 80),
+            notes: (v['pa-sortie-note'] || '').trim().slice(0, 120),
           };
           if (existing) Object.assign(existing, entry); else state.dog.walks.unshift(entry);
           state.dog.lastWalkAt = entry.at; state.dog.lastBy = entry.by;
@@ -9266,15 +9266,15 @@
           return { 'pa-treat-name': t.name || '', 'pa-treat-detail': t.detail || '', 'pa-treat-recurrence': recLabel, 'pa-treat-by': t.by || 'Papa', 'pa-treat-next': t.nextAt || '', 'pa-treat-time': t.nextTime || '' };
         },
         save: (v, index) => {
-          if (!v['pa-treat-name'].trim()) return false;
+          if (!(v['pa-treat-name'] || '').trim()) return false;
           if (!Array.isArray(state.dog.treatments)) state.dog.treatments = [];
           const recMap = { 'Une fois': 'once', 'Quotidien': 'daily', 'Hebdomadaire': 'weekly', 'Mensuel': 'monthly' };
           const existing = index !== null && state.dog.treatments[index] ? state.dog.treatments[index] : null;
           const entry = {
             id: existing ? existing.id : `t-${Date.now()}`,
-            name: v['pa-treat-name'].trim().slice(0, 60), detail: v['pa-treat-detail'].trim().slice(0, 80),
+            name: (v['pa-treat-name'] || '').trim().slice(0, 60), detail: (v['pa-treat-detail'] || '').trim().slice(0, 80),
             recurrence: recMap[v['pa-treat-recurrence']] || 'once', by: v['pa-treat-by'] || 'Papa',
-            nextAt: v['pa-treat-next'], nextTime: v['pa-treat-time'].trim().slice(0, 10),
+            nextAt: v['pa-treat-next'], nextTime: (v['pa-treat-time'] || '').trim().slice(0, 10),
             done: existing ? !!existing.done : false, lastDoneAt: existing ? existing.lastDoneAt || '' : '', lastBy: existing ? existing.lastBy || '' : '',
           };
           if (existing) Object.assign(existing, entry); else state.dog.treatments.push(entry);
@@ -9311,9 +9311,9 @@
         ],
         open: () => ({}),
         save: (v) => {
-          if (!v['pa-vaccin-name'].trim()) return false;
+          if (!(v['pa-vaccin-name'] || '').trim()) return false;
           if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
-          state.dog.vaccins.unshift({ id: `v-${Date.now()}`, name: v['pa-vaccin-name'].trim().slice(0, 60), date: v['pa-vaccin-date'] });
+          state.dog.vaccins.unshift({ id: `v-${Date.now()}`, name: (v['pa-vaccin-name'] || '').trim().slice(0, 60), date: v['pa-vaccin-date'] });
         },
       },
       consultation: {
@@ -9330,13 +9330,13 @@
           return { 'pa-consultation-at': c.at || '', 'pa-consultation-motif': c.motif || '', 'pa-consultation-practitioner': c.practitioner || '', 'pa-consultation-note': c.note || '' };
         },
         save: (v, index) => {
-          if (!v['pa-consultation-motif'].trim()) return false;
+          if (!(v['pa-consultation-motif'] || '').trim()) return false;
           if (!Array.isArray(state.dog.consultations)) state.dog.consultations = [];
           const existing = index !== null && state.dog.consultations[index] ? state.dog.consultations[index] : null;
           const entry = {
             id: existing ? existing.id : `c-${Date.now()}`,
-            at: v['pa-consultation-at'] || todayISO(), motif: v['pa-consultation-motif'].trim().slice(0, 80),
-            practitioner: v['pa-consultation-practitioner'].trim().slice(0, 60), note: v['pa-consultation-note'].trim().slice(0, 120),
+            at: v['pa-consultation-at'] || todayISO(), motif: (v['pa-consultation-motif'] || '').trim().slice(0, 80),
+            practitioner: (v['pa-consultation-practitioner'] || '').trim().slice(0, 60), note: (v['pa-consultation-note'] || '').trim().slice(0, 120),
           };
           if (existing) Object.assign(existing, entry); else state.dog.consultations.push(entry);
         },
@@ -9354,12 +9354,12 @@
           return { 'pa-doc-name': doc.name || '', 'pa-doc-url': doc.url || '' };
         },
         save: (v, index) => {
-          if (!v['pa-doc-name'].trim()) return false;
+          if (!(v['pa-doc-name'] || '').trim()) return false;
           if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
           const existing = index !== null && state.dog.docs[index] ? state.dog.docs[index] : null;
           const entry = {
             id: existing ? existing.id : `d-${Date.now()}`,
-            name: v['pa-doc-name'].trim().slice(0, 80), url: v['pa-doc-url'].trim().slice(0, 500),
+            name: (v['pa-doc-name'] || '').trim().slice(0, 80), url: (v['pa-doc-url'] || '').trim().slice(0, 500),
             data: v['pa-doc-fileData'] || (existing ? existing.data || '' : ''),
           };
           if (existing) Object.assign(existing, entry); else state.dog.docs.push(entry);
@@ -9371,7 +9371,7 @@
           { id: 'pa-id-number', label: 'N° de puce / identifiant', type: 'text', placeholder: 'FR1234567893' },
         ],
         open: () => ({ 'pa-id-number': state.dog?.idNumber || '' }),
-        save: (v) => { state.dog.idNumber = v['pa-id-number'].trim().slice(0, 60); },
+        save: (v) => { state.dog.idNumber = (v['pa-id-number'] || '').trim().slice(0, 60); },
       },
       poids: {
         title: '⚖ Enregistrer une pesée',
