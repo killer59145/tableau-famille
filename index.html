@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v2.0)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.1)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -130,6 +130,55 @@
         <button id="crop-cancel" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
         <button id="crop-confirm" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Valider ✓</button>
       </div>
+    </div>
+  </div>
+
+  <div id="pet-page-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Page de l'animal de compagnie">
+    <div class="panel-card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4 pop-in custom-scroll">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-xl font-extrabold text-white">🐾 <span id="pet-page-title">Pom-Pom</span></h3>
+        <button id="pet-page-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+
+      <section class="space-y-2">
+        <h4 class="text-sm font-extrabold text-amber-300">🆔 Numéro d'identification</h4>
+        <div class="flex gap-2">
+          <input id="pet-id-number" type="text" maxlength="60" placeholder="N° de puce, identifiant..." class="flex-1 min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          <button id="pet-id-save" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Enregistrer</button>
+        </div>
+      </section>
+
+      <section class="space-y-2">
+        <h4 class="text-sm font-extrabold text-amber-300">🐾 Historique des sorties</h4>
+        <div id="pet-walks-list" class="space-y-1.5 max-h-[160px] overflow-y-auto custom-scroll pr-1"></div>
+      </section>
+
+      <section class="space-y-3">
+        <h4 class="text-sm font-extrabold text-amber-300">🏥 Dossier vétérinaire</h4>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="pet-antipuce-last" class="block text-xs font-bold text-slate-400 mb-1">Anti-puce : dernière prise</label>
+            <input id="pet-antipuce-last" type="date" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          </div>
+          <div>
+            <label for="pet-antipuce-next" class="block text-xs font-bold text-slate-400 mb-1">Anti-puce : prochaine prise</label>
+            <input id="pet-antipuce-next" type="date" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+          </div>
+        </div>
+        <div>
+          <label for="pet-next-vaccin" class="block text-xs font-bold text-slate-400 mb-1">Prochain vaccin</label>
+          <input id="pet-next-vaccin" type="date" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+        </div>
+        <div class="space-y-2">
+          <h5 class="text-xs font-extrabold text-slate-300">Historique des vaccins</h5>
+          <div id="pet-vaccins-list" class="space-y-1.5"></div>
+          <div class="flex gap-2 flex-wrap">
+            <input id="pet-vaccin-name" type="text" maxlength="60" placeholder="Vaccin (ex. Rage)" class="flex-1 min-w-[140px] min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+            <input id="pet-vaccin-date" type="date" class="min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
+            <button id="pet-vaccin-add" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">＋ Ajouter</button>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -1589,7 +1638,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.0</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.1</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1612,7 +1661,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.0</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.1</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>

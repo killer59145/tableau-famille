@@ -871,7 +871,7 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '' },
       customMembers: [],
       profileNames: {},
       lastTaskDate: todayISO(),
@@ -6556,14 +6556,21 @@
 
     document.getElementById('btn-dog-walk').addEventListener('click', () => {
       pushUndoSnapshot();
-      state.dog = { lastWalkAt: new Date().toISOString(), lastBy: document.getElementById('dog-walker').value };
-      saveState(); renderDashboard(); showToast(`Sortie notée (${state.dog.lastBy}) 🐾`);
+      const now = new Date().toISOString();
+      const by = document.getElementById('dog-walker').value;
+      if (!Array.isArray(state.dog.walks)) state.dog.walks = [];
+      state.dog.walks.unshift({ at: now, by });
+      state.dog.lastWalkAt = now; state.dog.lastBy = by;
+      saveState(); renderDashboard(); renderPetPage(); showToast(`Sortie notée (${by}) 🐾`);
     });
     document.getElementById('btn-dog-undo')?.addEventListener('click', () => {
       if (!state.dog?.lastWalkAt) return;
       pushUndoSnapshot();
-      state.dog = { lastWalkAt: null, lastBy: null };
-      saveState(); renderDashboard(); showToast('Sortie annulée');
+      if (Array.isArray(state.dog.walks) && state.dog.walks.length) state.dog.walks.shift();
+      const last = state.dog.walks && state.dog.walks[0];
+      state.dog.lastWalkAt = last ? last.at : null;
+      state.dog.lastBy = last ? last.by : null;
+      saveState(); renderDashboard(); renderPetPage(); showToast('Sortie annulée');
     });
 
     document.getElementById('btn-hugo-space').addEventListener('click', openKidSpace);
@@ -8601,6 +8608,80 @@
         return `<button type="button" class="home-profile-button" data-home-profile="${escapeHtml(profile.key)}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
       }).join('');
     }
+    // ---------- Page animal de compagnie ----------
+    function openPetPage() {
+      const modal = document.getElementById('pet-page-modal');
+      if (!modal) return;
+      renderPetPage();
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closePetPage() {
+      const modal = document.getElementById('pet-page-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    function renderPetPage() {
+      const d = state.dog || {};
+      const title = document.getElementById('pet-page-title');
+      if (title) title.textContent = petLabel();
+      const idEl = document.getElementById('pet-id-number');
+      if (idEl && document.activeElement !== idEl) idEl.value = d.idNumber || '';
+      const aLast = document.getElementById('pet-antipuce-last');
+      if (aLast && document.activeElement !== aLast) aLast.value = d.antipuceLast || '';
+      const aNext = document.getElementById('pet-antipuce-next');
+      if (aNext && document.activeElement !== aNext) aNext.value = d.antipuceNext || '';
+      const nv = document.getElementById('pet-next-vaccin');
+      if (nv && document.activeElement !== nv) nv.value = d.nextVaccin || '';
+      const walksEl = document.getElementById('pet-walks-list');
+      if (walksEl) {
+        const walks = Array.isArray(d.walks) ? d.walks : [];
+        walksEl.innerHTML = walks.length ? walks.map((w) => {
+          const dt = new Date(w.at);
+          const dateStr = dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+          const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+          return `<div class="flex items-center justify-between gap-2 text-sm py-1.5 px-2 rounded-lg bg-white/[0.03]"><span class="font-bold text-white">${dateStr} • ${timeStr}</span><span class="text-xs text-slate-400">${escapeHtml(w.by || '')}</span></div>`;
+        }).join('') : '<p class="text-xs text-slate-500">Aucune sortie notée pour le moment.</p>';
+      }
+      const vaccinsEl = document.getElementById('pet-vaccins-list');
+      if (vaccinsEl) {
+        const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
+        vaccinsEl.innerHTML = vaccins.length ? vaccins.map((v, i) => `<div class="flex items-center justify-between gap-2 text-sm py-1.5 px-2 rounded-lg bg-white/[0.03]"><span class="font-bold text-white">${escapeHtml(v.name)}</span><span class="text-xs text-slate-400">${escapeHtml(v.date || '')}</span><button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('') : '<p class="text-xs text-slate-500">Aucun vaccin enregistré.</p>';
+      }
+    }
+    document.getElementById('pet-page-close')?.addEventListener('click', closePetPage);
+    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-page-modal') closePetPage(); });
+    document.getElementById('pet-id-save')?.addEventListener('click', () => {
+      const el = document.getElementById('pet-id-number');
+      if (!state.dog) state.dog = {};
+      state.dog.idNumber = String(el?.value || '').trim().slice(0, 60);
+      saveState(); showToast('Numéro d’identification enregistré ✓');
+    });
+    [['pet-antipuce-last', 'antipuceLast'], ['pet-antipuce-next', 'antipuceNext'], ['pet-next-vaccin', 'nextVaccin']].forEach(([id, key]) => {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        if (!state.dog) state.dog = {};
+        state.dog[key] = e.target.value;
+        saveState(); showToast('Dossier vétérinaire mis à jour ✓');
+      });
+    });
+    document.getElementById('pet-vaccin-add')?.addEventListener('click', () => {
+      const nameEl = document.getElementById('pet-vaccin-name');
+      const dateEl = document.getElementById('pet-vaccin-date');
+      const name = String(nameEl?.value || '').trim().slice(0, 60);
+      if (!name) { showToast('Donne un nom de vaccin'); return; }
+      if (!state.dog) state.dog = {};
+      if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
+      state.dog.vaccins.unshift({ name, date: dateEl?.value || '' });
+      if (nameEl) nameEl.value = ''; if (dateEl) dateEl.value = '';
+      saveState(); renderPetPage(); showToast('Vaccin ajouté ✓');
+    });
+    document.getElementById('pet-vaccins-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-vaccin-del]');
+      if (!btn) return;
+      const i = parseInt(btn.dataset.vaccinDel, 10);
+      if (!state.dog || !Array.isArray(state.dog.vaccins)) return;
+      state.dog.vaccins.splice(i, 1);
+      saveState(); renderPetPage(); showToast('Vaccin supprimé');
+    });
+
     function closeHomeProfileUniverse() {
       const modal = document.getElementById('profile-universe-modal');
       if (!modal) return;
@@ -8609,6 +8690,7 @@
     }
     function openHomeProfileUniverse(key) {
       if (key === 'Hugo') { openKidSpace(); return; }
+      if (key === 'Pom-Pom') { openPetPage(); return; }
       const modal = document.getElementById('profile-universe-modal');
       if (!modal) return;
       const dog = key === 'Pom-Pom';
