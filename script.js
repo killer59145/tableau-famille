@@ -8031,6 +8031,7 @@
       fillSelectOptions('qa-who', names);
       fillSelectOptions('tp-owner', names);
       fillSelectOptions('dog-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
+      fillSelectOptions('pet-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
       fillSelectOptions('all-tasks-filter-owner', names, 'Tout le monde');
       fillSelectOptions('agenda-filter-who', names, 'Tous');
       fillSelectOptions('agenda-who', names);
@@ -8586,10 +8587,7 @@
       const ordered = saved.filter((k) => all.includes(k));
       return ordered.concat(all.filter((k) => !ordered.includes(k)));
     }
-    function renderHomeFamily() {
-      const container = document.getElementById('home-family-avatars');
-      if (!container) return;
-      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+    function homeFamilyProfiles() {
       const profiles = [
         { key: 'Maman', label: profileLabel('Maman'), photo: '1030 50 110 110', icon: '👩' },
         { key: 'Papa', label: profileLabel('Papa'), photo: '', icon: '👨' },
@@ -8598,13 +8596,23 @@
       ].concat(customMembers().map((m) => ({ key: m.name, label: m.name, photo: '', icon: '👤', color: m.color, custom: true })));
       const order = profileOrderKeys();
       profiles.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+      return profiles;
+    }
+    function homeProfileVisual(profile, uploaded) {
+      const photoUrl = uploaded[profile.key];
+      return photoUrl
+        ? `<img class="home-avatar-photo" src="${photoUrl}" alt="" />`
+        : profile.photo
+          ? `<svg class="home-avatar-photo" viewBox="${profile.photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
+          : `<span class="home-profile-emoji"${profile.color ? ` style="color:${escapeHtml(profile.color)}"` : ''}>${profile.icon}</span>`;
+    }
+    function renderHomeFamily() {
+      const container = document.getElementById('home-family-avatars');
+      if (!container) return;
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const profiles = homeFamilyProfiles();
       container.innerHTML = profiles.map((profile) => {
-        const photoUrl = uploaded[profile.key];
-        const visual = photoUrl
-          ? `<img class="home-avatar-photo" src="${photoUrl}" alt="" />`
-          : profile.photo
-            ? `<svg class="home-avatar-photo" viewBox="${profile.photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
-            : `<span class="home-profile-emoji"${profile.color ? ` style="color:${escapeHtml(profile.color)}"` : ''}>${profile.icon}</span>`;
+        const visual = homeProfileVisual(profile, uploaded);
         return `<button type="button" class="home-profile-button" data-home-profile="${escapeHtml(profile.key)}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
       }).join('');
     }
@@ -8612,6 +8620,7 @@
     function openPetPage() {
       const modal = document.getElementById('pet-page-modal');
       if (!modal) return;
+      fillSelectOptions('pet-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
       renderPetPage();
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -8623,6 +8632,11 @@
       const d = state.dog || {};
       const title = document.getElementById('pet-page-title');
       if (title) title.textContent = petLabel();
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const avatarsEl = document.getElementById('pet-universe-avatars');
+      if (avatarsEl) {
+        avatarsEl.innerHTML = homeFamilyProfiles().map((profile) => `<span class="home-profile-button" aria-hidden="true"><span class="home-profile-photo">${homeProfileVisual(profile, uploaded)}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></span>`).join('');
+      }
       const idEl = document.getElementById('pet-id-number');
       if (idEl && document.activeElement !== idEl) idEl.value = d.idNumber || '';
       const aLast = document.getElementById('pet-antipuce-last');
@@ -8631,20 +8645,38 @@
       if (aNext && document.activeElement !== aNext) aNext.value = d.antipuceNext || '';
       const nv = document.getElementById('pet-next-vaccin');
       if (nv && document.activeElement !== nv) nv.value = d.nextVaccin || '';
+      const walks = Array.isArray(d.walks) ? d.walks : [];
+      const walkRow = (w) => {
+        const dt = new Date(w.at);
+        const dateStr = dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+        const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="pet-walk-row"><span class="font-bold">${dateStr} • ${timeStr}</span><span class="pet-walk-by">${escapeHtml(w.by || '')}</span></div>`;
+      };
       const walksEl = document.getElementById('pet-walks-list');
       if (walksEl) {
-        const walks = Array.isArray(d.walks) ? d.walks : [];
-        walksEl.innerHTML = walks.length ? walks.map((w) => {
-          const dt = new Date(w.at);
-          const dateStr = dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-          const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-          return `<div class="flex items-center justify-between gap-2 text-sm py-1.5 px-2 rounded-lg bg-white/[0.03]"><span class="font-bold text-white">${dateStr} • ${timeStr}</span><span class="text-xs text-slate-400">${escapeHtml(w.by || '')}</span></div>`;
-        }).join('') : '<p class="text-xs text-slate-500">Aucune sortie notée pour le moment.</p>';
+        walksEl.innerHTML = walks.length ? walks.map(walkRow).join('') : '<p class="pet-empty">Aucune sortie notée pour le moment.</p>';
+      }
+      const summaryEl = document.getElementById('pet-walks-summary');
+      if (summaryEl) {
+        summaryEl.textContent = walks.length
+          ? `${walks.length} sortie(s) notée(s) • dernière : ${formatElapsedAgo(walks[0].at)} par ${walks[0].by || '?'}`
+          : 'Aucune sortie enregistrée pour le moment.';
+      }
+      const actsEl = document.getElementById('pet-activities-list');
+      if (actsEl) {
+        actsEl.innerHTML = walks.length
+          ? walks.slice(0, 5).map((w) => {
+            const dt = new Date(w.at);
+            const dateStr = dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+            const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            return `<div class="pet-walk-row"><span>${dateStr} • ${timeStr} — ${escapeHtml(w.by || '?')}</span><span class="pet-walk-by">✓</span></div>`;
+          }).join('')
+          : '<p class="pet-empty">Aucune activité récente.</p>';
       }
       const vaccinsEl = document.getElementById('pet-vaccins-list');
       if (vaccinsEl) {
         const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
-        vaccinsEl.innerHTML = vaccins.length ? vaccins.map((v, i) => `<div class="flex items-center justify-between gap-2 text-sm py-1.5 px-2 rounded-lg bg-white/[0.03]"><span class="font-bold text-white">${escapeHtml(v.name)}</span><span class="text-xs text-slate-400">${escapeHtml(v.date || '')}</span><button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('') : '<p class="text-xs text-slate-500">Aucun vaccin enregistré.</p>';
+        vaccinsEl.innerHTML = vaccins.length ? vaccins.map((v, i) => `<div class="pet-walk-row"><span class="font-bold">${escapeHtml(v.name)}</span><span class="pet-walk-by">${escapeHtml(v.date || '')}</span><button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('') : '<p class="pet-empty">Aucun vaccin enregistré.</p>';
       }
     }
     document.getElementById('pet-page-close')?.addEventListener('click', closePetPage);
@@ -8681,6 +8713,27 @@
       state.dog.vaccins.splice(i, 1);
       saveState(); renderPetPage(); showToast('Vaccin supprimé');
     });
+    function petLogWalk() {
+      pushUndoSnapshot();
+      const now = new Date().toISOString();
+      const by = document.getElementById('pet-walker')?.value || state.dog?.lastBy || 'Papa';
+      if (!Array.isArray(state.dog.walks)) state.dog.walks = [];
+      state.dog.walks.unshift({ at: now, by });
+      state.dog.lastWalkAt = now; state.dog.lastBy = by;
+      saveState(); renderDashboard(); renderPetPage(); showToast(`Sortie notée (${by}) 🐾`);
+    }
+    document.getElementById('pet-walk-add')?.addEventListener('click', petLogWalk);
+    document.getElementById('pet-btn-walk')?.addEventListener('click', petLogWalk);
+    document.querySelectorAll('[data-pet-soon]').forEach((btn) => btn.addEventListener('click', () => showToast(`« ${btn.dataset.petSoon} » arrive dans une prochaine version`)));
+    document.querySelectorAll('[data-pet-nav]').forEach((btn) => btn.addEventListener('click', () => {
+      const target = btn.dataset.petNav;
+      document.querySelectorAll('[data-pet-nav]').forEach((b) => b.classList.toggle('active', b === btn));
+      if (target === 'accueil') closePetPage();
+      if (target === 'sorties') document.getElementById('pet-walks-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (target === 'sante') document.getElementById('pet-antipuce-last')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (target === 'docs') document.getElementById('pet-id-number')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (['repas', 'suivi', 'reglages'].includes(target)) showToast('Onglet à venir dans une prochaine version');
+    }));
 
     function closeHomeProfileUniverse() {
       const modal = document.getElementById('profile-universe-modal');
