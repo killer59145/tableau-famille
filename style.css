@@ -3346,7 +3346,7 @@ body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18
 .home-tasks-card { z-index: 2; overflow: visible; }
 .home-mascot {
   position: absolute;
-  top: -112px;
+  top: -102px;
   left: 50%;
   transform: translateX(-50%);
   width: 130px;
