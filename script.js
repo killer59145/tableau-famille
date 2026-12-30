@@ -1393,12 +1393,15 @@
     }
     function syncUndoButton() {
       const dis = undoStack.length === 0;
-      ['btn-undo-global', 'btn-undo-kid'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
+      ['btn-undo-global', 'btn-undo-kid', 'btn-pet-undo'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
     }
     function performUndo() {
       if (!undoStack.length) return;
       state = normalizeImportedState(JSON.parse(undoStack.pop()));
-      saveState(); renderAll(); showToast('↶ Dernière action annulée');
+      saveState(); renderAll();
+      const petModal = document.getElementById('pet-page-modal');
+      if (petModal && !petModal.classList.contains('hidden')) renderPetPage();
+      showToast('↶ Dernière action annulée');
     }
     function showToast(msg) {
       const box = document.getElementById('toast-box');
@@ -6924,6 +6927,7 @@
 
     document.getElementById('btn-undo-global').addEventListener('click', performUndo);
     document.getElementById('btn-undo-kid').addEventListener('click', performUndo);
+    document.getElementById('btn-pet-undo')?.addEventListener('click', performUndo);
     document.getElementById('btn-cycle-theme').addEventListener('click', () => {
       const order = ['dark', 'light', 'auto'];
       const cur = state.themeMode || 'dark';
@@ -9121,6 +9125,7 @@
       if (!btn) return;
       const i = parseInt(btn.dataset.vaccinDel, 10);
       if (!state.dog || !Array.isArray(state.dog.vaccins)) return;
+      pushUndoSnapshot();
       state.dog.vaccins.splice(i, 1);
       saveState(); renderPetPage(); showToast('Vaccin supprimé');
     });
@@ -9137,12 +9142,14 @@
     document.getElementById('pet-meal-add')?.addEventListener('click', () => {
       const moment = document.getElementById('pet-meal-moment')?.value || 'Matin';
       const by = document.getElementById('pet-meal-who')?.value || 'Papa';
+      pushUndoSnapshot();
       if (!Array.isArray(state.dog.meals)) state.dog.meals = [];
       state.dog.meals.unshift({ at: new Date().toISOString(), kind: 'repas', moment, by });
       saveState(); renderPetPage(); showToast(`Repas du ${moment.toLowerCase()} servi (${by}) 🍽`);
     });
     document.getElementById('pet-treat-add')?.addEventListener('click', () => {
       const by = document.getElementById('pet-treat-who')?.value || 'Papa';
+      pushUndoSnapshot();
       if (!Array.isArray(state.dog.meals)) state.dog.meals = [];
       state.dog.meals.unshift({ at: new Date().toISOString(), kind: 'friandise', by });
       saveState(); renderPetPage(); showToast(`Friandise donnée (${by}) 🦴`);
@@ -9150,24 +9157,28 @@
     document.getElementById('pet-water-add')?.addEventListener('click', () => {
       const liters = Math.max(0.05, Math.min(3, parseFloat(document.getElementById('pet-water-liters')?.value) || 0.5));
       const by = document.getElementById('pet-water-who')?.value || 'Papa';
+      pushUndoSnapshot();
       if (!Array.isArray(state.dog.meals)) state.dog.meals = [];
       state.dog.meals.unshift({ at: new Date().toISOString(), kind: 'eau', liters, by });
       saveState(); renderPetPage(); showToast(`Eau remplie : ${liters} L (${by}) 💧`);
     });
     document.getElementById('pet-ration-save')?.addEventListener('click', () => {
       const grams = Math.max(50, Math.min(2000, parseInt(document.getElementById('pet-ration-grams')?.value, 10) || 500));
+      pushUndoSnapshot();
       if (!state.dog) state.dog = {};
       state.dog.rationGrams = grams;
       saveState(); renderPetPage(); showToast('Ration quotidienne enregistrée ✓');
     });
     document.getElementById('pet-kibble-save')?.addEventListener('click', () => {
       const grams = Math.max(0, Math.min(20000, parseInt(document.getElementById('pet-kibble-grams')?.value, 10) || 0));
+      pushUndoSnapshot();
       if (!state.dog) state.dog = {};
       state.dog.kibbleGrams = grams;
       saveState(); renderPetPage(); showToast('Stock de croquettes mis à jour ✓');
     });
     [['pet-walk-notes', 'walkNotes'], ['pet-diet-notes', 'dietNotes']].forEach(([id, key]) => {
       document.getElementById(id)?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
         if (!state.dog) state.dog = {};
         state.dog[key] = e.target.value;
         saveState(); showToast('Note enregistrée ✓');
@@ -9179,6 +9190,7 @@
       const [key, idx] = btn.dataset.petDel.split(':');
       const arr = state.dog ? state.dog[key] : null;
       if (!Array.isArray(arr)) return;
+      pushUndoSnapshot();
       arr.splice(parseInt(idx, 10), 1);
       if (key === 'walks' && state.dog) {
         state.dog.lastWalkAt = arr.length ? arr[0].at : null;
@@ -9493,6 +9505,7 @@
       if (del) {
         const list = state.dog?.[petListKind];
         if (!Array.isArray(list)) return;
+        pushUndoSnapshot();
         list.splice(parseInt(del.dataset.petListDel, 10), 1);
         saveState(); renderPetList();
       }
@@ -9503,6 +9516,7 @@
       const input = document.getElementById('pet-list-new');
       const name = String(input?.value || '').trim().slice(0, 60);
       if (!name) { showToast('Donne un nom'); return; }
+      pushUndoSnapshot();
       if (!Array.isArray(state.dog[petListKind])) state.dog[petListKind] = [];
       state.dog[petListKind].push({ name });
       if (input) input.value = '';
@@ -9586,7 +9600,13 @@
         }
       });
       await Promise.all(fileJobs);
-      if (action.save(values, petActionIndex) === false) { showToast('Vérifie les champs renseignés'); return; }
+      const undoDepth = undoStack.length;
+      pushUndoSnapshot();
+      if (action.save(values, petActionIndex) === false) {
+        if (undoStack.length > undoDepth) undoStack.pop();
+        syncUndoButton();
+        showToast('Vérifie les champs renseignés'); return;
+      }
       saveState(); closePetAction(); renderDashboard(); renderPetPage(); renderPetRdvsList(); showToast('Enregistré ✓');
     });
     document.addEventListener('click', (e) => {
@@ -9615,6 +9635,7 @@
     document.getElementById('pet-ideal-save')?.addEventListener('click', () => {
       const min = parseFloat(document.getElementById('pet-ideal-min')?.value);
       const max = parseFloat(document.getElementById('pet-ideal-max')?.value);
+      pushUndoSnapshot();
       if (!state.dog) state.dog = {};
       state.dog.weightIdealMin = Number.isFinite(min) ? min : '';
       state.dog.weightIdealMax = Number.isFinite(max) ? max : '';
@@ -9630,6 +9651,7 @@
       const i = parseInt(btn.dataset.petTreatDone, 10);
       const list = state.dog?.treatments;
       if (!Array.isArray(list) || !list[i]) return;
+      pushUndoSnapshot();
       const t = list[i];
       const now = new Date();
       t.lastDoneAt = now.toISOString();
