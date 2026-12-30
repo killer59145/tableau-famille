@@ -3314,23 +3314,6 @@ body.home-active #app-shell { max-width: 1500px; }
 }
 #tab-home .panel-card h2 { color: #f8fafc; }
 
-/* Mini-illustrations dans les coins des cartes */
-.home-card-visual {
-  position: absolute;
-  z-index: 0;
-  display: block;
-  pointer-events: none;
-  border-radius: 16px;
-  opacity: .5;
-  filter: saturate(1.1) contrast(1.05);
-}
-#tab-home .panel-card > :not(.home-card-visual) { position: relative; z-index: 1; }
-.home-agenda-visual { right: 6px; bottom: 6px; width: 46%; height: 70%; }
-.home-meals-visual { right: 6px; bottom: 6px; width: 42%; height: 68%; }
-.home-groceries-visual { right: 6px; bottom: 6px; width: 38%; height: 62%; }
-.home-notes-visual { right: 6px; bottom: 6px; width: 32%; height: 62%; }
-.home-dog-visual { right: 0; bottom: 0; width: 70%; height: 72%; opacity: .45; }
-
 /* Barre de navigation basse */
 body.home-active #bottom-nav {
   padding: 10px 14px;
@@ -3346,10 +3329,11 @@ body.home-active #bottom-nav button.text-white { background: rgba(251,191,36,.18
 /* Classes de cartes home */
 body.home-active.kiosk #app-shell,
 body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
-#tab-home .panel-card.home-tasks-card { z-index: 2; overflow-x: clip; overflow-y: visible; }
+#tab-home .panel-card.home-tasks-card { z-index: 2; overflow-x: clip; overflow-y: visible; justify-content: flex-start; }
+#tab-home .home-tasks-card > div:last-child { margin-top: auto; }
 .home-mascot {
   position: absolute;
-  top: -210px;
+  top: -196px;
   left: 63%;
   transform: translateX(-50%);
   width: 215px;
@@ -3379,16 +3363,15 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 #btn-hugo-space { display: none; }
 
 /* Responsive */
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
   #tab-home { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .home-hero-family #home-family-avatars { gap: 8px; }
   .home-profile-photo { width: 46px; height: 46px; }
 }
 @media (max-width: 700px) {
   #tab-home { grid-template-columns: minmax(0,1fr); }
-  .home-mascot { width: 145px; top: -146px; left: 60%; }
+  .home-mascot { width: 145px; top: -132px; left: 60%; }
   .home-header { display: flex; flex-direction: column; gap: 10px; }
   .home-hero-family { position: relative; top: auto; right: auto; justify-content: flex-start; }
   .home-profile-label { display: none; }
-  .home-card-visual { opacity: .25; }
 }

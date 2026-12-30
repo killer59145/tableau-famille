@@ -60,8 +60,9 @@ const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('
 }
 
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const script = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-assert(html.includes('assets/home-reference.png'), 'La maquette de référence doit être utilisée par l’accueil');
+assert(script.includes('assets/home-reference.png'), 'La maquette de référence doit être utilisée par l’accueil (avatars famille)');
 assert(fs.existsSync(path.join(ROOT, 'assets', 'home-reference.png')), 'L’image de référence doit être présente dans les assets');
 assert(serviceWorker.includes("'assets/home-reference.png'"), 'L’image de référence doit être mise en cache hors ligne');
 assert(fs.existsSync(path.join(ROOT, 'assets', 'home-background.png')), 'Le fond nettoyé doit être présent dans les assets');
