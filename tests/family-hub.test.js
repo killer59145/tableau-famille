@@ -3,6 +3,8 @@ const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const js = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
 assert(html.includes('id="tab-family"'), 'Le nouvel onglet Maison & famille doit exister');
+assert(html.includes('id="btn-open-family"') && html.includes('data-jump-tab="family"'), 'L’accueil doit passer par Maison & famille');
+assert(!html.includes('id="btn-open-mobilite"'), 'Le raccourci direct Mobilité doit être retiré de l’en-tête');
 assert(html.includes('data-tab="family"'), 'Le bouton de navigation Maison & famille doit exister');
 assert(html.includes('id="family-entry-modal"'), 'La modale des carnets doit exister');
 assert(!html.includes('family-print-sheet'), 'L’impression du planning doit être supprimée');
@@ -176,4 +178,45 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
   assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
   assertEqual(result.nextYear, '2027-01-01', 'Un anniversaire passé doit être reporté à l’année suivante');
+}
+
+{
+  const { sandbox, localStorage } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({ maintenance: [{ id: 'home-1', name: 'Chaudière', category: 'Chauffage', cost: '120', lastService: '2026-01-01', nextService: '2026-02-01' }] });
+    state.mobilite.maintenance = [{ id: 'vehicle-1', vehicleId: 'veh-clio', type: 'Vidange', date: '2026-01-02', cost: '248', garage: 'Garage' }];
+    const entries = familySharedMaintenanceEntries();
+    familySharedMaintenanceFilter = 'vehicle';
+    const vehicleHtml = familySharedMaintenanceCard();
+    familySharedMaintenanceFilter = 'home';
+    const homeHtml = familySharedMaintenanceCard();
+    mobiliteBudgetSync();
+    mobiliteBudgetSync();
+    saveState();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const normalized = normalizeImportedState(saved);
+    const linked = state.budget.depenses.filter((entry) => entry.source === 'mobilite' || entry.source === 'maison');
+    return {
+      count: entries.length,
+      vehicleOnly: vehicleHtml.includes('Vidange') && !vehicleHtml.includes('Chaudière'),
+      homeOnly: homeHtml.includes('Chaudière') && !homeHtml.includes('Vidange'),
+      hub: familyUniverseHtml().includes('pas de pages séparées') && familyUniverseHtml().includes('data-family-open-mobilite="vehicules"'),
+      linked: linked.length,
+      total: linked.reduce((sum, entry) => sum + entry.montant, 0),
+      homeSource: linked.find((entry) => entry.source === 'maison')?.source,
+      vehicleSource: linked.find((entry) => entry.source === 'mobilite')?.source,
+      savedCount: saved.budget.depenses.filter((entry) => entry.source === 'maison' || entry.source === 'mobilite').length,
+      normalizedCount: normalized.budget.depenses.filter((entry) => entry.source === 'maison' || entry.source === 'mobilite').length,
+    };
+  })()`);
+  assertEqual(result.count, 2, 'Le carnet commun doit rassembler Maison et Véhicules');
+  assert(result.vehicleOnly, 'Le filtre Véhicules doit masquer l’entretien de la maison');
+  assert(result.homeOnly, 'Le filtre Maison doit masquer l’entretien du véhicule');
+  assert(result.hub, 'Mobilité doit être un sous-menu de l’espace commun, sans page par membre');
+  assertEqual(result.linked, 2, 'Les deux entretiens doivent être synchronisés sans doublon');
+  assertEqual(result.total, 368, 'Le Budget doit additionner les deux sources');
+  assertEqual(result.homeSource, 'maison', 'L’entretien de la maison doit garder sa source');
+  assertEqual(result.vehicleSource, 'mobilite', 'L’entretien du véhicule doit garder sa source');
+  assertEqual(result.savedCount, 2, 'Les sources doivent être conservées dans la sauvegarde');
+  assertEqual(result.normalizedCount, 2, 'Les sources doivent survivre à la réimportation');
 }

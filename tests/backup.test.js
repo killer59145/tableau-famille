@@ -85,6 +85,7 @@ module.exports = (async () => {
     const r = runApp(sandbox, `
       ;(() => {
         const now = new Date();
+        now.setHours(10, 0, 0, 0);
         const future = new Date(now.getTime() + 30 * 60000);
         const hh = String(future.getHours()).padStart(2, '0');
         const mm = String(future.getMinutes()).padStart(2, '0');

@@ -469,6 +469,7 @@
           { key: 'category', label: 'Type', type: 'text', max: 80, placeholder: 'Ex. Chauffage' },
           { key: 'warranty', label: 'Garantie / date de fin', type: 'text', max: 100, placeholder: 'Ex. 12/2027' },
           { key: 'lastService', label: 'Dernier entretien', type: 'date' },
+          { key: 'cost', label: 'Coût du dernier entretien (€)', type: 'number', min: '0', step: '0.01', max: 30, placeholder: 'Ex. 120' },
           { key: 'nextService', label: 'Prochain entretien', type: 'date' },
           { key: 'notes', label: 'Réparations et notes', type: 'textarea', max: 1200 },
           { key: 'photo', label: 'Photo', type: 'file' },
@@ -654,7 +655,7 @@
     }
     function familyFieldValue(field, value) {
       if (field.type === 'checkbox') return value ? 'Oui' : 'Non';
-      if (field.key === 'amount') return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)} €` : String(value || '');
+      if (field.key === 'amount' || field.key === 'cost') return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)} €` : String(value || '');
       if (field.type === 'date') return familyFormatDate(value);
       return String(value || '');
     }
@@ -729,6 +730,54 @@
     function familyDashboardCard(title, tab, body, cls = '') {
       return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3><button type="button" data-family-hub-tab="${tab}">Ouvrir →</button></div>${body}</section>`;
     }
+    let familySharedMaintenanceFilter = 'all';
+    function familySharedMaintenanceEntries() {
+      const home = familyHubList('maintenance').map((entry, index) => ({
+        key: `home-${entry.id || index}`,
+        kind: 'home',
+        id: String(entry.id || ''),
+        index,
+        title: entry.name || 'Entretien maison',
+        date: entry.lastService || entry.nextService || '',
+        detail: [entry.category, entry.nextService ? `Prochain : ${familyFormatDate(entry.nextService)}` : ''].filter(Boolean).join(' · '),
+        cost: Math.max(0, Number(entry.cost) || 0),
+      }));
+      const vehicles = petObjectEntries(mobiliteData().maintenance).map(({ value: entry, index }) => ({
+        key: `vehicle-${entry.id || index}`,
+        kind: 'vehicle',
+        id: String(entry.id || ''),
+        index,
+        title: entry.type || 'Entretien véhicule',
+        date: entry.date || entry.nextDate || '',
+        detail: [mobiliteVehicleLabel(entry.vehicleId), entry.garage, entry.nextDate ? `Prochain : ${mobiliteDateLabel(entry.nextDate)}` : ''].filter(Boolean).join(' · '),
+        cost: Math.max(0, mobiliteNumber(entry.cost)),
+      }));
+      return [...home, ...vehicles].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    }
+    function familySharedMaintenanceCard() {
+      const entries = familySharedMaintenanceEntries();
+      const filtered = entries.filter((entry) => familySharedMaintenanceFilter === 'all' || entry.kind === familySharedMaintenanceFilter);
+      const rows = filtered.slice(0, 4).map((entry) => {
+        const isHome = entry.kind === 'home';
+        const action = isHome
+          ? `<button type="button" data-family-edit="maintenance" data-family-id="${escapeHtml(entry.id)}">Ouvrir</button>`
+          : '<button type="button" data-family-open-mobilite="entretien">Ouvrir</button>';
+        const cost = entry.cost > 0 ? ` · ${familyDashboardAmount(entry.cost)}` : '';
+        const detail = [isHome ? 'Maison' : 'Véhicule', entry.date ? familyFormatDate(entry.date) : '', entry.detail, cost].filter(Boolean).join(' · ');
+        return `<div class="family-dash-row"><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
+      }).join('');
+      const filters = [['all', 'Tous'], ['vehicle', 'Véhicules'], ['home', 'Maison']].map(([value, label]) => `<button type="button" data-family-maintenance-filter="${value}" aria-pressed="${familySharedMaintenanceFilter === value}" class="${familySharedMaintenanceFilter === value ? 'fin-active' : ''}">${label}</button>`).join('');
+      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien commun · ${entries.length}</h3><span class="family-description">Véhicules + Maison</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-add="maintenance">＋ Maison</button><button type="button" data-family-open-mobilite="entretien">＋ Véhicule</button></div></section>`;
+    }
+    function familyUniverseHtml() {
+      const vehicleCount = mobiliteData().vehicles.length;
+      const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['carburant', 'Carburant'], ['entretien', 'Entretien'], ['echeances', 'Échéances']]
+        .map(([view, label]) => `<button type="button" data-family-open-mobilite="${view}">${label}</button>`).join('');
+      return `<div class="family-universe-grid">
+        <section class="panel-card family-universe-card"><div class="pd-head"><h3>⌂ Foyer</h3><span class="family-description">Espace commun</span></div><p class="family-description">Les profils servent de filtres, pas de pages séparées.</p><div class="family-universe-links"><button type="button" data-family-jump="tasks">✓ Tâches</button><button type="button" data-family-jump="agenda">📅 Agenda</button><button type="button" data-family-hub-tab="maison">🏠 Maison</button><button type="button" data-family-hub-tab="famille">👥 Famille</button></div></section>
+        <section class="panel-card family-universe-card family-mobilite-universe"><div class="pd-head"><h3>🚗 Mobilité</h3><span class="family-description">${vehicleCount} véhicules</span></div><p class="family-description">Sous-menu de Maison &amp; Famille</p><div class="family-universe-links">${mobiliteLinks}</div></section>
+      </div>`;
+    }
     function familyDashboardHtml() {
       const stats = familyDashboardStats();
       const total = stats.bills.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
@@ -739,15 +788,15 @@
         return familyDashboardItem('bills', entry, entry.name || 'Facture', [familyDashboardAmount(entry.amount), due].filter(Boolean).join(' · '), tone);
       }).join('');
       const health = stats.health.slice(0, 4).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
-      const maintenance = stats.maintenance.slice(0, 4).map((entry) => familyDashboardItem('maintenance', entry, entry.name || 'Entretien', [entry.nextService ? `Prochain : ${familyFormatDate(entry.nextService)}` : '', entry.category].filter(Boolean).join(' · '))).join('');
       const birthdays = stats.birthdays.slice(0, 4).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
       const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
       const quick = [['bills', '🧾 Facture'], ['maintenance', '🔧 Entretien'], ['contacts', '📇 Contact'], ['birthdays', '🎂 Anniversaire'], ['health', '🩺 Santé']]
         .map(([key, label]) => `<button type="button" data-family-add="${key}">${label}</button>`).join('');
-      return `<div class="family-kpis">
+      return `${familyUniverseHtml()}
+      <div class="family-kpis">
         ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} €`)}
         ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
-        ${kpi('🔧', 'Entretiens', String(stats.maintenance.length), 'à venir')}
+        ${kpi('🔧', 'Entretiens maison', String(stats.maintenance.length), 'à venir')}
         ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
         ${kpi('📇', 'Contacts', String(stats.contacts), 'numéros utiles')}
       </div>
@@ -755,7 +804,7 @@
       <div class="family-dash-grid">
         ${familyDashboardCard(`🧾 Factures à payer · ${stats.bills.length}`, 'maison', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills')}
         ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health')}
-        ${familyDashboardCard(`🔧 Entretien à venir · ${stats.maintenance.length}`, 'maison', maintenance ? `<div class="family-dash-list">${maintenance}</div>` : empty('Aucun entretien programmé.'), 'family-maintenance')}
+        ${familySharedMaintenanceCard()}
         ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays')}
       </div>`;
     }
@@ -809,6 +858,15 @@
       const button = event.target.closest('button');
       if (!button) return;
       if (button.dataset.familyHubTab) { familyHubTab = button.dataset.familyHubTab; renderFamilyHub(); return; }
+      if (button.dataset.familyOpenMobilite) { openMobilitePage(button.dataset.familyOpenMobilite); return; }
+      if (button.dataset.familyMaintenanceFilter) { familySharedMaintenanceFilter = button.dataset.familyMaintenanceFilter; renderFamilyHub(); return; }
+      if (button.dataset.familyJump) {
+        state.activeTab = button.dataset.familyJump;
+        saveState(); renderNavigation();
+        if (state.activeTab === 'tasks') renderAllTasksPage();
+        if (state.activeTab === 'agenda') renderAgenda();
+        return;
+      }
       if (button.dataset.familyAdd) { openFamilyEditor(button.dataset.familyAdd); return; }
       if (button.dataset.familyEdit) { openFamilyEditor(button.dataset.familyEdit, button.dataset.familyId || ''); return; }
       if (button.dataset.familyDelete) {
@@ -1094,8 +1152,8 @@
             qui,
             type,
             note: String((d && d.note) || '').slice(0, 120),
-            ...(d && (d.source === 'mobilite' || d.mobiliteId) ? {
-              source: 'mobilite',
+            ...(d && (d.source === 'mobilite' || d.source === 'maison' || d.mobiliteId) ? {
+              source: d.source === 'maison' ? 'maison' : 'mobilite',
               mobiliteKind: String(d.mobiliteKind || ''),
               mobiliteId: String(d.mobiliteId || ''),
               vehicleId: String(d.vehicleId || ''),
@@ -2747,7 +2805,7 @@
     function openBudgetEditExpense(id) {
       const d = ((state.budget && state.budget.depenses) || []).find((x) => x.id === id);
       if (!d) return;
-      if (d.source === 'mobilite' || d.mobiliteId) { showToast('Modifie cette dépense depuis l’univers Mobilité'); return; }
+      if (d.source === 'mobilite' || d.source === 'maison' || d.mobiliteId) { showToast('Modifie cette dépense depuis Maison & Famille'); return; }
       budgetEditingId = id;
       const budget = state.budget;
       const setVal = (gid, v) => { const el = document.getElementById(gid); if (el) el.value = v; };
@@ -2832,16 +2890,17 @@
       const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('');
       const typeBadge = (t) => t === 'personnelle' ? budgetStatusBadge('warn', '👤 perso') : budgetStatusBadge('ok', '🏠 famille');
       const kpiCard = (label, value, gold) => `<div class="fin-card"><div class="fin-kpi-label">${label}</div><div class="fin-kpi-value${gold ? ' fin-gold' : ''}">${value}</div></div>`;
-      const linkedExpense = (d) => d.source === 'mobilite' || Boolean(d.mobiliteId);
+      const linkedExpense = (d) => d.source === 'mobilite' || d.source === 'maison' || Boolean(d.mobiliteId);
+      const linkedLabel = (d) => d.source === 'maison' ? '🏠 Synchronisé avec Maison &amp; Famille' : '🚗 Synchronisé avec Mobilité';
       const expActions = (d) => linkedExpense(d)
-        ? '<span class="fin-muted text-xs">Géré dans Mobilité</span>'
+        ? '<span class="fin-muted text-xs">Géré dans Maison &amp; Famille</span>'
         : `<span class="flex gap-1">
               <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
               <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
             </span>`;
       const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr>
             <td class="fin-muted" style="white-space:nowrap">${escapeHtml(String(d.date).split('-').reverse().join('/'))}</td>
-            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}${linkedExpense(d) ? '<div class="fin-muted" style="font-size:11px">🚗 Synchronisé avec Mobilité</div>' : ''}</td>
+            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}${linkedExpense(d) ? `<div class="fin-muted" style="font-size:11px">${linkedLabel(d)}</div>` : ''}</td>
             <td>${escapeHtml(profileLabel(d.qui))}</td>
             <td>${typeBadge(d.type)}</td>
             <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</td>
@@ -3241,7 +3300,7 @@
         const expDel = e.target.closest('button[data-budget-del-exp]');
         if (expDel) {
           const linked = state.budget.depenses.find((d) => d.id === expDel.dataset.budgetDelExp);
-          if (linked && (linked.source === 'mobilite' || linked.mobiliteId)) { showToast('Supprime cette dépense depuis l’univers Mobilité'); return; }
+          if (linked && (linked.source === 'mobilite' || linked.source === 'maison' || linked.mobiliteId)) { showToast('Supprime cette dépense depuis Maison & Famille'); return; }
           state.budget.depenses = state.budget.depenses.filter((d) => d.id !== expDel.dataset.budgetDelExp);
           saveState(); renderBudget(); showToast('Dépense supprimée'); return;
         }
@@ -10209,10 +10268,12 @@
       mobiliteRenderDashboard();
       if (mobiliteCurrentView !== 'accueil') mobiliteRenderDetail();
     }
-    function openMobilitePage() {
+    function openMobilitePage(view = 'accueil') {
       const modal = document.getElementById('mobilite-page-modal');
       if (!modal) return;
-      showMobiliteView('accueil');
+      const closeButton = document.getElementById('mobilite-page-close');
+      if (closeButton) closeButton.textContent = state.activeTab === 'family' ? '← Retour à Maison & Famille' : '← Retour à la page principale';
+      showMobiliteView(view);
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
     function closeMobilitePage() {
@@ -10235,21 +10296,23 @@
       renderDashboard();
       renderAgenda();
       if (state.activeTab === 'budget') renderBudget();
+      if (state.activeTab === 'family') renderFamilyHub();
       showToast(message);
     }
     function mobiliteBudgetSync() {
       if (!state.budget) state.budget = normalizeBudget(null, todayISO());
       if (!Array.isArray(state.budget.depenses)) state.budget.depenses = [];
       const data = mobiliteData();
-      state.budget.depenses = state.budget.depenses.filter((entry) => !entry || (entry.source !== 'mobilite' && !entry.mobiliteId));
+      state.budget.depenses = state.budget.depenses.filter((entry) => !entry || (entry.source !== 'mobilite' && entry.source !== 'maison' && !entry.mobiliteId));
       const categories = Array.isArray(state.budget.categories) ? state.budget.categories : [];
       const category = categories.some((cat) => cat?.id === 'autres') ? 'autres' : categories[0]?.id || 'autres';
       const entries = [];
       const add = (kind, item, index, amount, label, date) => {
         const value = Math.max(0, mobiliteNumber(amount));
         if (!item || value <= 0) return;
-        const vehicle = mobiliteVehicle(item.vehicleId);
-        const owner = vehicle?.owner || 'Famille';
+        const isHome = kind === 'home-maintenance';
+        const vehicle = isHome ? null : mobiliteVehicle(item.vehicleId);
+        const owner = isHome ? 'Famille' : vehicle?.owner || 'Famille';
         const key = String(item.id || `${kind}-${index}`);
         entries.push({
           id: `mobilite-budget-${kind}-${key}`,
@@ -10258,8 +10321,8 @@
           date: date || todayISO(),
           qui: owner,
           type: owner === 'Famille' ? 'familiale' : 'personnelle',
-          note: `[Mobilité] ${label} — ${vehicle?.name || 'Véhicule'}`.slice(0, 120),
-          source: 'mobilite',
+          note: `[${isHome ? 'Maison' : 'Mobilité'}] ${label} — ${isHome ? item.name || 'Maison' : vehicle?.name || 'Véhicule'}`.slice(0, 120),
+          source: isHome ? 'maison' : 'mobilite',
           mobiliteKind: kind,
           mobiliteId: key,
           vehicleId: String(item.vehicleId || ''),
@@ -10268,6 +10331,7 @@
       data.fills.forEach((item, index) => add('fill', item, index, item?.cost, `Carburant${item?.station ? ` · ${item.station}` : ''}`, item?.date));
       data.maintenance.forEach((item, index) => add('maintenance', item, index, item?.cost, `Entretien${item?.type ? ` · ${item.type}` : ''}`, item?.date));
       data.fines.forEach((item, index) => add('fine', item, index, item?.amount, `Amende${item?.reason ? ` · ${item.reason}` : ''}`, item?.date));
+      familyHubList('maintenance').forEach((item, index) => add('home-maintenance', item, index, item?.cost, `Entretien maison${item?.name ? ` · ${item.name}` : ''}`, item?.lastService));
       state.budget.depenses.push(...entries);
     }
     function mobiliteRebuildSync() {
@@ -10514,7 +10578,6 @@
       mobiliteActionKey = null;
       mobiliteActionIndex = null;
     }
-    document.getElementById('btn-open-mobilite')?.addEventListener('click', openMobilitePage);
     document.getElementById('mobilite-page-close')?.addEventListener('click', closeMobilitePage);
     document.getElementById('btn-mobilite-undo')?.addEventListener('click', performUndo);
     document.getElementById('mobilite-page-modal')?.addEventListener('click', (event) => { if (event.target.id === 'mobilite-page-modal') closeMobilitePage(); });

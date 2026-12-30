@@ -3712,7 +3712,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   .pet-bottomnav { margin-bottom: 6px; padding: 8px 12px; gap: 10px; }
 }
 
-#btn-open-mobilite::before { content: "🚗"; }
+#btn-open-family::before { content: "🏠"; }
 .mobilite-universe { background: #0b1220 url('assets/mobilite-bg.jpg') center / cover no-repeat; }
 .mobilite-universe::before { content: ''; position: absolute; inset: 0; background: rgba(8, 12, 24, .58); pointer-events: none; }
 .mobilite-scroll { position: relative; }
@@ -3805,8 +3805,31 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   .mobilite-stats { grid-template-columns: 1fr; }
 }
 .mobilite-universe .pet-doc-open { display: inline-flex; align-items: center; min-height: 48px; }
-#btn-open-mobilite { width: 48px; min-width: 48px; height: 48px; min-height: 48px; }
+#btn-open-family { width: 48px; min-width: 48px; height: 48px; min-height: 48px; }
 #mobilite-action-modal button { min-height: 48px; }
 #mobilite-action-modal .pet-input, #mobilite-action-modal .pet-textarea { min-height: 48px; }
 #mobilite-action-body { display: flex; flex-direction: column; gap: 12px; }
 #mobilite-action-body .pet-field { gap: 6px; }
+
+.family-universe-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.family-universe-card { min-width: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.family-universe-card .pd-head { margin: 0; }
+.family-universe-card .family-description { margin: 0; }
+.family-universe-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.family-universe-links button, .family-shared-actions button { min-height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(148,163,184,.16); color: #F8FAFC; font-size: 12px; font-weight: 800; cursor: pointer; }
+.family-mobilite-universe { border-color: rgba(244,201,93,.28); }
+.family-mobilite-universe h3 { color: #F4C95D; }
+.family-shared-maintenance { grid-column: 1 / -1; }
+.family-shared-maintenance .family-dash-list { max-height: 220px; }
+.family-shared-maintenance .family-dash-row button { min-height: 44px; }
+.family-maintenance-filters { margin: 8px 0; }
+.family-maintenance-filters button { min-height: 44px; }
+.family-shared-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+html[data-theme="light"] .family-universe-card { background: #F8FAFC; border-color: rgba(15,23,42,.12); }
+html[data-theme="light"] .family-universe-card h3,
+html[data-theme="light"] .family-universe-links button,
+html[data-theme="light"] .family-shared-actions button { color: #0F172A; }
+html[data-theme="light"] .family-universe-links button,
+html[data-theme="light"] .family-shared-actions button { background: #E2E8F0; }
+html[data-theme="light"] .family-mobilite-universe h3 { color: #92400E; }
+@media (min-width: 900px) { .family-universe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
