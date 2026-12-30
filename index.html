@@ -363,7 +363,7 @@
             <div class="pet-subcard pet-rdv-card">
               <div class="pet-subcard-title">📅 Prochain Rendez-vous</div>
               <div id="pet-rdv" class="pet-info-list"></div>
-              <button id="pet-rdv-details" type="button" class="pet-action-btn pet-btn-block">🗒 Voir les détails du RDV</button>
+              <button id="pet-rdv-details" type="button" class="pet-action-btn pet-btn-block">📅 Voir tous les RDV</button>
             </div>
             <div class="pet-subcard">
               <div class="pet-subcard-title pet-subcard-title-row">💊 Traitements Actuels <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
@@ -478,6 +478,18 @@
         <button id="pet-action-cancel" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
         <button id="pet-action-ok" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer ✓</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODALE LISTE DES RDV ANIMAL -->
+  <div id="pet-rdvs-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Tous les rendez-vous de l'animal">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">📅 Tous les RDV de <span class="pet-name">POM POM</span></h3>
+        <button id="pet-rdvs-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-rdvs-list" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
+      <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="rdv">＋ Nouveau RDV</button>
     </div>
   </div>
 

@@ -871,7 +871,7 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null, walks: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, treatments: [], consultations: [], docs: [], weights: [] },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', treatments: [], consultations: [], docs: [], weights: [] },
       customMembers: [],
       profileNames: {},
       lastTaskDate: todayISO(),
@@ -1380,6 +1380,7 @@
 
     function saveState() {
       try {
+        petRebuildSync();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         return true;
       } catch {
@@ -8670,6 +8671,73 @@
       const dateStr = dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: withTime ? undefined : 'numeric' });
       return withTime ? `${dateStr} • ${dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : dateStr;
     }
+    function petAllRdvs() {
+      const d = state.dog || {};
+      if (!Array.isArray(d.rdvs)) d.rdvs = [];
+      if (d.rdv && (d.rdv.at || d.rdv.title) && !d.rdvs.some((r) => r.at === d.rdv.at && r.title === d.rdv.title)) {
+        d.rdvs.push({ id: 'legacy', ...d.rdv });
+      }
+      if (d.rdv) d.rdv = {};
+      return d.rdvs;
+    }
+    function petNextRdv() {
+      const today = todayISO();
+      const sorted = [...petAllRdvs()].sort((a, b) => String(a.at || '9999').localeCompare(String(b.at || '9999')));
+      const upcoming = sorted.filter((r) => r.at && r.at >= today);
+      return upcoming[0] || [...sorted].reverse()[0] || null;
+    }
+    function petDaysUntil(iso) {
+      if (!iso) return null;
+      return Math.round((new Date(iso).getTime() - Date.now()) / 86400000);
+    }
+    function petDaysLabel(iso) {
+      const days = petDaysUntil(iso);
+      if (days === null) return '';
+      if (days > 1) return `Dans ${days} jours`;
+      if (days === 1) return 'Demain';
+      if (days === 0) return 'Aujourd’hui';
+      return `En retard de ${Math.abs(days)} j`;
+    }
+    function petProgressPct(last, next) {
+      if (!last || !next) return null;
+      const total = new Date(next).getTime() - new Date(last).getTime();
+      if (total <= 0) return null;
+      return Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(last).getTime()) / total) * 100)));
+    }
+    function petRecLabel(rec) {
+      return { once: 'Une fois', daily: 'Quotidien', weekly: 'Hebdomadaire', monthly: 'Mensuel' }[rec] || '';
+    }
+    function petRebuildSync() {
+      if (!Array.isArray(state.agenda)) state.agenda = [];
+      if (!Array.isArray(state.tasks)) state.tasks = [];
+      state.agenda = state.agenda.filter((e) => !String(e.id || '').startsWith('pet-'));
+      state.tasks = state.tasks.filter((t) => !String(t.id || '').startsWith('pet-task-'));
+      const d = state.dog || {};
+      const pet = petLabel();
+      const pushAgenda = (id, title, date, time) => {
+        if (!date) return;
+        state.agenda.push({ id: `pet-${id}`, title, date, time: time || '', who: pet, category: 'pet' });
+      };
+      const pushTask = (id, title, date, owner) => {
+        if (!date) return;
+        state.tasks.push({ id: `pet-task-${id}`, title, owner: owner || 'Famille', moment: 'jour', recurrence: 'once', done: false, createdDate: date, dueDate: date });
+      };
+      petAllRdvs().forEach((r, i) => pushAgenda(`rdv-${r.id || i}`, `📅 ${r.title || 'RDV vétérinaire'} (${pet})`, r.at, r.time));
+      (Array.isArray(d.treatments) ? d.treatments : []).forEach((t, i) => {
+        const key = t.id || `t${i}`;
+        if (!t.done && t.nextAt) {
+          pushAgenda(`treat-${key}`, `💊 ${t.name} (${pet})`, t.nextAt, t.nextTime);
+          pushTask(`treat-${key}`, `💊 ${t.name} (${pet})`, t.nextAt, t.by);
+        }
+      });
+      (Array.isArray(d.vaccins) ? d.vaccins : []).forEach((v, i) => pushAgenda(`vaccin-${v.id || i}`, `💉 ${v.name} (${pet})`, v.date));
+      pushAgenda('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext);
+      pushAgenda('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext);
+      pushAgenda('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext);
+      pushTask('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext);
+      pushTask('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext);
+      pushTask('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext);
+    }
     function renderPetPage() {
       const d = state.dog || {};
       const walks = Array.isArray(d.walks) ? d.walks : [];
@@ -8691,7 +8759,6 @@
       setValue('pet-observations', d.observations);
       setValue('pet-ration-grams', d.rationGrams || 500);
       setValue('pet-kibble-grams', d.kibbleGrams ?? 4200);
-      const rdv = d.rdv && typeof d.rdv === 'object' ? d.rdv : {};
 
       const walkRow = (w) => {
         const mins = petWalkMinutes(w);
@@ -8801,49 +8868,52 @@
 
       const rdvEl = document.getElementById('pet-rdv');
       if (rdvEl) {
-        if (!rdv.at && !rdv.title) {
+        const next = petNextRdv();
+        if (!next) {
           rdvEl.innerHTML = '<p class="pet-empty">Aucun rendez-vous planifié.</p>';
         } else {
-          const days = rdv.at ? Math.round((new Date(rdv.at).getTime() - Date.now()) / 86400000) : null;
-          const timeStr = rdv.time ? ` à ${escapeHtml(rdv.time)}` : '';
-          const who = rdv.practitioner ? ` • ${escapeHtml(rdv.practitioner)}` : '';
-          const delay = days === null ? '' : days > 1 ? ` (Dans ${days} jours)` : days === 1 ? ' (Demain)' : days === 0 ? ' (Aujourd\'hui)' : ' (Passé)';
+          const timeStr = next.time ? ` à ${escapeHtml(next.time)}` : '';
+          const who = next.practitioner ? ` • ${escapeHtml(next.practitioner)}` : '';
           rdvEl.innerHTML = [
-            `<div class="pet-info-row"><span>📅 ${rdv.at ? petFormatDate(rdv.at) : 'Date à définir'}${timeStr}${who}</span></div>`,
-            rdv.clinic ? `<div class="pet-info-row"><span>🏥 ${escapeHtml(rdv.clinic)}${delay}</span></div>` : '',
-            rdv.title ? `<div class="pet-info-row"><span>📝 Motif : ${escapeHtml(rdv.title)}</span></div>` : '',
-            rdv.address ? `<div class="pet-info-row"><span>📍 ${escapeHtml(rdv.address)}</span></div>` : '',
+            `<div class="pet-info-row"><span>📅 ${next.at ? petFormatDate(next.at) : 'Date à définir'}${timeStr}${who}</span></div>`,
+            next.clinic ? `<div class="pet-info-row"><span>🏥 ${escapeHtml(next.clinic)}${next.at ? ` • ${petDaysLabel(next.at)}` : ''}</span></div>` : '',
+            next.title ? `<div class="pet-info-row"><span>📝 Motif : ${escapeHtml(next.title)}</span></div>` : '',
+            next.address ? `<div class="pet-info-row"><span>📍 ${escapeHtml(next.address)}</span></div>` : '',
           ].filter(Boolean).join('');
         }
       }
       const treatmentsEl = document.getElementById('pet-treatments');
       if (treatmentsEl) {
-        treatmentsEl.innerHTML = treatments.length
-          ? treatments.map((t, i) => `<div class="pet-walk-row"><span class="${t.done ? 'pet-treat-done' : ''}">💊 ${escapeHtml(t.name)}${t.detail ? ` — ${escapeHtml(t.detail)}` : ''}</span><span class="pet-row-actions"><button type="button" data-pet-treat-done="${i}" class="pet-mini-btn" aria-label="Marquer comme donné">${t.done ? '↶' : '✓'}</button><button type="button" data-pet-del="treatments:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>`).join('')
-          : '<p class="pet-empty">Aucun traitement en cours.</p>';
+        treatmentsEl.innerHTML = treatments.length ? treatments.map((t, i) => {
+          const status = t.done
+            ? `Donné ✓${t.lastDoneAt ? ` le ${petFormatDate(t.lastDoneAt, true)}${t.lastBy ? ` par ${escapeHtml(t.lastBy)}` : ''}` : ''}`
+            : t.nextAt ? `Prochain : ${petFormatDate(t.nextAt)}${t.nextTime ? ` à ${escapeHtml(t.nextTime)}` : ''} • ${petDaysLabel(t.nextAt)}` : 'Non programmé';
+          const sub = [t.detail, petRecLabel(t.recurrence)].filter(Boolean).map(escapeHtml).join(' • ');
+          return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💊 ${escapeHtml(t.name)}</span><span class="pet-row-actions"><button type="button" data-pet-treat-done="${i}" class="pet-mini-btn" aria-label="Marquer comme donné">✓</button><button type="button" class="pet-mini-btn" data-pet-action="traitement" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="treatments:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${sub ? `<div class="pet-row-sub">${sub}</div>` : ''}<div class="pet-row-sub">${status}</div></div>`;
+        }).join('') : '<p class="pet-empty">Aucun traitement en cours.</p>';
       }
       const preventionEl = document.getElementById('pet-prevention');
       if (preventionEl) {
-        let antipucePct = null;
-        if (d.antipuceLast && d.antipuceNext) {
-          const total = new Date(d.antipuceNext).getTime() - new Date(d.antipuceLast).getTime();
-          if (total > 0) antipucePct = Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(d.antipuceLast).getTime()) / total) * 100)));
-        }
+        const prevRow = (icon, label, last, next, action) => {
+          const pct = petProgressPct(last, next);
+          const days = petDaysUntil(next);
+          const status = next ? `${days !== null && days < 0 ? 'En retard' : 'À jour'} • Prochain le ${petFormatDate(next)} • ${petDaysLabel(next)}` : 'Non programmé';
+          return `<div class="pet-info-row pet-row-col"><div class="pet-row-main"><span>${icon} ${label}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="${action}" aria-label="Modifier">✎</button></span></div><div class="pet-row-sub">${status}</div>${pct !== null ? `<div class="pet-progress"><div class="pet-progress-fill" style="width:${pct}%"></div></div>` : ''}</div>`;
+        };
         preventionEl.innerHTML = [
-          `<div class="pet-info-row"><span>🐾 Anti-puces / Tiques${d.antipuceNext ? ` — Prochain le ${petFormatDate(d.antipuceNext)}` : ' — Non renseigné'}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="antipuce" aria-label="Modifier">✎</button></span></div>`,
-          antipucePct !== null ? `<div class="pet-progress"><div class="pet-progress-fill" style="width:${antipucePct}%"></div></div>` : '',
-          `<div class="pet-info-row"><span>💊 Vermifuge${d.vermifugeNext ? ` — Prochaine prise le ${petFormatDate(d.vermifugeNext)}` : ' — À planifier'}</span><span class="pet-row-actions"><button type="button" class="pet-badge pet-badge-teal" data-pet-action="vermifuge">Administrer ✓</button></span></div>`,
-          `<div class="pet-info-row"><span>✂ Toilettage${d.groomingNext ? ` — Prévu le ${petFormatDate(d.groomingNext)}` : ' — Non planifié'}</span><span class="pet-row-actions"><button type="button" class="pet-badge pet-badge-teal" data-pet-action="vermifuge">Prévu</button></span></div>`,
-        ].filter(Boolean).join('');
+          prevRow('🐾', 'Anti-puces / Tiques', d.antipuceLast, d.antipuceNext, 'antipuce'),
+          prevRow('💊', 'Vermifuge', d.vermifugeLast, d.vermifugeNext, 'vermifuge'),
+          prevRow('✂', 'Toilettage', d.groomingLast, d.groomingNext, 'vermifuge'),
+        ].join('');
       }
       const vaccinesEl = document.getElementById('pet-vaccins-list');
       if (vaccinesEl) {
         vaccinesEl.innerHTML = vaccins.length ? vaccins.map((v, i) => {
-          const days = v.date ? Math.round((new Date(v.date).getTime() - Date.now()) / 86400000) : null;
+          const days = petDaysUntil(v.date);
           const badge = days === null ? '' : days < 0
             ? '<span class="pet-badge pet-badge-amber">Expiré</span>'
             : days < 45 ? '<span class="pet-badge pet-badge-amber">Rappel requis bientôt</span>' : '<span class="pet-badge pet-badge-green">Valide ✓</span>';
-          return `<div class="pet-walk-row"><span>💉 ${escapeHtml(v.name)}${v.date ? ` — ${petFormatDate(v.date)}` : ''}</span><span class="pet-row-actions">${badge}<button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>`;
+          return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💉 ${escapeHtml(v.name)}</span><span class="pet-row-actions">${badge}<button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${v.date ? `Valable jusqu’au ${petFormatDate(v.date)}` : 'Date non renseignée'}</div></div>`;
         }).join('') : '<p class="pet-empty">Aucun vaccin enregistré.</p>';
       }
       const consultationsEl = document.getElementById('pet-consultations');
@@ -8853,7 +8923,8 @@
         consultationsEl.innerHTML = sorted.length
           ? visible.map((c) => {
             const i = consultations.indexOf(c);
-            return `<div class="pet-walk-row"><span>🩺 ${petFormatDate(c.at)} — ${escapeHtml(c.motif || '')}</span><button type="button" data-pet-del="consultations:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`;
+            const line1 = `🩺 ${petFormatDate(c.at)}${c.motif ? ` • ${escapeHtml(c.motif)}` : ''}${c.practitioner ? ` • ${escapeHtml(c.practitioner)}` : ''}`;
+            return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>${line1}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="consultation" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="consultations:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${c.note ? `<div class="pet-row-sub">${escapeHtml(c.note)}</div>` : ''}</div>`;
           }).join('')
           : '<p class="pet-empty">Aucune consultation enregistrée.</p>';
       }
@@ -8869,13 +8940,13 @@
       const docsEl = document.getElementById('pet-docs');
       if (docsEl) {
         docsEl.innerHTML = docs.length
-          ? docs.map((doc, i) => `<div class="pet-walk-row"><span>📄 ${escapeHtml(doc.name)}</span><button type="button" data-pet-del="docs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('')
+          ? docs.map((doc, i) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-pet-doc-open="${i}">📄 ${escapeHtml(doc.name)}</button><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="document" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="docs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${doc.data ? '<div class="pet-row-sub">📎 Fichier joint — cliquer pour ouvrir</div>' : doc.url ? `<div class="pet-row-sub">${escapeHtml(doc.url)}</div>` : ''}</div>`).join('')
           : '<p class="pet-empty">Aucun document enregistré.</p>';
       }
       const accueilSanteEl = document.getElementById('pet-accueil-sante');
       if (accueilSanteEl) {
         accueilSanteEl.innerHTML = [
-          petInfoRow('📅 Prochain RDV', rdv.at ? petFormatDate(rdv.at) : 'Non planifié'),
+          petInfoRow('📅 Prochain RDV', (() => { const n = petNextRdv(); return n && n.at ? petFormatDate(n.at) : 'Non planifié'; })()),
           petInfoRow('🛡 Anti-puce', d.antipuceNext ? `Prochaine : ${petFormatDate(d.antipuceNext)}` : 'Non renseigné'),
           petInfoRow('💉 Prochain vaccin', d.nextVaccin ? petFormatDate(d.nextVaccin) : 'Non renseigné'),
           petInfoRow('⚖ Poids actuel', weights.length ? `${weights[0].kg} kg` : 'Non renseigné'),
@@ -9008,14 +9079,23 @@
         saveState(); showToast('Note enregistrée ✓');
       });
     });
-    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => {
+    document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pet-del]');
       if (!btn) return;
       const [key, idx] = btn.dataset.petDel.split(':');
       const arr = state.dog ? state.dog[key] : null;
       if (!Array.isArray(arr)) return;
       arr.splice(parseInt(idx, 10), 1);
-      saveState(); renderPetPage(); showToast('Élément supprimé');
+      saveState(); renderPetPage(); renderPetRdvsList(); showToast('Élément supprimé');
+    });
+    document.addEventListener('click', (e) => {
+      const docBtn = e.target.closest('[data-pet-doc-open]');
+      if (!docBtn) return;
+      const doc = (state.dog && Array.isArray(state.dog.docs) ? state.dog.docs : [])[parseInt(docBtn.dataset.petDocOpen, 10)];
+      if (!doc) return;
+      const target = doc.data || doc.url;
+      if (target) window.open(target, '_blank', 'noopener');
+      else showToast('Aucun fichier ou lien joint à ce document');
     });
     document.querySelectorAll('[data-pet-soon]').forEach((btn) => btn.addEventListener('click', () => showToast(`« ${btn.dataset.petSoon} » arrive dans une prochaine version`)));
     document.querySelectorAll('[data-pet-nav]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petNav)));
@@ -9033,39 +9113,68 @@
           { id: 'pa-rdv-clinic', label: 'Clinique / vétérinaire', type: 'text', placeholder: 'Clinique Vétérinaire du Parc' },
           { id: 'pa-rdv-address', label: 'Adresse', type: 'text', placeholder: '12 Rue des Acacias...' },
         ],
-        open: () => {
-          const rdv = state.dog?.rdv || {};
-          return { 'pa-rdv-at': rdv.at || '', 'pa-rdv-time': rdv.time || '', 'pa-rdv-title': rdv.title || '', 'pa-rdv-practitioner': rdv.practitioner || '', 'pa-rdv-clinic': rdv.clinic || '', 'pa-rdv-address': rdv.address || '' };
+        open: (index) => {
+          const list = petAllRdvs();
+          const r = index !== null && list[index] ? list[index] : {};
+          return { 'pa-rdv-at': r.at || '', 'pa-rdv-time': r.time || '', 'pa-rdv-title': r.title || '', 'pa-rdv-practitioner': r.practitioner || '', 'pa-rdv-clinic': r.clinic || '', 'pa-rdv-address': r.address || '' };
         },
-        save: (v) => {
-          state.dog.rdv = {
+        save: (v, index) => {
+          const list = petAllRdvs();
+          const existing = index !== null && list[index] ? list[index] : null;
+          const entry = {
+            id: existing ? existing.id : `r-${Date.now()}`,
             at: v['pa-rdv-at'], time: v['pa-rdv-time'].trim().slice(0, 10),
             title: v['pa-rdv-title'].trim().slice(0, 80), practitioner: v['pa-rdv-practitioner'].trim().slice(0, 60),
-            clinic: v['pa-rdv-clinic'].trim().slice(0, 80), address: v['pa-rdv-address'].trim().slice(0, 120), motif: '',
+            clinic: v['pa-rdv-clinic'].trim().slice(0, 80), address: v['pa-rdv-address'].trim().slice(0, 120),
           };
+          if (existing) Object.assign(existing, entry); else list.push(entry);
         },
       },
       traitement: {
-        title: '💊 Ajouter un traitement',
+        title: '💊 Traitement',
         fields: [
           { id: 'pa-treat-name', label: 'Traitement', type: 'text', placeholder: 'Vermifuge, comprimé...', required: true },
-          { id: 'pa-treat-detail', label: 'Détail', type: 'text', placeholder: '2×/jour, matin et soir...' },
+          { id: 'pa-treat-detail', label: 'Posologie', type: 'text', placeholder: '2×/jour, matin et soir...' },
+          { id: 'pa-treat-recurrence', label: 'Récurrence', type: 'select', options: ['Une fois', 'Quotidien', 'Hebdomadaire', 'Mensuel'] },
+          { id: 'pa-treat-by', label: 'Qui le donne ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
+          { id: 'pa-treat-next', label: 'Prochaine date', type: 'date' },
+          { id: 'pa-treat-time', label: 'Heure', type: 'text', placeholder: '20:00' },
         ],
-        open: () => ({}),
-        save: (v) => {
+        open: (index) => {
+          const list = Array.isArray(state.dog?.treatments) ? state.dog.treatments : [];
+          const t = index !== null && list[index] ? list[index] : {};
+          const recLabel = Object.keys({ once: 1, daily: 1, weekly: 1, monthly: 1 }).includes(t.recurrence)
+            ? { once: 'Une fois', daily: 'Quotidien', weekly: 'Hebdomadaire', monthly: 'Mensuel' }[t.recurrence] : 'Une fois';
+          return { 'pa-treat-name': t.name || '', 'pa-treat-detail': t.detail || '', 'pa-treat-recurrence': recLabel, 'pa-treat-by': t.by || 'Papa', 'pa-treat-next': t.nextAt || '', 'pa-treat-time': t.nextTime || '' };
+        },
+        save: (v, index) => {
           if (!v['pa-treat-name'].trim()) return false;
           if (!Array.isArray(state.dog.treatments)) state.dog.treatments = [];
-          state.dog.treatments.unshift({ name: v['pa-treat-name'].trim().slice(0, 60), detail: v['pa-treat-detail'].trim().slice(0, 80) });
+          const recMap = { 'Une fois': 'once', 'Quotidien': 'daily', 'Hebdomadaire': 'weekly', 'Mensuel': 'monthly' };
+          const existing = index !== null && state.dog.treatments[index] ? state.dog.treatments[index] : null;
+          const entry = {
+            id: existing ? existing.id : `t-${Date.now()}`,
+            name: v['pa-treat-name'].trim().slice(0, 60), detail: v['pa-treat-detail'].trim().slice(0, 80),
+            recurrence: recMap[v['pa-treat-recurrence']] || 'once', by: v['pa-treat-by'] || 'Papa',
+            nextAt: v['pa-treat-next'], nextTime: v['pa-treat-time'].trim().slice(0, 10),
+            done: existing ? !!existing.done : false, lastDoneAt: existing ? existing.lastDoneAt || '' : '', lastBy: existing ? existing.lastBy || '' : '',
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.treatments.push(entry);
         },
       },
       vermifuge: {
         title: '🛡 Suivi de prévention',
         fields: [
+          { id: 'pa-vermi-last', label: 'Vermifuge : dernière prise', type: 'date' },
           { id: 'pa-vermi-next', label: 'Vermifuge : prochaine prise', type: 'date' },
+          { id: 'pa-grooming-last', label: 'Toilettage : dernier rendez-vous', type: 'date' },
           { id: 'pa-grooming-next', label: 'Toilettage : prochain rendez-vous', type: 'date' },
         ],
-        open: () => ({ 'pa-vermi-next': state.dog?.vermifugeNext || '', 'pa-grooming-next': state.dog?.groomingNext || '' }),
-        save: (v) => { state.dog.vermifugeNext = v['pa-vermi-next']; state.dog.groomingNext = v['pa-grooming-next']; },
+        open: () => ({ 'pa-vermi-last': state.dog?.vermifugeLast || '', 'pa-vermi-next': state.dog?.vermifugeNext || '', 'pa-grooming-last': state.dog?.groomingLast || '', 'pa-grooming-next': state.dog?.groomingNext || '' }),
+        save: (v) => {
+          state.dog.vermifugeLast = v['pa-vermi-last']; state.dog.vermifugeNext = v['pa-vermi-next'];
+          state.dog.groomingLast = v['pa-grooming-last']; state.dog.groomingNext = v['pa-grooming-next'];
+        },
       },
       antipuce: {
         title: '🛡 Anti-puces / Tiques',
@@ -9080,26 +9189,62 @@
         title: '💉 Ajouter un vaccin',
         fields: [
           { id: 'pa-vaccin-name', label: 'Vaccin', type: 'text', placeholder: 'Rage (R), CHPP...', required: true },
-          { id: 'pa-vaccin-date', label: 'Date / validité', type: 'date' },
+          { id: 'pa-vaccin-date', label: 'Date de validité', type: 'date' },
         ],
         open: () => ({}),
         save: (v) => {
           if (!v['pa-vaccin-name'].trim()) return false;
           if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
-          state.dog.vaccins.unshift({ name: v['pa-vaccin-name'].trim().slice(0, 60), date: v['pa-vaccin-date'] });
+          state.dog.vaccins.unshift({ id: `v-${Date.now()}`, name: v['pa-vaccin-name'].trim().slice(0, 60), date: v['pa-vaccin-date'] });
         },
       },
       consultation: {
-        title: '🩺 Ajouter une consultation',
+        title: '🩺 Consultation',
         fields: [
           { id: 'pa-consultation-at', label: 'Date', type: 'date' },
           { id: 'pa-consultation-motif', label: 'Motif', type: 'text', placeholder: 'Visite de contrôle annuelle...', required: true },
+          { id: 'pa-consultation-practitioner', label: 'Praticien', type: 'text', placeholder: 'Dr. Martin' },
+          { id: 'pa-consultation-note', label: 'Note', type: 'text', placeholder: '31.8 kg • Tout va bien' },
         ],
-        open: () => ({}),
-        save: (v) => {
+        open: (index) => {
+          const list = Array.isArray(state.dog?.consultations) ? state.dog.consultations : [];
+          const c = index !== null && list[index] ? list[index] : {};
+          return { 'pa-consultation-at': c.at || '', 'pa-consultation-motif': c.motif || '', 'pa-consultation-practitioner': c.practitioner || '', 'pa-consultation-note': c.note || '' };
+        },
+        save: (v, index) => {
           if (!v['pa-consultation-motif'].trim()) return false;
           if (!Array.isArray(state.dog.consultations)) state.dog.consultations = [];
-          state.dog.consultations.unshift({ at: v['pa-consultation-at'] || todayISO(), motif: v['pa-consultation-motif'].trim().slice(0, 80) });
+          const existing = index !== null && state.dog.consultations[index] ? state.dog.consultations[index] : null;
+          const entry = {
+            id: existing ? existing.id : `c-${Date.now()}`,
+            at: v['pa-consultation-at'] || todayISO(), motif: v['pa-consultation-motif'].trim().slice(0, 80),
+            practitioner: v['pa-consultation-practitioner'].trim().slice(0, 60), note: v['pa-consultation-note'].trim().slice(0, 120),
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.consultations.push(entry);
+        },
+      },
+      document: {
+        title: '📄 Document',
+        fields: [
+          { id: 'pa-doc-name', label: 'Nom du document', type: 'text', placeholder: 'Ordonnance vaccins...', required: true },
+          { id: 'pa-doc-url', label: 'Lien (URL)', type: 'text', placeholder: 'https://...' },
+          { id: 'pa-doc-file', label: 'Fichier (PDF, photo...)', type: 'file', accept: '.pdf,image/*' },
+        ],
+        open: (index) => {
+          const list = Array.isArray(state.dog?.docs) ? state.dog.docs : [];
+          const doc = index !== null && list[index] ? list[index] : {};
+          return { 'pa-doc-name': doc.name || '', 'pa-doc-url': doc.url || '' };
+        },
+        save: (v, index) => {
+          if (!v['pa-doc-name'].trim()) return false;
+          if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
+          const existing = index !== null && state.dog.docs[index] ? state.dog.docs[index] : null;
+          const entry = {
+            id: existing ? existing.id : `d-${Date.now()}`,
+            name: v['pa-doc-name'].trim().slice(0, 80), url: v['pa-doc-url'].trim().slice(0, 500),
+            data: v['pa-doc-fileData'] || (existing ? existing.data || '' : ''),
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.docs.push(entry);
         },
       },
       identification: {
@@ -9124,41 +9269,54 @@
           state.dog.weights.unshift({ at: new Date().toISOString(), kg, by: v['pa-weight-who'] || 'Papa' });
         },
       },
-      document: {
-        title: '📄 Ajouter un document',
-        fields: [
-          { id: 'pa-doc-name', label: 'Document', type: 'text', placeholder: 'Ordonnance vaccins, carnet de santé...', required: true },
-        ],
-        open: () => ({}),
-        save: (v) => {
-          if (!v['pa-doc-name'].trim()) return false;
-          if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
-          state.dog.docs.unshift({ name: v['pa-doc-name'].trim().slice(0, 80) });
-        },
-      },
     };
     let petActionKey = null;
+    let petActionIndex = null;
     let petConsultationsExpanded = false;
-    function openPetAction(key) {
+    function openPetAction(key, index) {
       const action = PET_ACTIONS[key];
       if (!action) return;
       petActionKey = key;
+      petActionIndex = (index === null || index === undefined || index === '') ? null : parseInt(index, 10);
       if (!state.dog) state.dog = {};
       document.getElementById('pet-action-title').textContent = action.title;
       const names = ['Papa', 'Maman', 'Hugo', ...customNames()];
-      const values = action.open() || {};
+      const values = action.open(petActionIndex) || {};
       document.getElementById('pet-action-body').innerHTML = action.fields.map((f) => {
         const value = values[f.id] || '';
         const required = f.required ? ' required' : '';
+        let control;
         if (f.type === 'select') {
           const options = f.options.concat(names.filter((n) => !f.options.includes(n)));
-          return `<label class="pet-label" for="${f.id}">${f.label}</label><select id="${f.id}" class="pet-input">${options.map((o) => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+          control = `<select id="${f.id}" class="pet-input">${options.map((o) => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+        } else if (f.type === 'file') {
+          control = `<input id="${f.id}" type="file"${f.accept ? ` accept="${f.accept}"` : ''} class="pet-input" />`;
+        } else {
+          control = `<input id="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(value)}" class="pet-input" />`;
         }
-        return `<label class="pet-label" for="${f.id}">${f.label}</label><input id="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(value)}" class="pet-input" />`;
+        return `<div class="pet-field"><label class="pet-label" for="${f.id}">${f.label}</label>${control}</div>`;
       }).join('');
       const modal = document.getElementById('pet-action-modal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
+    function renderPetRdvsList() {
+      const el = document.getElementById('pet-rdvs-list');
+      if (!el) return;
+      document.querySelectorAll('#pet-rdvs-modal .pet-name').forEach((n) => { n.textContent = petLabel(); });
+      const list = petAllRdvs();
+      el.innerHTML = list.length ? list.map((r, i) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>📅 ${r.at ? petFormatDate(r.at) : 'Date à définir'}${r.time ? ` à ${escapeHtml(r.time)}` : ''}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="rdv" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="rdvs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${escapeHtml([r.title, r.clinic].filter(Boolean).join(' • ') || '—')}</div></div>`).join('') : '<p class="pet-empty">Aucun rendez-vous enregistré.</p>';
+    }
+    function openPetRdvsList() {
+      renderPetRdvsList();
+      const modal = document.getElementById('pet-rdvs-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+    function closePetRdvsList() {
+      const modal = document.getElementById('pet-rdvs-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    document.getElementById('pet-rdvs-close')?.addEventListener('click', closePetRdvsList);
+    document.getElementById('pet-rdvs-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-rdvs-modal') closePetRdvsList(); });
     function closePetAction() {
       const modal = document.getElementById('pet-action-modal');
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
@@ -9167,19 +9325,36 @@
     document.getElementById('pet-action-close')?.addEventListener('click', closePetAction);
     document.getElementById('pet-action-cancel')?.addEventListener('click', closePetAction);
     document.getElementById('pet-action-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-action-modal') closePetAction(); });
-    document.getElementById('pet-action-ok')?.addEventListener('click', () => {
+    document.getElementById('pet-action-ok')?.addEventListener('click', async () => {
       const action = PET_ACTIONS[petActionKey];
       if (!action || !state.dog) return;
       const values = {};
-      action.fields.forEach((f) => { values[f.id] = document.getElementById(f.id)?.value || ''; });
-      if (action.save(values) === false) { showToast('Vérifie les champs renseignés'); return; }
-      saveState(); closePetAction(); renderPetPage(); showToast('Enregistré ✓');
+      const fileJobs = [];
+      action.fields.forEach((f) => {
+        const el = document.getElementById(f.id);
+        if (f.type === 'file') {
+          const file = el && el.files ? el.files[0] : null;
+          if (file) {
+            fileJobs.push(new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => { values[`${f.id}Data`] = String(reader.result || ''); resolve(); };
+              reader.onerror = () => resolve();
+              reader.readAsDataURL(file);
+            }));
+          }
+        } else {
+          values[f.id] = el ? el.value : '';
+        }
+      });
+      await Promise.all(fileJobs);
+      if (action.save(values, petActionIndex) === false) { showToast('Vérifie les champs renseignés'); return; }
+      saveState(); closePetAction(); renderPetPage(); renderPetRdvsList(); showToast('Enregistré ✓');
     });
-    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => {
+    document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pet-action]');
-      if (btn) openPetAction(btn.dataset.petAction);
+      if (btn) openPetAction(btn.dataset.petAction, btn.dataset.petIndex);
     });
-    document.getElementById('pet-rdv-details')?.addEventListener('click', () => openPetAction('rdv'));
+    document.getElementById('pet-rdv-details')?.addEventListener('click', () => openPetRdvsList());
     document.getElementById('pet-consultations-toggle')?.addEventListener('click', () => {
       petConsultationsExpanded = !petConsultationsExpanded;
       renderPetPage();
@@ -9190,8 +9365,22 @@
       const i = parseInt(btn.dataset.petTreatDone, 10);
       const list = state.dog?.treatments;
       if (!Array.isArray(list) || !list[i]) return;
-      list[i].done = !list[i].done;
-      saveState(); renderPetPage(); showToast(list[i].done ? 'Traitement marqué comme donné ✓' : 'Traitement réouvert');
+      const t = list[i];
+      const now = new Date();
+      t.lastDoneAt = now.toISOString();
+      t.lastBy = t.by || 'Papa';
+      const rec = t.recurrence || 'once';
+      if (rec === 'once') {
+        t.done = true;
+      } else {
+        const base = t.nextAt ? new Date(`${t.nextAt}T12:00:00`) : now;
+        if (rec === 'daily') base.setDate(base.getDate() + 1);
+        if (rec === 'weekly') base.setDate(base.getDate() + 7);
+        if (rec === 'monthly') base.setMonth(base.getMonth() + 1);
+        t.nextAt = petLocalDayKey(base);
+        t.done = false;
+      }
+      saveState(); renderPetPage(); showToast(rec === 'once' ? 'Traitement marqué comme donné ✓' : `Dose donnée ✓ Prochain : ${petFormatDate(t.nextAt)}`);
     });
 
     function closeHomeProfileUniverse() {
