@@ -8957,7 +8957,6 @@
         walks: 'Alerte sortie non effectuée',
         care: 'Rappels soins & vaccins',
         stock: 'Rappels stock de croquettes',
-        sms: 'Notifications SMS Urgences',
       };
       return Object.entries(labels).map(([key, label]) => {
         const on = Boolean(prefs[key]);
@@ -8986,9 +8985,6 @@
       setValue('pet-kibble-grams', d.kibbleGrams ?? 4200);
       setValue('pet-ideal-min', d.weightIdealMin ?? 31);
       setValue('pet-ideal-max', d.weightIdealMax ?? 34);
-      setValue('pet-units', d.units || 'metric');
-      setValue('pet-language', d.language || 'fr');
-      setValue('pet-theme', state.themeMode || 'dark');
 
       const walksHistoryEl = document.getElementById('pet-walks-history');
       if (walksHistoryEl) {
@@ -9860,20 +9856,6 @@
       state.dog.notifications[key] = !state.dog.notifications[key];
       saveState(); renderPetPage(); showToast('Notification mise à jour ✓');
     });
-    [['pet-units', 'units'], ['pet-language', 'language']].forEach(([id, key]) => {
-      document.getElementById(id)?.addEventListener('change', (e) => {
-        pushUndoSnapshot();
-        if (!state.dog) state.dog = {};
-        state.dog[key] = e.target.value;
-        saveState(); renderPetPage(); showToast('Préférence enregistrée ✓');
-      });
-    });
-    document.getElementById('pet-theme')?.addEventListener('change', (e) => {
-      pushUndoSnapshot();
-      state.themeMode = e.target.value;
-      saveState(); applyThemeAndPrefs(); renderPetPage(); showToast('Thème mis à jour ✓');
-    });
-    document.getElementById('pet-settings-export')?.addEventListener('click', () => downloadBackup());
     document.getElementById('pet-rdv-details')?.addEventListener('click', () => openPetRdvsList());
     document.getElementById('pet-accueil-rdv-details')?.addEventListener('click', () => openPetRdvsList());
     document.getElementById('pet-weight-history-btn')?.addEventListener('click', () => {

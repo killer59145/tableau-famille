@@ -482,8 +482,6 @@
               <div class="pet-actions">
                 <button type="button" class="pet-action-btn" data-pet-action="profil">Modifier Profil</button>
                 <button type="button" class="pet-action-btn" data-pet-action="clinique">Clinique</button>
-                <button type="button" class="pet-action-btn" data-pet-scroll="pet-notifications-card">Notifications</button>
-                <button id="pet-settings-export" type="button" class="pet-action-btn">Exporter</button>
               </div>
             </div>
           </div>
@@ -495,11 +493,6 @@
               <div class="pet-subcard-title">🐾 Profil de l’Animal</div>
               <div id="pet-settings-profile" class="pet-info-list"></div>
               <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="profil">Modifier la fiche de Pom Pom</button>
-            </div>
-            <div class="pet-subcard">
-              <div class="pet-subcard-title">🥣 Alimentation &amp; Objectifs</div>
-              <div id="pet-settings-diet" class="pet-info-list"></div>
-              <button type="button" class="pet-action-btn pet-btn-block" data-pet-goto="repas">Modifier l’alimentation</button>
             </div>
             <details class="pet-settings-tools">
               <summary>Suivi &amp; outils</summary>
@@ -523,18 +516,15 @@
             </div>
           </section>
           <section class="panel-card pet-panel">
-            <h4 class="pet-panel-title">NOTIFICATIONS, UNITÉS &amp; SYNC</h4>
+            <h4 class="pet-panel-title">NOTIFICATIONS &amp; OBJECTIFS</h4>
             <div id="pet-notifications-card" class="pet-subcard">
               <div class="pet-subcard-title">🔔 Notifications &amp; Alertes</div>
               <div id="pet-settings-notifications" class="pet-info-list"></div>
             </div>
             <div class="pet-subcard">
-              <div class="pet-subcard-title">⚙ Unités &amp; Préférences</div>
-              <div class="pet-info-list">
-                <div class="pet-info-row pet-preference-row"><span>Unités</span><select id="pet-units" class="pet-select" aria-label="Unités"><option value="metric">Métrique (kg, g, km, °C)</option><option value="imperial">Impérial (lb, oz, mi, °F)</option></select></div>
-                <div class="pet-info-row pet-preference-row"><span>Langue</span><select id="pet-language" class="pet-select" aria-label="Langue"><option value="fr">Français (FR)</option><option value="en">Anglais (EN)</option></select></div>
-                <div class="pet-info-row pet-preference-row"><span>Thème</span><select id="pet-theme" class="pet-select" aria-label="Thème de l’univers"><option value="dark">Sombre</option><option value="light">Clair</option><option value="auto">Auto</option></select></div>
-              </div>
+              <div class="pet-subcard-title">🥣 Alimentation &amp; Objectifs</div>
+              <div id="pet-settings-diet" class="pet-info-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-goto="repas">Modifier l’alimentation</button>
             </div>
           </section>
         </div>
