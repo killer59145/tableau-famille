@@ -8823,7 +8823,7 @@
           g.items.push(w);
         });
         walksHistoryEl.innerHTML = groups.length ? groups.map((g) => {
-          const label = g.key === todayKey ? 'Aujourd’hui' : g.key === yKey ? 'Hier' : petFormatDate(g.key);
+          const label = g.key === petLocalDayKey(new Date()) ? 'Aujourd’hui' : g.key === yKey ? 'Hier' : petFormatDate(g.key);
           return `<div class="pet-day-header">${label}</div>` + g.items.map((w) => petWalkFullRow(w, walks.indexOf(w), false)).join('');
         }).join('') : '<p class="pet-empty">Aucune sortie notée pour le moment.</p>';
       }
@@ -8884,7 +8884,7 @@
           `<div class="pet-row-sub">${weekMin} min cumulés ${delta(weekMin, prevMin)} • ${weekWalks.length} sortie(s)</div>`,
           petInfoRow('🛣 Distance totale', `${weekDist > 0 ? `${weekDist.toFixed(1)} km` : '—'} ${delta(weekDist, prevDist)}`),
           petInfoRow('⏱ Temps moyen / sortie', `${avg} min ${delta(avg, prevAvg)}`),
-          petInfoRow('🏃 Rythme', `${pace ? `${pace.toFixed(1)} km/h` : '—'}${stepsDay ? ` • ~${stepsDay.toLocaleDateString('fr-FR')} pas / jour` : ''} ${pace && prevPace ? delta(pace, prevPace) : ''}`),
+          petInfoRow('🏃 Rythme', `${pace ? `${pace.toFixed(1)} km/h` : '—'}${stepsDay ? ` • ~${stepsDay.toLocaleString('fr-FR')} pas / jour` : ''} ${pace && prevPace ? delta(pace, prevPace) : ''}`),
         ].filter(Boolean).join('');
       }
       const sortiesChartEl = document.getElementById('pet-sorties-chart');
