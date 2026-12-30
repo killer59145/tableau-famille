@@ -8832,32 +8832,40 @@
     }
     function petWeightChartHTML(weights, d) {
       const sorted = [...weights].sort((a, b) => new Date(a.at) - new Date(b.at)).slice(-12);
-      if (sorted.length < 2) {
-        const minKg = Number(d.weightIdealMin) || null;
-        const maxKg = Number(d.weightIdealMax) || null;
-        const zone = minKg !== null && maxKg !== null ? `<rect x="0" y="20" width="300" height="70" fill="rgba(52, 211, 153, .10)" /><text x="150" y="60" text-anchor="middle" font-size="10" fill="#6ee7b7">Zone idéale ${minKg}–${maxKg} kg</text>` : '';
-        return `<svg class="pet-weight-svg" viewBox="0 0 300 120" role="img" aria-label="Courbe de poids">${zone}<line x1="10" y1="110" x2="290" y2="110" stroke="rgba(255,255,255,.15)" stroke-width="1" /><text x="150" y="95" text-anchor="middle" font-size="11" fill="#64748b">En attente de pesées</text></svg>`;
-      }
       const minKg = Number(d.weightIdealMin) || null;
       const maxKg = Number(d.weightIdealMax) || null;
-      const kgs = sorted.map((w) => Number(w.kg) || 0);
-      let min = Math.min(...kgs); let max = Math.max(...kgs);
+      const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const W = 300; const H = 140; const padL = 8; const padR = 8; const padT = 26; const padB = 24;
+      const inZone = (kg) => (minKg === null || kg >= minKg) && (maxKg === null || kg <= maxKg);
+      const zoneColor = '#34d399'; const outColor = '#fbbf24';
+      let min = Math.min(...sorted.map((w) => Number(w.kg) || 0), minKg ?? Infinity);
+      let max = Math.max(...sorted.map((w) => Number(w.kg) || 0), maxKg ?? -Infinity);
+      if (!sorted.length) { min = minKg ?? 30; max = maxKg ?? 35; }
       if (minKg !== null) min = Math.min(min, minKg);
       if (maxKg !== null) max = Math.max(max, maxKg);
       const range = max - min || 1;
-      const x = (i) => 10 + (i * 280) / (sorted.length - 1);
-      const y = (kg) => 110 - ((kg - min) / range) * 90;
-      const inZone = (kg) => (minKg === null || kg >= minKg) && (maxKg === null || kg <= maxKg);
+      const x = (i) => sorted.length <= 1 ? W / 2 : padL + (i * (W - padL - padR)) / (sorted.length - 1);
+      const y = (kg) => padT + (1 - (kg - min) / range) * (H - padT - padB);
+      const gridLines = [0.25, 0.5, 0.75].map((f) => `<line x1="${padL}" y1="${(padT + f * (H - padT - padB)).toFixed(1)}" x2="${W - padR}" y2="${(padT + f * (H - padT - padB)).toFixed(1)}" stroke="rgba(255,255,255,.06)" stroke-width="1" />`).join('');
       const zoneRect = (minKg !== null || maxKg !== null) ? (() => {
-        const top = maxKg !== null ? y(maxKg) : 0;
-        const bottom = minKg !== null ? y(minKg) : 120;
-        return `<rect x="0" y="${top.toFixed(1)}" width="300" height="${Math.max(0, bottom - top).toFixed(1)}" fill="rgba(52, 211, 153, .10)" />`;
+        const top = maxKg !== null ? y(maxKg) : padT;
+        const bottom = minKg !== null ? y(minKg) : H - padB;
+        return `<rect x="${padL}" y="${top.toFixed(1)}" width="${W - padL - padR}" height="${Math.max(0, bottom - top).toFixed(1)}" fill="rgba(52, 211, 153, .07)" />`;
       })() : '';
-      const points = sorted.map((w, i) => `${x(i).toFixed(1)},${y(Number(w.kg)).toFixed(1)}`).join(' ');
-      const latest = [...weights].sort((a, b) => new Date(b.at) - new Date(a.at))[0];
-      const currentKg = latest ? Number(latest.kg) : null;
-      const lineColor = currentKg !== null && minKg !== null && maxKg !== null ? (inZone(currentKg) ? '#34d399' : '#fbbf24') : '#2dd4bf';
-      return `<svg class="pet-weight-svg" viewBox="0 0 300 120" role="img" aria-label="Courbe de poids">${zoneRect}<polyline points="${points}" fill="none" stroke="${lineColor}" stroke-width="3" stroke-linecap="round" />${sorted.map((w, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(w.kg)).toFixed(1)}" r="4" fill="${inZone(Number(w.kg)) ? '#34d399' : '#fbbf24'}" />`).join('')}</svg>`;
+      const zoneLabel = minKg !== null && maxKg !== null ? `<text x="${W - padR}" y="14" text-anchor="end" font-size="10" font-weight="700" fill="#6ee7b7">Zone idéale ${minKg} – ${maxKg} kg</text>` : '';
+      if (!sorted.length) {
+        return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${gridLines}${zoneRect}${zoneLabel}<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="11" fill="#64748b">En attente de pesées</text></svg>`;
+      }
+      const points = sorted.map((w, i) => ({ x: x(i), y: y(Number(w.kg)), kg: Number(w.kg), month: months[new Date(w.at).getMonth()] }));
+      const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${H - padB} L ${points[0].x.toFixed(1)} ${H - padB} Z`;
+      const stops = points.map((p, i) => `<stop offset="${(points.length === 1 ? 0.5 : i / (points.length - 1)).toFixed(3)}" stop-color="${inZone(p.kg) ? zoneColor : outColor}" />`).join('');
+      const defs = `<defs><linearGradient id="petWeightLineGradient" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient><linearGradient id="petWeightAreaGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399" stop-opacity="0.28" /><stop offset="1" stop-color="#34d399" stop-opacity="0" /></linearGradient></defs>`;
+      const area = points.length > 1 ? `<path d="${areaPath}" fill="url(#petWeightAreaGradient)" />` : '';
+      const line = points.length > 1 ? `<path d="${linePath}" fill="none" stroke="url(#petWeightLineGradient)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />` : '';
+      const dots = points.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="${inZone(p.kg) ? zoneColor : outColor}" stroke="#0b1220" stroke-width="1.5" />`).join('');
+      const labels = points.map((p) => `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" font-weight="600" fill="#94a3b8">${p.month}</text>`).join('');
+      return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${defs}${gridLines}${zoneRect}${zoneLabel}${area}${line}${dots}${labels}</svg>`;
     }
     function renderPetPage() {
       const d = state.dog || {};

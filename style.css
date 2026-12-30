@@ -3614,3 +3614,6 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 
 #pet-accueil-activity-chart { height: 150px; }
 #pet-accueil-activities { min-height: 210px; }
+
+.pet-col-treatments { flex-grow: 1; }
+#pet-accueil-treatments { flex: 1; }
