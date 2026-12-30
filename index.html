@@ -201,10 +201,10 @@
             <div class="pet-title-row">
               <h3 class="font-display pet-title">🐾 SORTIES DE <span class="pet-name">POM POM</span> 🐾</h3>
               <div class="pet-actions">
-                <button type="button" class="pet-action-btn" data-pet-scroll="pet-walk-form-new">＋ Nouvelle Sortie</button>
-                <button type="button" class="pet-action-btn" data-pet-soon="Lancer Chrono">＋ Lancer Chrono</button>
-                <button type="button" class="pet-action-btn" data-pet-soon="Ajouter Parcours">＋ Ajouter Parcours</button>
-                <button type="button" class="pet-action-btn" data-pet-soon="Lieux favoris">＋ Lieux favoris</button>
+                <button type="button" class="pet-action-btn" data-pet-action="sortie">＋ Nouvelle Sortie</button>
+                <button type="button" id="pet-btn-chrono" class="pet-action-btn">＋ Lancer Chrono</button>
+                <button type="button" class="pet-action-btn" data-pet-list="parcours">＋ Ajouter Parcours</button>
+                <button type="button" class="pet-action-btn" data-pet-list="lieux">＋ Lieux favoris</button>
               </div>
             </div>
           </div>
@@ -217,16 +217,6 @@
               <div id="pet-sorties-today-summary" class="pet-walks-summary"></div>
               <div class="pet-progress"><div id="pet-sorties-today-bar" class="pet-progress-fill"></div></div>
               <div id="pet-sorties-today-list" class="pet-walks-list"></div>
-              <div id="pet-walk-form-new" class="pet-form-grid">
-                <select id="pet-walk-who" class="pet-select" aria-label="Qui promène ?"></select>
-                <input id="pet-walk-duration" type="number" min="1" max="180" value="30" class="pet-input" aria-label="Durée en minutes" />
-                <select id="pet-walk-type" class="pet-select" aria-label="Type de sortie">
-                  <option>Quartier &amp; Laisse</option>
-                  <option>Parc &amp; Nature</option>
-                  <option>Forêt &amp; Randonnée</option>
-                </select>
-                <button id="pet-walk-add-full" type="button" class="pet-action-btn">＋ Noter la sortie</button>
-              </div>
             </div>
             <div class="pet-subcard">
               <div class="pet-subcard-title">📊 Statistiques Hebdomadaires</div>
@@ -241,7 +231,7 @@
             </div>
             <div class="pet-subcard">
               <div class="pet-subcard-title">🗺 Types de sorties</div>
-              <div id="pet-sorties-types" class="pet-info-list"></div>
+              <div id="pet-sorties-types"></div>
             </div>
           </section>
           <section class="panel-card pet-panel">
@@ -490,6 +480,37 @@
       </div>
       <div id="pet-rdvs-list" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
       <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="rdv">＋ Nouveau RDV</button>
+    </div>
+  </div>
+
+  <!-- MODALE LISTES (parcours / lieux favoris) -->
+  <div id="pet-list-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Liste">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 id="pet-list-title" class="font-display text-lg font-extrabold text-white"></h3>
+        <button id="pet-list-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-list-items" class="pet-walks-list custom-scroll" style="max-height:40vh"></div>
+      <div class="pet-form-grid">
+        <input id="pet-list-new" type="text" maxlength="60" placeholder="Nom..." class="pet-input" />
+        <button id="pet-list-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE CHRONO DE BALADE -->
+  <div id="pet-chrono-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Chrono de balade">
+    <div class="panel-card w-full max-w-sm p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">⏱ Chrono de balade</h3>
+        <button id="pet-chrono-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-chrono-display" class="pet-chrono-display">00:00</div>
+      <div class="flex gap-2">
+        <button id="pet-chrono-start" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Démarrer</button>
+        <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
+      </div>
+      <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block">🏁 Terminer et noter la sortie</button>
     </div>
   </div>
 
