@@ -10,6 +10,7 @@ assert(html.includes('id="family-entry-modal"'), 'La modale des carnets doit exi
 assert(!html.includes('family-print-sheet'), 'L’impression du planning doit être supprimée');
 assert(!js.includes('printFamilyPlanning'), 'Le code d’impression doit être supprimé');
 assert(js.includes("tab === 'mobilite'") && js.includes("openMobilitePage('accueil')"), 'Le sous-menu Mobilité doit ouvrir directement son tableau de bord');
+assert(js.includes('button.dataset.homeProfile') && js.includes('openHomeProfileUniverse(button.dataset.homeProfile)'), 'Les pastilles Maison & famille doivent utiliser les liens du dashboard principal');
 assert(html.includes('meals-lower-grid'), 'La page Repas doit avoir une structure réorganisée');
 assert(html.includes('id="dish-steps"') && html.includes('id="dish-photo"'), 'Les recettes doivent avoir des étapes et une photo dans Repas');
 assert((html.match(/<details open class="panel-card settings-disclosure"/g) || []).length >= 7, 'Les blocs des réglages doivent être ouverts');
@@ -154,11 +155,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     });
     const stats = familyDashboardStats();
     const html = familyDashboardHtml();
-    const filterHtml = familyDashboardFilterHtml();
-    familyDashboardProfileFilter = 'Papa';
-    const filteredStats = familyDashboardStats();
-    const filteredFilterHtml = familyDashboardFilterHtml();
-    familyDashboardProfileFilter = 'all';
+    const shortcutsHtml = familyProfileShortcutsHtml();
     return {
       defaultTab: familyHubTab,
       bills: stats.bills.length,
@@ -170,14 +167,12 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       overdue: html.includes('family-overdue'),
       escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
       quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
-      profileFilter: filterHtml.includes('data-family-dashboard-profile="all"') && filterHtml.includes('Pom-Pom'),
-      topbarFilter: filterHtml.includes('family-topbar-actions') && !html.includes('family-dashboard-filter'),
+      profileShortcuts: shortcutsHtml.includes('data-home-profile="Hugo"') && shortcutsHtml.includes('data-home-profile="Pom-Pom"') && shortcutsHtml.includes('data-family-add-profile="1"'),
+      profileMarkup: shortcutsHtml.includes('home-profile-button') && shortcutsHtml.includes('home-profile-photo') && shortcutsHtml.includes('home-add-member'),
+      noFilterState: typeof familyDashboardProfileFilter === 'undefined',
       budgetAction: html.includes('data-family-jump="budget"'),
       mobiliteAction: html.includes('data-family-open-mobilite="accueil"'),
       plainRows: !html.includes('data-family-edit="bills"'),
-      filteredHealth: filteredStats.health.length,
-      filteredContacts: filteredStats.contacts,
-      filterMarker: filteredFilterHtml.includes('data-family-dashboard-profile="Papa"'),
       budgetSync: html.includes('Budget synchronisé'),
       removedLabels: !html.includes('Liaison Budget active') && !html.includes('Sauvegardé sur cette tablette'),
       singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
@@ -197,14 +192,12 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.overdue, 'Une échéance dépassée doit être visible');
   assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
   assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
-  assert(result.profileFilter, 'Le tableau de bord doit proposer les filtres de profils et une réinitialisation Tous');
-  assert(result.topbarFilter, 'Les filtres doivent être dans la barre du haut, sans second bloc de filtre');
+  assert(result.profileShortcuts, 'Les pastilles Hugo, Pom-Pom et le bouton + doivent reprendre les raccourcis du dashboard');
+  assert(result.profileMarkup, 'Les pastilles doivent utiliser le markup et les classes du dashboard principal');
+  assert(result.noFilterState, 'Le filtre du tableau de bord doit être retiré');
   assert(result.budgetAction, 'Le bouton Budget doit ouvrir la section Budget');
   assert(result.mobiliteAction, 'Le bouton Mobilité doit ouvrir l’écran Mobilité');
   assert(result.plainRows, 'Les lignes du tableau de bord doivent rester simples, sans bouton Ouvrir répété');
-  assertEqual(result.filteredHealth, 0, 'Le filtre Papa doit masquer le rendez-vous de Hugo');
-  assertEqual(result.filteredContacts, 2, 'Le filtre de profil ne doit pas supprimer les contacts partagés');
-  assert(result.filterMarker, 'Le filtre de profil actif doit rester visible');
   assert(result.budgetSync, 'La synchronisation Budget doit rester visible dans le carnet commun');
   assert(result.removedLabels, 'Les mentions Hors ligne et Liaison Budget active doivent être supprimées');
   assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
@@ -266,12 +259,14 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     familyHubTab = 'mobilite';
     renderFamilyHub();
     return {
-      dashboardFilter: dashboard.includes('family-topbar-actions'),
-      mobilityFilter: root.innerHTML.includes('family-topbar-actions'),
+      dashboardShortcuts: dashboard.includes('family-profile-shortcuts') && dashboard.includes('data-home-profile="Hugo"'),
+      mobilityShortcuts: root.innerHTML.includes('family-profile-shortcuts') && root.innerHTML.includes('data-family-jump="settings"'),
+      filterRemoved: !root.innerHTML.includes('data-family-dashboard-profile') && !root.innerHTML.includes('family-dashboard-filter'),
       intermediatePage: root.innerHTML.includes('family-universe-grid'),
     };
   })()`);
-  assert(result.dashboardFilter, 'Le filtre doit être visible sur le tableau de bord');
-  assert(result.mobilityFilter, 'La barre Maison & famille doit conserver le filtre visible');
+  assert(result.dashboardShortcuts, 'Les raccourcis profils doivent être visibles sur le tableau de bord');
+  assert(result.mobilityShortcuts, 'Les raccourcis profils et le bouton + doivent rester dans la barre Maison & famille');
+  assert(result.filterRemoved, 'Le filtre doit être entièrement retiré de la barre Maison & famille');
   assertEqual(result.intermediatePage, false, 'L’ancienne page intermédiaire Foyer/Mobilité ne doit plus être rendue');
 }
