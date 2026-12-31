@@ -10294,18 +10294,22 @@
     }
     function mobiliteVehicleListCard(vehicle, index) {
       const photoSrc = normalizeFamilyPhoto(vehicle.photo);
-      const visual = `<button type="button" class="mobilite-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : `<span class="mobilite-vehicle-photo-placeholder">🚗</span>`}</button>`;
+      const photo = photoSrc ? `<img class="vehicule-row-photo-img" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="vehicule-row-photo-placeholder">🚗</span>';
       const mileage = mobiliteNumber(vehicle.mileage);
       const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
       const nextDeadline = petObjectEntries(mobiliteData().deadlines).find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
       const status = nextDeadline ? `${nextDeadline.type || 'Échéance'}${nextDeadline.date ? ` · ${mobiliteDateLabel(nextDeadline.date)}` : ''}` : 'Statut OK';
-      return `<div class="mobilite-vehicle-card mobilite-vehicle-list-card">
-        <div class="mobilite-vehicle-head">${visual}<div class="mobilite-vehicle-meta"><div class="pet-row-main"><span>${escapeHtml(vehicle.name || 'Véhicule')}</span></div><div class="pet-row-sub">${escapeHtml([vehicle.owner, vehicle.color, vehicle.fuel, mileageLabel, status].filter(Boolean).join(' • '))}</div></div></div>
-        <div class="mobilite-vehicle-actions">
-          <button type="button" class="pet-action-btn" data-mobilite-vehicle-detail="${escapeHtml(String(vehicle.id || ''))}">Fiche véhicule →</button>
-          <button type="button" class="pet-action-btn" data-mobilite-action="vehicle" data-mobilite-index="${index}">Modifier</button>
-          <button type="button" class="pet-action-btn" data-mobilite-suivi-filter="${escapeHtml(String(vehicle.id || ''))}">Suivi</button>
-          <button type="button" class="pet-mini-btn" data-mobilite-del="vehicles:${index}" aria-label="Supprimer">✕</button>
+      const details = [vehicle.color, vehicle.fuel, vehicle.year ? `Année ${vehicle.year}` : '', vehicle.plate ? `Immat. ${vehicle.plate}` : '', mileageLabel, status].filter(Boolean).join(' · ');
+      return `<div class="vehicule-row">
+        <div class="vehicule-row-photo">${photo}</div>
+        <div class="vehicule-row-main">
+          <div class="vehicule-row-title"><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><span class="vehicule-owner-badge">Principal : ${escapeHtml(vehicle.owner || 'Famille')}</span></div>
+          <div class="vehicule-row-details">${escapeHtml(details)}</div>
+        </div>
+        <div class="vehicule-row-actions">
+          <button type="button" class="pet-action-btn vehicule-action-primary" data-mobilite-vehicle-detail="${escapeHtml(String(vehicle.id || ''))}">Fiche véhicule →</button>
+          <button type="button" class="pet-action-btn" data-mobilite-action="vehicle" data-mobilite-index="${index}">✎ Modifier</button>
+          <button type="button" class="pet-action-btn" data-mobilite-suivi-filter="${escapeHtml(String(vehicle.id || ''))}">🔧 Suivi</button>
         </div>
       </div>`;
     }
@@ -10481,19 +10485,26 @@
     function mobiliteRenderVehicles() {
       const data = mobiliteData();
       const vehicles = data.vehicles;
-      const filterButtons = [['all', 'Tous véhicules'], ...vehicles.map((vehicle) => [String(vehicle.id || ''), `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})`])]
+      const totalMileage = vehicles.reduce((sum, vehicle) => sum + Math.max(0, mobiliteNumber(vehicle.mileage)), 0);
+      const filterButtons = [['all', `Tous véhicules (${vehicles.length})`], ...vehicles.map((vehicle) => [String(vehicle.id || ''), `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})`])]
         .map(([value, label]) => `<button type="button" data-mobilite-vehicules-filter="${escapeHtml(value)}" class="${mobiliteVehiclesFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteVehiclesFilter === value}">${escapeHtml(label)}</button>`).join('');
       const filtered = mobiliteVehiclesFilter === 'all' ? vehicles : vehicles.filter((vehicle) => String(vehicle.id || '') === mobiliteVehiclesFilter);
-      const cards = filtered.map((vehicle) => {
+      const rows = filtered.map((vehicle) => {
         const index = vehicles.findIndex((item) => String(item.id || '') === String(vehicle.id || ''));
         return mobiliteVehicleListCard(vehicle, index);
       }).join('');
       return `<div class="vehicules-page">
-        <div class="vehicules-filterbar panel-card">
-          <div class="vehicules-filters">${filterButtons}</div>
-          <div class="vehicules-summary">${filtered.length} véhicule(s)</div>
+        <div class="vehicules-card panel-card">
+          <div class="vehicules-filterbar">
+            <div class="vehicules-filters">${filterButtons}</div>
+            <div class="vehicules-summary">${filtered.length} Véhicule(s) enregistré(s) · Kilométrage flotte : ${totalMileage.toLocaleString('fr-FR')} km</div>
+          </div>
+          <div class="vehicules-list">${rows || mobiliteEmpty('Aucun véhicule enregistré.')}</div>
+          <div class="vehicules-bottom-actions">
+            <button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Ajouter un véhicule</button>
+            <button type="button" class="pet-action-btn" data-mobilite-nav="documents">📄 Consulter les manuels &amp; fiches PDF</button>
+          </div>
         </div>
-        <div class="vehicules-grid">${cards || mobiliteEmpty('Aucun véhicule enregistré.')}</div>
       </div>`;
     }
     function mobiliteRenderVehicleDetail() {
@@ -10506,19 +10517,77 @@
       const mileage = mobiliteNumber(vehicle.mileage);
       const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
       const photoSrc = normalizeFamilyPhoto(vehicle.photo);
-      const visual = photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="mobilite-vehicle-photo-placeholder">🚗</span>';
+      const photo = photoSrc ? `<img class="vehicule-detail-photo-img" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="vehicule-detail-photo-placeholder">🚗</span>';
       const deadlines = petObjectEntries(data.deadlines).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
       const insurances = petObjectEntries(data.insurance).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
       const fines = petObjectEntries(data.fines).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
       const maintenance = petObjectEntries(data.maintenance).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
       const documents = petObjectEntries(data.documents).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
-      const totalLinked = maintenance.reduce((sum, { value }) => sum + Math.max(0, mobiliteNumber(value.cost)), 0);
       const insurance = insurances[0]?.value;
-      const identity = `<section class="panel-card pet-panel"><h4 class="pet-panel-title">🚘 Identité &amp; Caractéristiques</h4><div class="vehicule-detail-identity">${visual}<div><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml([vehicle.owner, vehicle.color, vehicle.fuel, vehicle.year ? `Année ${vehicle.year}` : '', vehicle.plate ? `Immat. ${vehicle.plate}` : '', mileageLabel].filter(Boolean).join(' • '))}</small></div></div><div class="vehicule-detail-meta">${insurance ? `<div>🛡 ${escapeHtml(insurance.provider || 'Assurance')}${insurance.expiry ? ` · ${mobiliteDateLabel(insurance.expiry)}` : ''}</div>` : '<div>🛡 Assurance non renseignée</div>'}<div>👤 Conducteur principal : ${escapeHtml(vehicle.owner || 'Famille')}</div></div><button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="vehicle" data-mobilite-index="${index}">Modifier les informations</button></section>`;
-      const suivi = `<section class="panel-card pet-panel"><h4 class="pet-panel-title">📅 Prochaines échéances &amp; Suivi</h4><div class="suivi-list">${[...deadlines.map(({ value }) => `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Échéance')}</strong><small>${escapeHtml([value.date ? mobiliteDateLabel(value.date) : '', value.mileage !== '' && value.mileage !== null && value.mileage !== undefined ? `${mobiliteNumber(value.mileage)} km` : ''].filter(Boolean).join(' · '))}</small></div></div>`), ...insurances.map(({ value }) => `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.provider || 'Assurance')}</strong><small>${escapeHtml(value.expiry ? `Échéance : ${mobiliteDateLabel(value.expiry)}` : 'Échéance non renseignée')}</small></div></div>`), ...fines.map(({ value }) => `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.reason || 'Amende')}</strong><small>${escapeHtml([value.date ? mobiliteDateLabel(value.date) : '', `${petMoney(value.amount)} €`].filter(Boolean).join(' · '))}</small></div></div>`)] .join('') || mobiliteEmpty('Aucune échéance pour ce véhicule.')}</div><button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="deadline">＋ Programmer un rappel</button></section>`;
-      const history = `<section class="panel-card pet-panel"><h4 class="pet-panel-title">🔧 Historique &amp; Budget lié</h4><div class="suivi-list">${maintenance.slice(0, 5).map(({ value }) => `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><span class="pet-badge pet-badge-green">Synchro Budget</span></div>`).join('') || mobiliteEmpty('Aucun entretien enregistré.')}</div><div class="vehicule-detail-docs">${documents.slice(0, 3).map(({ value, index }) => `<button type="button" class="pet-link-btn" data-mobilite-doc-open="${index}">📄 ${escapeHtml(value.name || 'Document')}</button>`).join('')}</div><div class="vehicule-detail-total">Total lié : ${fmtEUR(totalLinked)}</div><button type="button" class="pet-action-btn pet-btn-block" data-mobilite-budget>💶 Ouvrir Budget →</button></section>`;
+      const currentYear = new Date().getFullYear();
+      const totalMaintenance = maintenance.filter(({ value }) => String(value.date || '').startsWith(String(currentYear))).reduce((sum, { value }) => sum + Math.max(0, mobiliteNumber(value.cost)), 0);
+      const nextDeadline = deadlines.slice().sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')))[0]?.value;
+      const nextDeadlineLabel = nextDeadline ? `${nextDeadline.type || 'Échéance'}${nextDeadline.date ? ` · ${mobiliteDateLabel(nextDeadline.date)}` : ''}` : 'Aucune échéance';
+      const alertsCount = deadlines.length + insurances.length + fines.length;
+      const titleEl = document.getElementById('mobilite-page-title');
+      if (titleEl) titleEl.innerHTML = `🚘 FICHE VÉHICULE · ${escapeHtml(vehicle.name || 'Véhicule')} <span class="vehicule-owner-badge">Principal : ${escapeHtml(vehicle.owner || 'Famille')}</span>`;
+      const identity = `<section class="panel-card pet-panel vehicule-detail-column">
+        <h4 class="pet-panel-title">🚘 Identité &amp; Caractéristiques</h4>
+        <div class="vehicule-detail-identity">${photo}<div><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(vehicle.owner || 'Famille')}</small></div></div>
+        <div class="vehicule-detail-list">
+          <div><span>Modèle</span><strong>${escapeHtml(vehicle.name || '—')}</strong></div>
+          <div><span>Énergie</span><strong>${escapeHtml(vehicle.fuel || '—')}</strong></div>
+          <div><span>Couleur</span><strong>${escapeHtml(vehicle.color || '—')}</strong></div>
+          <div><span>Immatriculation</span><strong>${escapeHtml(vehicle.plate || '—')}</strong></div>
+          <div><span>Kilométrage actuel</span><strong>${escapeHtml(mileageLabel)}</strong></div>
+          <div><span>Conducteur principal</span><strong>${escapeHtml(vehicle.owner || 'Famille')}</strong></div>
+          <div><span>Assurance</span><strong>${insurance ? escapeHtml(insurance.provider || '—') : '—'}</strong></div>
+        </div>
+        <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="vehicle" data-mobilite-index="${index}">✎ Modifier les informations</button>
+      </section>`;
+      const suiviItems = [
+        ...deadlines.map(({ value }) => ({ kind: 'deadline', value })),
+        ...insurances.map(({ value }) => ({ kind: 'insurance', value })),
+        ...fines.map(({ value }) => ({ kind: 'fine', value })),
+      ].sort((a, b) => String(a.value.date || a.value.expiry || '9999-12-31').localeCompare(String(b.value.date || b.value.expiry || '9999-12-31')));
+      const suiviRows = suiviItems.slice(0, 5).map(({ kind, value }) => {
+        let title = '';
+        let detail = '';
+        let action = '';
+        if (kind === 'deadline') {
+          title = value.type || 'Échéance';
+          detail = [value.date ? mobiliteDateLabel(value.date) : '', value.mileage !== '' && value.mileage !== null && value.mileage !== undefined ? `${mobiliteNumber(value.mileage)} km` : ''].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="deadline">Prendre RDV</button>`;
+        } else if (kind === 'insurance') {
+          title = value.provider || 'Assurance';
+          detail = value.expiry ? `Échéance : ${mobiliteDateLabel(value.expiry)}` : 'Échéance non renseignée';
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="insurance">Voir contrat</button>`;
+        } else {
+          title = value.reason || 'Amende';
+          detail = [value.date ? mobiliteDateLabel(value.date) : '', `${petMoney(value.amount)} €`].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="fine">Voir amende</button>`;
+        }
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
+      }).join('');
+      const suivi = `<section class="panel-card pet-panel vehicule-detail-column">
+        <h4 class="pet-panel-title">📅 Prochaines échéances &amp; Suivi</h4>
+        <div class="vehicule-detail-alert">Suivi : ${alertsCount} alerte(s) imminente(s)</div>
+        <div class="suivi-list">${suiviRows || mobiliteEmpty('Aucune échéance pour ce véhicule.')}</div>
+        <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="deadline">＋ Programmer un rappel</button>
+      </section>`;
+      const historyRows = maintenance.slice(0, 5).map(({ value }) => `<div class="vehicule-history-row"><div><strong>${escapeHtml(mobiliteDateLabel(value.date))}</strong><small>${escapeHtml([value.type, value.garage].filter(Boolean).join(' · '))}</small></div><div class="vehicule-history-meta"><span>${fmtEUR(mobiliteNumber(value.cost))}</span><span class="pet-badge pet-badge-green">Effectué ✓</span><span class="pet-badge pet-badge-amber">Synchro Budget</span></div></div>`).join('');
+      const history = `<section class="panel-card pet-panel vehicule-detail-column">
+        <h4 class="pet-panel-title">🔧 Historique &amp; Budget lié</h4>
+        <div class="vehicule-detail-total-box"><div><span>Total entretien ${currentYear}</span><strong>${fmtEUR(totalMaintenance)}</strong></div><div class="vehicule-detail-sync">Synchro Budget : Active ✓</div></div>
+        <div class="suivi-list">${historyRows || mobiliteEmpty('Aucun entretien enregistré.')}</div>
+        <div class="vehicule-detail-docs"><strong>📄 ${documents.length} Document(s) enregistré(s)</strong><button type="button" class="pet-link-btn" data-mobilite-nav="documents">Voir les documents →</button></div>
+        <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-budget>⬇ Exporter le carnet (PDF)</button>
+      </section>`;
       return `<div class="vehicule-detail-page">
-        <div class="vehicule-detail-topbar"><button type="button" class="pet-back-btn" data-mobilite-nav="vehicules">← Retour aux véhicules</button><span class="vehicule-detail-title">${escapeHtml(vehicle.name || 'Véhicule')}</span></div>
+        <div class="vehicule-detail-subbar">
+          <button type="button" class="pet-back-btn" data-mobilite-nav="vehicules">← Retour aux véhicules</button>
+          <div class="vehicule-detail-summary">Kilométrage actuel : ${escapeHtml(mileageLabel)} · Prochaine échéance : ${escapeHtml(nextDeadlineLabel)} · Budget annuel : ${fmtEUR(totalMaintenance)}</div>
+        </div>
         <div class="vehicule-detail-grid">${identity}${suivi}${history}</div>
       </div>`;
     }
@@ -10548,15 +10617,15 @@
       };
       const subtitles = {
         accueil: 'Maison & Famille · Véhicules, entretien et échéances',
-        vehicules: 'Maison & Famille · Véhicules de la famille',
-        'vehicule-detail': 'Maison & Famille · Détail du véhicule',
+        vehicules: 'Maison & Famille · Gestion et fiches des véhicules de la famille',
+        'vehicule-detail': 'Maison & Famille · Détails, caractéristiques, suivi et échéances',
         suivi: 'Carnet d’entretien, révisions, contrôles techniques et échéances',
         documents: 'Maison & Famille · Documents Mobilité',
       };
       const actions = {
         accueil: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button><button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>`,
-        vehicules: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button>`,
-        'vehicule-detail': '',
+        vehicules: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Ajouter un véhicule</button>`,
+        'vehicule-detail': `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Ajouter entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Planifier rappel</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
         suivi: `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Alerte / Échéance</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
         documents: `<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Document</button>`,
       };
