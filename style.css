@@ -3982,11 +3982,12 @@ html[data-theme="dark"] #tab-family .panel-card,
 html[data-theme="dark"] #tab-tasks .panel-card,
 html[data-theme="dark"] #tab-meals .panel-card,
 html[data-theme="dark"] #tab-agenda .panel-card,
-html[data-theme="dark"] #tab-stock .panel-card,
+html[data-theme="dark"] #tab-stock .panel-card:not(.sk-place),
 html[data-theme="dark"] #tab-budget .panel-card,
+html[data-theme="dark"] #tab-timers .panel-card,
 html[data-theme="dark"] #tab-settings .panel-card,
 html[data-theme="dark"] #mobilite-page-modal .panel-card,
 html[data-theme="dark"] #mobilite-action-modal .panel-card {
-  background: #1E293B;
-  border-color: rgba(148,163,184,.25);
+  background: linear-gradient(145deg, rgba(30,27,50,.98), rgba(15,20,38,.98));
+  border-color: rgba(251,191,36,.35);
 }
