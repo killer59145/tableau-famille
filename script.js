@@ -710,9 +710,14 @@
       return next;
     }
     let familyDashboardProfileFilter = 'all';
-    function familyDashboardProfileOptions() {
-      const names = [...new Set([...ownerNames(), 'Pom-Pom'])];
-      return names.map((name) => ({ key: name, label: name === 'Pom-Pom' ? petLabel() : profileLabel(name) }));
+    function familyDashboardFilterHtml() {
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const all = `<button type="button" class="family-filter-all ${familyDashboardProfileFilter === 'all' ? 'fin-active' : ''}" data-family-dashboard-profile="all" aria-pressed="${familyDashboardProfileFilter === 'all'}">Tous</button>`;
+      const profiles = homeFamilyProfiles().map((profile) => {
+        const active = familyDashboardProfileFilter === profile.key;
+        return `<button type="button" class="home-profile-button family-profile-button ${active ? 'family-profile-active' : ''}" data-family-dashboard-profile="${escapeHtml(profile.key)}" aria-pressed="${active}" aria-label="Filtrer le tableau de bord pour ${escapeHtml(profile.label)}"><span class="home-profile-photo">${homeProfileVisual(profile, uploaded)}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
+      }).join('');
+      return `<div class="family-topbar-actions"><span class="family-filter-label">Filtre</span><div class="family-profile-filter">${all}${profiles}</div></div>`;
     }
     function familyDashboardProfileMatch(entry) {
       if (familyDashboardProfileFilter === 'all') return true;
@@ -736,10 +741,11 @@
       return Number.isFinite(amount) ? `${amount.toFixed(2)} €` : '';
     }
     function familyDashboardItem(moduleKey, entry, title, detail, tone = '') {
-      return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div><button type="button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Ouvrir</button></div>`;
+      return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div></div>`;
     }
     function familyDashboardCard(title, tab, body, cls = '', actionLabel = 'Ouvrir →', footer = '') {
-      const action = tab && actionLabel ? `<button type="button" data-family-hub-tab="${tab}">${actionLabel}</button>` : '';
+      const actionAttribute = tab === 'budget' ? 'data-family-jump="budget"' : tab === 'mobilite' ? 'data-family-open-mobilite="accueil"' : `data-family-hub-tab="${tab}"`;
+      const action = tab && actionLabel ? `<button type="button" ${actionAttribute}>${actionLabel}</button>` : '';
       return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3>${action}</div>${body}${footer ? `<div class="family-card-footer">${footer}</div>` : ''}</section>`;
     }
     let familySharedMaintenanceFilter = 'all';
@@ -769,22 +775,19 @@
     function familySharedMaintenanceCard() {
       const entries = familySharedMaintenanceEntries();
       const filtered = entries.filter((entry) => familySharedMaintenanceFilter === 'all' || entry.kind === familySharedMaintenanceFilter);
-      const rows = filtered.slice(0, 4).map((entry) => {
+      const rows = filtered.slice(0, 3).map((entry) => {
         const isHome = entry.kind === 'home';
-        const action = isHome
-          ? `<button type="button" data-family-edit="maintenance" data-family-id="${escapeHtml(entry.id)}">Ouvrir</button>`
-          : '<button type="button" data-family-open-mobilite="entretien">Ouvrir</button>';
         const cost = entry.cost > 0 ? ` · ${familyDashboardAmount(entry.cost)}` : '';
-        const detail = [isHome ? 'Maison' : 'Véhicule', entry.date ? familyFormatDate(entry.date) : '', entry.detail, cost].filter(Boolean).join(' · ');
-        return `<div class="family-dash-row"><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
+        const detail = [isHome ? 'Maison' : 'Véhicule', entry.detail, cost].filter(Boolean).join(' · ');
+        return `<div class="family-dash-row"><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(detail)}</small></div></div>`;
       }).join('');
       const filters = [['all', 'Tous'], ['vehicle', 'Véhicules'], ['home', 'Maison']].map(([value, label]) => `<button type="button" data-family-maintenance-filter="${value}" aria-pressed="${familySharedMaintenanceFilter === value}" class="${familySharedMaintenanceFilter === value ? 'fin-active' : ''}">${label}</button>`).join('');
       const upcoming = entries.filter((entry) => String(entry.detail || '').includes('Prochain')).length;
-      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien commun · ${entries.length} entrées · ${upcoming} à prévoir</h3><span class="family-description">Véhicules + Maison · Budget synchronisé</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-hub-tab="maison">Ouvrir le carnet commun →</button><button type="button" data-family-open-mobilite="entretien">Entretien véhicules ↗</button><button type="button" data-family-add="maintenance">＋ Maison</button></div></section>`;
+      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien · ${upcoming} à prévoir</h3><span class="family-description">${entries.length} entrées · Budget synchronisé</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-hub-tab="maison">Ouvrir le carnet commun →</button><button type="button" data-family-open-mobilite="entretien" aria-label="Ouvrir l’entretien véhicules" title="Ouvrir l’entretien véhicules">↗</button></div></section>`;
     }
     function familyUniverseHtml() {
       const vehicleCount = mobiliteData().vehicles.length;
-      const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['carburant', 'Carburant'], ['entretien', 'Entretien'], ['echeances', 'Échéances']]
+      const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['carburant', 'Carburant'], ['entretien', 'Entretien'], ['echeances', 'Échéances'], ['documents', 'Documents']]
         .map(([view, label]) => `<button type="button" data-family-open-mobilite="${view}">${label}</button>`).join('');
       return `<div class="family-universe-grid">
         <section class="panel-card family-universe-card"><div class="pd-head"><h3>⌂ Foyer</h3><span class="family-description">Espace commun</span></div><p class="family-description">Les profils servent de filtres, pas de pages séparées.</p><div class="family-universe-links"><button type="button" data-family-jump="tasks">✓ Tâches</button><button type="button" data-family-jump="agenda">📅 Agenda</button><button type="button" data-family-hub-tab="maison">🏠 Maison</button><button type="button" data-family-hub-tab="famille">👥 Foyer</button></div></section>
@@ -803,16 +806,14 @@
       const fineAlerts = petObjectEntries(data.fines).filter(({ value }) => value.status !== 'Payée').length;
       const alerts = stats.maintenance.length + mobilityDeadlines.length + insuranceAlerts + fineAlerts;
       const kpi = (icon, label, value, detail) => `<div class="family-kpi"><span>${icon} ${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
-      const profileButtons = [{ key: 'all', label: 'Tous' }, ...familyDashboardProfileOptions()].map((profile) => `<button type="button" data-family-dashboard-profile="${escapeHtml(profile.key)}" aria-pressed="${familyDashboardProfileFilter === profile.key}" class="family-profile-chip ${familyDashboardProfileFilter === profile.key ? 'fin-active' : ''}">${escapeHtml(profile.label)}</button>`).join('');
-      const filterBar = `<div class="family-dashboard-filter"><span>Filtrer le tableau de bord</span><div class="family-profile-filter">${profileButtons}</div></div>`;
-      const bills = stats.bills.slice(0, 4).map((entry) => {
+      const bills = stats.bills.slice(0, 3).map((entry) => {
         const due = entry.dueDate ? `Échéance ${familyFormatDate(entry.dueDate)}` : '';
         const tone = entry.dueDate && entry.dueDate < stats.today ? 'family-overdue' : '';
         return familyDashboardItem('bills', entry, entry.name || 'Facture', [familyDashboardAmount(entry.amount), due].filter(Boolean).join(' · '), tone);
       }).join('');
-      const health = stats.health.slice(0, 4).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
-      const birthdays = stats.birthdays.slice(0, 4).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
-      const contacts = familyHubList('contacts').filter(familyDashboardProfileMatch).slice(0, 4);
+      const health = stats.health.slice(0, 3).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
+      const birthdays = stats.birthdays.slice(0, 3).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
+      const contacts = familyHubList('contacts').filter(familyDashboardProfileMatch).slice(0, 3);
       const contactRows = contacts.map((entry) => `<div class="family-dash-row"><div><strong>${escapeHtml(entry.name || 'Contact')}</strong><small>${escapeHtml([entry.category, entry.phone].filter(Boolean).join(' · '))}</small></div></div>`).join('');
       const vehicleRows = vehicles.filter((vehicle) => familyDashboardProfileMatch(vehicle)).slice(0, 3).map((vehicle) => {
         const next = mobilityDeadlines.find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
@@ -829,14 +830,13 @@
         ['data-family-add="birthdays"', '＋ Anniversaire'],
         ['data-family-add="health"', '＋ Santé'],
         ['data-family-open-mobilite="vehicules"', '＋ Véhicule'],
-        ['data-family-open-mobilite="carburant"', '⛽ Carburant'],
-        ['data-family-open-mobilite="documents"', '📄 Documents'],
+        ['data-family-jump="home"', '＋ Note'],
       ].map(([attribute, label]) => `<button type="button" ${attribute}>${label}</button>`).join('');
-      const budgetFooter = `<span>💶 Entretien Maison + Mobilité synchronisés avec Budget</span><button type="button" data-family-jump="budget">Ouvrir Budget →</button>`;
-      const mobilityBody = `<div class="family-dash-list">${vehicleRows || empty('Aucun véhicule pour ce filtre.')}</div><div class="family-universe-links"><button type="button" data-family-open-mobilite="vehicules">Véhicules</button><button type="button" data-family-open-mobilite="carburant">Carburant</button><button type="button" data-family-open-mobilite="documents">Documents</button></div><p class="family-description">💶 Frais de véhicules synchronisés avec Budget</p>`;
+      const budgetFooter = '<span>💶 Liaison Budget active · Entretien Maison + Mobilité synchronisés</span>';
+      const mobilityBody = `<div class="family-dash-list">${vehicleRows || empty('Aucun véhicule pour ce filtre.')}</div>`;
       const contactsBody = `<button type="button" class="family-emergency-button" data-family-emergency="112">🚨 URGENCE · 112 / SAMU</button><div class="family-dash-list">${contactRows || empty('Aucun contact enregistré.')}</div>`;
-      return `${filterBar}
-      <div class="family-kpis">
+      const billsStatus = stats.bills.some((entry) => entry.dueDate && entry.dueDate < stats.today) ? 'À vérifier' : 'À jour';
+      return `<div class="family-kpis">
         ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} € à jour`)}
         ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
         ${kpi('⚠', 'Alertes & Échéances', String(alerts), 'Auto / Maison · à voir')}
@@ -846,12 +846,12 @@
       </div>
       <div class="panel-card family-quick"><div class="pd-head"><h3>Actions rapides</h3><span class="family-description">Sauvegardé sur cette tablette · Hors ligne</span></div><div class="family-quick-actions">${quick}</div></div>
       <div class="family-dash-grid">
-        ${familyDashboardCard(`🧾 Factures & Budget · ${stats.bills.length}`, '', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', '', budgetFooter)}
-        ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health')}
-        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays')}
+        ${familyDashboardCard(`🧾 Factures & Budget · ${billsStatus}`, 'budget', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', 'Ouvrir Budget →', budgetFooter)}
+        ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health', 'Ouvrir →', '<button type="button" data-family-add="health">＋ Ajouter à l’agenda</button>')}
+        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays', 'Ouvrir →', '<button type="button" data-family-add="birthdays">＋ Ajouter</button>')}
         ${familySharedMaintenanceCard()}
-        ${familyDashboardCard(`🚗 Mobilité · ${vehicles.length} véhicules`, 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →')}
-        ${familyDashboardCard(`📇 Contacts & Urgences · ${stats.contacts}`, 'famille', contactsBody, 'family-contacts-card', 'Voir les contacts →', '<button type="button" data-family-add="contacts">＋ Ajouter un contact</button>')}
+        ${familyDashboardCard(`🚗 Mobilité · ${vehicles.length} véhicules`, 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →', '<span>💶 Liaison Budget active</span>')}
+        ${familyDashboardCard('📇 Contacts & Urgences', 'famille', contactsBody, 'family-contacts-card', 'Ouvrir →', '<button type="button" data-family-hub-tab="famille">Voir tous les contacts →</button>')}
       </div>`;
     }
     function renderFamilyHub() {
@@ -870,7 +870,7 @@
           <div class="family-list">${entries.length ? entries.map((entry) => familyEntryHtml(key, entry)).join('') : '<p class="family-empty">Aucun élément pour le moment.</p>'}</div>
         </section>`;
       }).join('')}</div>`;
-      root.innerHTML = `<div class="tk-bar family-topbar"><h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2><div class="pd-tabs family-hub-nav" role="tablist">${nav}</div></div>${isDashboard ? `<div class="family-dash">${familyDashboardHtml()}</div>` : notebooks}`;
+      root.innerHTML = `<div class="tk-bar family-topbar"><div class="family-topbar-main"><h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2><div class="pd-tabs family-hub-nav" role="tablist">${nav}</div></div>${isDashboard ? familyDashboardFilterHtml() : ''}</div>${isDashboard ? `<div class="family-dash">${familyDashboardHtml()}</div>` : notebooks}`;
     }
     function updateFamilyPhotoPreview() {
       const box = document.getElementById('family-entry-photo-preview');

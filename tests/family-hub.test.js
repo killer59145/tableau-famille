@@ -153,9 +153,10 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     });
     const stats = familyDashboardStats();
     const html = familyDashboardHtml();
+    const filterHtml = familyDashboardFilterHtml();
     familyDashboardProfileFilter = 'Papa';
     const filteredStats = familyDashboardStats();
-    const filteredHtml = familyDashboardHtml();
+    const filteredFilterHtml = familyDashboardFilterHtml();
     familyDashboardProfileFilter = 'all';
     return {
       defaultTab: familyHubTab,
@@ -168,11 +169,15 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       overdue: html.includes('family-overdue'),
       escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
       quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
-      profileFilter: html.includes('data-family-dashboard-profile="all"') && html.includes('Pom-Pom'),
+      profileFilter: filterHtml.includes('data-family-dashboard-profile="all"') && filterHtml.includes('Pom-Pom'),
+      topbarFilter: filterHtml.includes('family-topbar-actions') && !html.includes('family-dashboard-filter'),
+      budgetAction: html.includes('data-family-jump="budget"'),
+      mobiliteAction: html.includes('data-family-open-mobilite="accueil"'),
+      plainRows: !html.includes('data-family-edit="bills"'),
       filteredHealth: filteredStats.health.length,
       filteredContacts: filteredStats.contacts,
-      filterMarker: filteredHtml.includes('data-family-dashboard-profile="Papa"'),
-      budgetSync: html.includes('Entretien Maison + Mobilité synchronisés avec Budget'),
+      filterMarker: filteredFilterHtml.includes('data-family-dashboard-profile="Papa"'),
+      budgetSync: html.includes('Liaison Budget active') && html.includes('Entretien Maison + Mobilité synchronisés'),
       singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
       singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
       emergency: html.includes('112 / SAMU'),
@@ -191,6 +196,10 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
   assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
   assert(result.profileFilter, 'Le tableau de bord doit proposer les filtres de profils et une réinitialisation Tous');
+  assert(result.topbarFilter, 'Les filtres doivent être dans la barre du haut, sans second bloc de filtre');
+  assert(result.budgetAction, 'Le bouton Budget doit ouvrir la section Budget');
+  assert(result.mobiliteAction, 'Le bouton Mobilité doit ouvrir l’écran Mobilité');
+  assert(result.plainRows, 'Les lignes du tableau de bord doivent rester simples, sans bouton Ouvrir répété');
   assertEqual(result.filteredHealth, 0, 'Le filtre Papa doit masquer le rendez-vous de Hugo');
   assertEqual(result.filteredContacts, 2, 'Le filtre de profil ne doit pas supprimer les contacts partagés');
   assert(result.filterMarker, 'Le filtre de profil actif doit rester visible');
