@@ -3944,3 +3944,35 @@ html[data-theme="dark"] .family-dash .pd-empty {
 }
 
 .budget-highlight { background: rgba(251,191,36,.18); }
+
+.mobilite-universe, #mobilite-action-modal {
+  --mobilite-surface: #1E293B;
+  --mobilite-surface-2: #263445;
+  --mobilite-surface-3: #334155;
+  --mobilite-border: rgba(148,163,184,.25);
+  --mobilite-text: #F1F5F9;
+  --mobilite-muted: #CBD5E1;
+}
+.mobilite-universe .panel-card, #mobilite-action-modal .panel-card {
+  background: var(--mobilite-surface);
+  border-color: var(--mobilite-border);
+}
+.mobilite-universe .pet-input, .mobilite-universe .pet-select, .mobilite-universe .pet-textarea,
+#mobilite-action-modal .pet-input, #mobilite-action-modal .pet-select, #mobilite-action-modal .pet-textarea {
+  background: var(--mobilite-surface-2);
+  color: var(--mobilite-text);
+  border: 1px solid var(--mobilite-border);
+}
+.mobilite-universe select option, #mobilite-action-modal select option {
+  background: var(--mobilite-surface-3);
+  color: var(--mobilite-text);
+}
+.mobilite-universe select option:hover, #mobilite-action-modal select option:hover,
+.mobilite-universe select option:checked, #mobilite-action-modal select option:checked {
+  background: #475569;
+  color: #FFFFFF;
+}
+.mobilite-universe::before { background: rgba(15,23,42,.68); }
+#mobilite-action-modal { background: rgba(15,23,42,.94); }
+.mobilite-universe .mobilite-title-zone { margin-top: 90px; }
+.mobilite-universe .mobilite-mascot { top: auto; bottom: calc(100% - 18px); left: 8%; width: 110px; }
