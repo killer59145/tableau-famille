@@ -520,7 +520,8 @@
     const FAMILY_HUB_GROUPS = [
       { id: 'bord', label: '📊 Tableau de bord', keys: [] },
       { id: 'maison', label: '🏠 Maison', keys: ['maintenance', 'bills'] },
-      { id: 'famille', label: '👥 Famille', keys: ['contacts', 'birthdays', 'health'] },
+      { id: 'famille', label: '👥 Foyer', keys: ['contacts', 'birthdays', 'health'] },
+      { id: 'mobilite', label: '🚗 Mobilité', keys: [] },
     ];
 
     function emptyFamilyHub() {
@@ -708,17 +709,27 @@
       if (next < from) next = makeDate(year + 1);
       return next;
     }
+    let familyDashboardProfileFilter = 'all';
+    function familyDashboardProfileOptions() {
+      const names = [...new Set([...ownerNames(), 'Pom-Pom'])];
+      return names.map((name) => ({ key: name, label: name === 'Pom-Pom' ? petLabel() : profileLabel(name) }));
+    }
+    function familyDashboardProfileMatch(entry) {
+      if (familyDashboardProfileFilter === 'all') return true;
+      const person = String(entry?.person || entry?.owner || '');
+      return !person || person === familyDashboardProfileFilter;
+    }
     function familyDashboardStats() {
       const today = todayISO();
       const byDate = (key) => (a, b) => String(a[key] || '9999-12-31').localeCompare(String(b[key] || '9999-12-31'));
-      const bills = familyHubList('bills').filter((entry) => !entry.paid).sort(byDate('dueDate'));
-      const health = familyHubList('health').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date || '') && entry.date >= today)
+      const bills = familyHubList('bills').filter((entry) => !entry.paid && familyDashboardProfileMatch(entry)).sort(byDate('dueDate'));
+      const health = familyHubList('health').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date || '') && entry.date >= today && familyDashboardProfileMatch(entry))
         .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
-      const maintenance = familyHubList('maintenance').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.nextService || '') && entry.nextService >= today).sort(byDate('nextService'));
+      const maintenance = familyHubList('maintenance').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.nextService || '') && entry.nextService >= today && familyDashboardProfileMatch(entry)).sort(byDate('nextService'));
       const birthdays = familyHubList('birthdays').map((entry) => ({ entry, next: familyNextBirthday(entry.date, today) }))
-        .filter((item) => item.next && diffDaysISO(item.next, today) <= 30)
+        .filter((item) => item.next && diffDaysISO(item.next, today) <= 30 && familyDashboardProfileMatch(item.entry))
         .sort((a, b) => a.next.localeCompare(b.next));
-      return { today, bills, health, maintenance, birthdays, contacts: familyHubList('contacts').length };
+      return { today, bills, health, maintenance, birthdays, contacts: familyHubList('contacts').filter(familyDashboardProfileMatch).length };
     }
     function familyDashboardAmount(value) {
       const amount = Number(value);
@@ -727,8 +738,9 @@
     function familyDashboardItem(moduleKey, entry, title, detail, tone = '') {
       return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div><button type="button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Ouvrir</button></div>`;
     }
-    function familyDashboardCard(title, tab, body, cls = '') {
-      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3><button type="button" data-family-hub-tab="${tab}">Ouvrir →</button></div>${body}</section>`;
+    function familyDashboardCard(title, tab, body, cls = '', actionLabel = 'Ouvrir →', footer = '') {
+      const action = tab && actionLabel ? `<button type="button" data-family-hub-tab="${tab}">${actionLabel}</button>` : '';
+      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3>${action}</div>${body}${footer ? `<div class="family-card-footer">${footer}</div>` : ''}</section>`;
     }
     let familySharedMaintenanceFilter = 'all';
     function familySharedMaintenanceEntries() {
@@ -767,21 +779,32 @@
         return `<div class="family-dash-row"><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
       }).join('');
       const filters = [['all', 'Tous'], ['vehicle', 'Véhicules'], ['home', 'Maison']].map(([value, label]) => `<button type="button" data-family-maintenance-filter="${value}" aria-pressed="${familySharedMaintenanceFilter === value}" class="${familySharedMaintenanceFilter === value ? 'fin-active' : ''}">${label}</button>`).join('');
-      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien commun · ${entries.length}</h3><span class="family-description">Véhicules + Maison</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-add="maintenance">＋ Maison</button><button type="button" data-family-open-mobilite="entretien">＋ Véhicule</button></div></section>`;
+      const upcoming = entries.filter((entry) => String(entry.detail || '').includes('Prochain')).length;
+      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien commun · ${entries.length} entrées · ${upcoming} à prévoir</h3><span class="family-description">Véhicules + Maison · Budget synchronisé</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-hub-tab="maison">Ouvrir le carnet commun →</button><button type="button" data-family-open-mobilite="entretien">Entretien véhicules ↗</button><button type="button" data-family-add="maintenance">＋ Maison</button></div></section>`;
     }
     function familyUniverseHtml() {
       const vehicleCount = mobiliteData().vehicles.length;
       const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['carburant', 'Carburant'], ['entretien', 'Entretien'], ['echeances', 'Échéances']]
         .map(([view, label]) => `<button type="button" data-family-open-mobilite="${view}">${label}</button>`).join('');
       return `<div class="family-universe-grid">
-        <section class="panel-card family-universe-card"><div class="pd-head"><h3>⌂ Foyer</h3><span class="family-description">Espace commun</span></div><p class="family-description">Les profils servent de filtres, pas de pages séparées.</p><div class="family-universe-links"><button type="button" data-family-jump="tasks">✓ Tâches</button><button type="button" data-family-jump="agenda">📅 Agenda</button><button type="button" data-family-hub-tab="maison">🏠 Maison</button><button type="button" data-family-hub-tab="famille">👥 Famille</button></div></section>
+        <section class="panel-card family-universe-card"><div class="pd-head"><h3>⌂ Foyer</h3><span class="family-description">Espace commun</span></div><p class="family-description">Les profils servent de filtres, pas de pages séparées.</p><div class="family-universe-links"><button type="button" data-family-jump="tasks">✓ Tâches</button><button type="button" data-family-jump="agenda">📅 Agenda</button><button type="button" data-family-hub-tab="maison">🏠 Maison</button><button type="button" data-family-hub-tab="famille">👥 Foyer</button></div></section>
         <section class="panel-card family-universe-card family-mobilite-universe"><div class="pd-head"><h3>🚗 Mobilité</h3><span class="family-description">${vehicleCount} véhicules</span></div><p class="family-description">Sous-menu de Maison &amp; Famille</p><div class="family-universe-links">${mobiliteLinks}</div></section>
       </div>`;
     }
     function familyDashboardHtml() {
       const stats = familyDashboardStats();
       const total = stats.bills.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+      const budget = state.budget && Array.isArray(state.budget.depenses) ? state.budget : normalizeBudget(null, stats.today);
+      const monthTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
+      const data = mobiliteData();
+      const vehicles = petObjectEntries(data.vehicles).map(({ value }) => value);
+      const mobilityDeadlines = petObjectEntries(data.deadlines).filter(({ value }) => value.date || (value.mileage !== '' && value.mileage !== null && value.mileage !== undefined));
+      const insuranceAlerts = petObjectEntries(data.insurance).filter(({ value }) => value.active !== false && value.expiry && value.expiry <= addDaysISO(stats.today, 30)).length;
+      const fineAlerts = petObjectEntries(data.fines).filter(({ value }) => value.status !== 'Payée').length;
+      const alerts = stats.maintenance.length + mobilityDeadlines.length + insuranceAlerts + fineAlerts;
       const kpi = (icon, label, value, detail) => `<div class="family-kpi"><span>${icon} ${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
+      const profileButtons = [{ key: 'all', label: 'Tous' }, ...familyDashboardProfileOptions()].map((profile) => `<button type="button" data-family-dashboard-profile="${escapeHtml(profile.key)}" aria-pressed="${familyDashboardProfileFilter === profile.key}" class="family-profile-chip ${familyDashboardProfileFilter === profile.key ? 'fin-active' : ''}">${escapeHtml(profile.label)}</button>`).join('');
+      const filterBar = `<div class="family-dashboard-filter"><span>Filtrer le tableau de bord</span><div class="family-profile-filter">${profileButtons}</div></div>`;
       const bills = stats.bills.slice(0, 4).map((entry) => {
         const due = entry.dueDate ? `Échéance ${familyFormatDate(entry.dueDate)}` : '';
         const tone = entry.dueDate && entry.dueDate < stats.today ? 'family-overdue' : '';
@@ -789,32 +812,56 @@
       }).join('');
       const health = stats.health.slice(0, 4).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
       const birthdays = stats.birthdays.slice(0, 4).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
+      const contacts = familyHubList('contacts').filter(familyDashboardProfileMatch).slice(0, 4);
+      const contactRows = contacts.map((entry) => `<div class="family-dash-row"><div><strong>${escapeHtml(entry.name || 'Contact')}</strong><small>${escapeHtml([entry.category, entry.phone].filter(Boolean).join(' · '))}</small></div></div>`).join('');
+      const vehicleRows = vehicles.filter((vehicle) => familyDashboardProfileMatch(vehicle)).slice(0, 3).map((vehicle) => {
+        const next = mobilityDeadlines.find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
+        const status = next ? `${next.type || 'Échéance'}${next.date ? ` · ${mobiliteDateLabel(next.date)}` : ''}` : 'Statut OK';
+        const detail = [vehicle.owner, vehicle.mileage !== '' && vehicle.mileage !== null && vehicle.mileage !== undefined ? `${mobiliteNumber(vehicle.mileage)} km` : '', status].filter(Boolean).join(' · ');
+        return `<div class="family-dash-row"><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div>`;
+      }).join('');
       const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
-      const quick = [['bills', '🧾 Facture'], ['maintenance', '🔧 Entretien'], ['contacts', '📇 Contact'], ['birthdays', '🎂 Anniversaire'], ['health', '🩺 Santé']]
-        .map(([key, label]) => `<button type="button" data-family-add="${key}">${label}</button>`).join('');
-      return `${familyUniverseHtml()}
+      const quick = [
+        ['data-family-add="bills"', '＋ Facture'],
+        ['data-family-add="maintenance"', '＋ Entretien'],
+        ['data-family-jump="agenda"', '＋ RDV / Agenda'],
+        ['data-family-add="contacts"', '＋ Contact'],
+        ['data-family-add="birthdays"', '＋ Anniversaire'],
+        ['data-family-add="health"', '＋ Santé'],
+        ['data-family-open-mobilite="vehicules"', '＋ Véhicule'],
+        ['data-family-open-mobilite="carburant"', '⛽ Carburant'],
+        ['data-family-open-mobilite="documents"', '📄 Documents'],
+      ].map(([attribute, label]) => `<button type="button" ${attribute}>${label}</button>`).join('');
+      const budgetFooter = `<span>💶 Entretien Maison + Mobilité synchronisés avec Budget</span><button type="button" data-family-jump="budget">Ouvrir Budget →</button>`;
+      const mobilityBody = `<div class="family-dash-list">${vehicleRows || empty('Aucun véhicule pour ce filtre.')}</div><div class="family-universe-links"><button type="button" data-family-open-mobilite="vehicules">Véhicules</button><button type="button" data-family-open-mobilite="carburant">Carburant</button><button type="button" data-family-open-mobilite="documents">Documents</button></div><p class="family-description">💶 Frais de véhicules synchronisés avec Budget</p>`;
+      const contactsBody = `<button type="button" class="family-emergency-button" data-family-emergency="112">🚨 URGENCE · 112 / SAMU</button><div class="family-dash-list">${contactRows || empty('Aucun contact enregistré.')}</div>`;
+      return `${filterBar}
       <div class="family-kpis">
-        ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} €`)}
+        ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} € à jour`)}
         ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
-        ${kpi('🔧', 'Entretiens maison', String(stats.maintenance.length), 'à venir')}
+        ${kpi('⚠', 'Alertes & Échéances', String(alerts), 'Auto / Maison · à voir')}
+        ${kpi('💶', 'Budget du mois', fmtEUR(monthTotal), 'Solde global · voir Budget')}
         ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
-        ${kpi('📇', 'Contacts', String(stats.contacts), 'numéros utiles')}
+        ${kpi('📇', 'Contacts utiles', String(stats.contacts), 'numéros enregistrés')}
       </div>
-      <div class="panel-card family-quick"><div class="pd-head"><h3>Actions rapides</h3><span class="family-description">Sauvegardé sur cette tablette, même sans Internet.</span></div><div class="family-quick-actions">${quick}</div></div>
+      <div class="panel-card family-quick"><div class="pd-head"><h3>Actions rapides</h3><span class="family-description">Sauvegardé sur cette tablette · Hors ligne</span></div><div class="family-quick-actions">${quick}</div></div>
       <div class="family-dash-grid">
-        ${familyDashboardCard(`🧾 Factures à payer · ${stats.bills.length}`, 'maison', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills')}
+        ${familyDashboardCard(`🧾 Factures & Budget · ${stats.bills.length}`, '', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', '', budgetFooter)}
         ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health')}
-        ${familySharedMaintenanceCard()}
         ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays')}
+        ${familySharedMaintenanceCard()}
+        ${familyDashboardCard(`🚗 Mobilité · ${vehicles.length} véhicules`, 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →')}
+        ${familyDashboardCard(`📇 Contacts & Urgences · ${stats.contacts}`, 'famille', contactsBody, 'family-contacts-card', 'Voir les contacts →', '<button type="button" data-family-add="contacts">＋ Ajouter un contact</button>')}
       </div>`;
     }
     function renderFamilyHub() {
       const root = document.getElementById('tab-family');
       if (!root) return;
       const isDashboard = familyHubTab === 'bord';
+      const isMobilite = familyHubTab === 'mobilite';
       const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab && item.keys.length) || FAMILY_HUB_GROUPS[1];
       const nav = FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" aria-pressed="${familyHubTab === item.id}" class="${familyHubTab === item.id ? 'fin-active' : ''}">${item.label}</button>`).join('');
-      const notebooks = `<div class="family-grid">${group.keys.map((key) => {
+      const notebooks = isMobilite ? `<div class="family-dash">${familyUniverseHtml()}${familySharedMaintenanceCard()}</div>` : `<div class="family-grid">${group.keys.map((key) => {
         const config = FAMILY_HUB_MODULES[key];
         const entries = familyHubList(key);
         return `<section class="panel-card family-card p-4">
@@ -857,6 +904,8 @@
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.familyDashboardProfile) { familyDashboardProfileFilter = button.dataset.familyDashboardProfile; renderFamilyHub(); return; }
+      if (button.dataset.familyEmergency) { window.location.href = `tel:${String(button.dataset.familyEmergency).replace(/\D/g, '')}`; return; }
       if (button.dataset.familyHubTab) { familyHubTab = button.dataset.familyHubTab; renderFamilyHub(); return; }
       if (button.dataset.familyOpenMobilite) { openMobilitePage(button.dataset.familyOpenMobilite); return; }
       if (button.dataset.familyMaintenanceFilter) { familySharedMaintenanceFilter = button.dataset.familyMaintenanceFilter; renderFamilyHub(); return; }
@@ -926,6 +975,7 @@
       familyHub: { maintenance: [], bills: [], contacts: [], birthdays: [], health: [] },
       mealTip: 'Prévoir d’allumer le four à 19h15',
       missionIndex: 0,
+      missionCompletions: [],
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
@@ -1269,6 +1319,7 @@
         dishes: normalizeDishes(parsed),
         history: (parsed.history && typeof parsed.history === 'object' && !Array.isArray(parsed.history)) ? parsed.history : {},
         missions: normalizeMissions(parsed),
+        missionCompletions: normalizeMissionCompletions(parsed.missionCompletions, allowedOwners),
         parentPin: /^\d{4}$/.test(String(parsed.parentPin || '')) ? String(parsed.parentPin) : undefined,
         parentPinHash: /^(sha256:[0-9a-f]{64}|fnv:[0-9a-f]{8})$/.test(String(parsed.parentPinHash || '')) ? String(parsed.parentPinHash) : '',
         autoBackups: (Array.isArray(parsed.autoBackups) ? parsed.autoBackups : [])
@@ -1381,6 +1432,7 @@
       return endAt ? Math.max(0, Math.ceil((endAt - Date.now()) / 1000)) : fallback;
     }
     let missionInt = null;
+    let missionCompletionContext = null;
 
     let flashSeconds = 180, flashRunning = false, flashInterval = null;
     let surpriseSeconds = 120, surpriseRunning = false, surpriseInterval = null;
@@ -1570,6 +1622,24 @@
       }));
       return list.length ? list : DEFAULT_MISSIONS.map(m => ({ ...m }));
     }
+    function normalizeMissionCompletions(list, allowedOwners = []) {
+      const allowed = new Set(allowedOwners);
+      return (Array.isArray(list) ? list : []).slice(-100).map((entry, index) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const participants = [...new Set((Array.isArray(entry.participants) ? entry.participants : [])
+          .map(value => String(value || '').trim().slice(0, 40))
+          .filter(value => value && (!allowed.size || allowed.has(value))))].slice(0, 12);
+        const parsedStars = parseInt(entry.hugoStars, 10);
+        return {
+          id: String(entry.id || `mission-completion-${index}`).slice(0, 80),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(entry.date || '')) ? String(entry.date) : '',
+          mission: String(entry.mission || '').trim().slice(0, 65),
+          participants,
+          hugoStars: participants.includes('Hugo') ? Math.max(0, Math.min(3, Number.isFinite(parsedStars) ? parsedStars : 1)) : 0,
+          source: String(entry.source || '').slice(0, 20),
+        };
+      }).filter(Boolean);
+    }
     function getAllMissions() {
       if (!Array.isArray(state.missions) || !state.missions.length) state.missions = normalizeMissions(state);
       return state.missions;
@@ -1614,6 +1684,91 @@
         state.hugo.stars = Math.max(0, state.hugo.stars + amt);
         state.hugo.totalStars = Math.max(0, state.hugo.totalStars + amt);
       }
+    }
+
+    function normalizeMissionParticipants(value) {
+      const allowed = ownerNames();
+      const list = Array.isArray(value) ? value : [value];
+      return [...new Set(list.map(name => String(name || '').trim()).filter(name => allowed.includes(name)))].slice(0, 12);
+    }
+    function completeMission(participants, hugoStars = 0, source = 'dashboard', cx, cy) {
+      const selected = normalizeMissionParticipants(participants);
+      if (!selected.length) { showToast('Sélectionne au moins une personne.'); return null; }
+      const current = getCurrentMission();
+      const includesHugo = selected.includes('Hugo');
+      const parsedStars = parseInt(hugoStars, 10);
+      const stars = includesHugo ? Math.max(1, Math.min(3, Number.isFinite(parsedStars) ? parsedStars : clampStars(state.hugo.missionStars))) : 0;
+      pushUndoSnapshot();
+      missionRunning = false;
+      if (missionInt) { clearInterval(missionInt); missionInt = null; }
+      missionEndAt = null;
+      const completion = {
+        id: `mission-completion-${Date.now()}`,
+        date: todayISO(),
+        mission: current.title,
+        participants: selected,
+        hugoStars: stars,
+        source: String(source || 'dashboard').slice(0, 20),
+      };
+      state.missionCompletions = [...(Array.isArray(state.missionCompletions) ? state.missionCompletions : []), completion].slice(-100);
+      if (stars > 0) addHugoStars(stars, cx, cy, 5);
+      advanceMission();
+      missionSec = (getCurrentMission().min || 7) * 60;
+      saveState(); renderDashboard(); renderKidSpace();
+      const names = selected.map(profileLabel).join(', ');
+      showToast(`Mission validée • ${names}${stars ? ` • +${stars} ⭐ pour Hugo` : ''}`);
+      return completion;
+    }
+    function syncMissionCompletionStars() {
+      const container = document.getElementById('mission-completion-participants');
+      const row = document.getElementById('mission-completion-stars-row');
+      const stars = document.getElementById('mission-completion-stars');
+      if (!row || !stars) return;
+      const hugoInput = container ? Array.from(container.querySelectorAll('input[data-mission-participant]')).find(input => input.value === 'Hugo') : null;
+      const selected = Boolean(hugoInput && hugoInput.checked);
+      row.classList.toggle('hidden', !selected);
+      if (!selected) stars.value = String(clampStars(state.hugo.missionStars || 1));
+      else if (!['1', '2', '3'].includes(stars.value)) stars.value = String(clampStars(state.hugo.missionStars || 1));
+    }
+    function openMissionCompletionModal(source = 'dashboard') {
+      const modal = document.getElementById('mission-completion-modal');
+      if (!modal) return;
+      const remaining = missionRunning ? kidRemain(missionEndAt, missionSec) : 0;
+      missionCompletionContext = { source, resumeSeconds: remaining };
+      missionRunning = false;
+      if (missionInt) { clearInterval(missionInt); missionInt = null; }
+      missionEndAt = null;
+      missionSec = remaining || missionSec;
+      document.getElementById('mission-completion-mission').textContent = getCurrentMission().title;
+      const container = document.getElementById('mission-completion-participants');
+      container.innerHTML = ownerNames().map(name => `
+        <label class="family-check min-h-[48px] rounded-xl bg-white/5 px-3 cursor-pointer">
+          <input type="checkbox" data-mission-participant value="${escapeHtml(name)}" />
+          <span>${escapeHtml(profileLabel(name))}</span>
+        </label>`).join('');
+      document.getElementById('mission-completion-stars').value = String(clampStars(state.hugo.missionStars || 1));
+      syncMissionCompletionStars();
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      renderDashboard(); renderKidSpace();
+    }
+    function closeMissionCompletionModal(resume = false) {
+      const modal = document.getElementById('mission-completion-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      const context = missionCompletionContext;
+      missionCompletionContext = null;
+      if (resume && context && context.resumeSeconds > 0) {
+        missionRunning = true;
+        missionEndAt = Date.now() + context.resumeSeconds * 1000;
+        if (!missionInt) missionInt = setInterval(tickMissionTimer, 1000);
+        renderDashboard(); renderKidSpace();
+      }
+    }
+    function confirmMissionCompletion() {
+      const container = document.getElementById('mission-completion-participants');
+      const selected = container ? Array.from(container.querySelectorAll('input[data-mission-participant]')).filter(input => input.checked).map(input => input.value) : [];
+      const stars = document.getElementById('mission-completion-stars')?.value || '0';
+      const completion = completeMission(selected, stars, missionCompletionContext?.source || 'dashboard');
+      if (completion) closeMissionCompletionModal(false);
     }
 
     const badgeClasses = { Hugo: 'badge-hugo', Papa: 'badge-papa', Maman: 'badge-maman', Famille: 'badge-famille' };
@@ -4794,6 +4949,8 @@
       };
 
       document.getElementById('kid-mission-title').textContent = getCurrentMission().title;
+      const missionBadge = document.getElementById('kid-mission-badge');
+      if (missionBadge) missionBadge.textContent = '⚡ Mission du jour · étoiles au choix';
       document.getElementById('kid-mission-clock').textContent = formatClock(missionSec);
       document.getElementById('kid-flash-title').textContent = FLASH_IDEAS[flashIndex % FLASH_IDEAS.length];
       document.getElementById('kid-flash-clock').textContent = formatClock(flashSeconds);
@@ -6269,15 +6426,8 @@
       missionSec = (getCurrentMission().min || 7) * 60;
       renderDashboard(); renderKidSpace();
     });
-    document.getElementById('mission-btn-done').addEventListener('click', (e) => {
-      pushUndoSnapshot();
-      missionRunning = false;
-      if (missionInt) { clearInterval(missionInt); missionInt = null; }
-      const mStars = Math.max(1, parseInt(state.hugo.missionStars, 10) || 1);
-      addHugoStars(mStars, e.clientX, e.clientY, 5);
-      advanceMission();
-      missionSec = (getCurrentMission().min || 7) * 60;
-      saveState(); renderDashboard(); renderKidSpace(); showToast(`Mission réussie • +${mStars} ⭐ pour Hugo !`);
+    document.getElementById('mission-btn-done').addEventListener('click', () => {
+      openMissionCompletionModal('dashboard');
     });
     document.getElementById('mission-check').addEventListener('click', (e) => {
       document.getElementById('mission-btn-done').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
@@ -6315,14 +6465,16 @@
       if (missionRunning) { missionSec = kidRemain(missionEndAt, missionSec); missionEndAt = null; }
       missionRunning = false; if (missionInt) { clearInterval(missionInt); missionInt = null; } renderDashboard(); renderKidSpace();
     });
-    document.getElementById('kid-mission-done').addEventListener('click', (e) => {
-      pushUndoSnapshot();
-      missionRunning = false; if (missionInt) { clearInterval(missionInt); missionInt = null; }
-      const mStars = Math.max(1, parseInt(state.hugo.missionStars, 10) || 1);
-      addHugoStars(mStars, e.clientX, e.clientY, 5);
-      advanceMission();
-      missionSec = (getCurrentMission().min || 7) * 60;
-      saveState(); renderDashboard(); renderKidSpace(); showToast(`Mission réussie • +${mStars} ⭐`);
+    document.getElementById('kid-mission-done').addEventListener('click', () => {
+      openMissionCompletionModal('kid');
+    });
+
+    document.getElementById('mission-completion-confirm')?.addEventListener('click', confirmMissionCompletion);
+    document.getElementById('mission-completion-cancel')?.addEventListener('click', () => closeMissionCompletionModal(true));
+    document.getElementById('mission-completion-close')?.addEventListener('click', () => closeMissionCompletionModal(true));
+    document.getElementById('mission-completion-participants')?.addEventListener('change', syncMissionCompletionStars);
+    document.getElementById('mission-completion-modal')?.addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) closeMissionCompletionModal(true);
     });
 
     document.getElementById('meal-lunch').addEventListener('input', (e) => { state.meals[todayDayIndex()].lunch = e.target.value; saveState(); });

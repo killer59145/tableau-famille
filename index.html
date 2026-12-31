@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v2.2)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.3)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1187,7 +1187,7 @@
         <section class="panel-card px-3.5 py-2 flex flex-col justify-between gap-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span id="kid-mission-badge" class="text-[13px] font-extrabold uppercase tracking-wider text-teal-300 truncate">⚡ Mission du jour (+1 ⭐)</span>
+              <span id="kid-mission-badge" class="text-[13px] font-extrabold uppercase tracking-wider text-teal-300 truncate">⚡ Mission du jour · étoiles au choix</span>
               <button id="kid-mission-next" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-bold text-white cursor-pointer" title="Mission suivante">↷</button>
               <button id="kid-mission-reset" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-extrabold text-amber-200 cursor-pointer" title="Réinitialiser la mission du jour">↻ Reset</button>
             </div>
@@ -1537,7 +1537,7 @@
         <div><label for="kid-cfg-reward" class="block text-xs font-bold text-slate-400 mb-1">Récompense finale</label><input id="kid-cfg-reward" type="text" maxlength="60" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div><label for="kid-cfg-mission-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles — Mission du jour</label><select id="kid-cfg-mission-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
+        <div><label for="kid-cfg-mission-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles par défaut — Mission du jour</label><select id="kid-cfg-mission-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
         <div><label for="kid-cfg-flash-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles — Défi éclair</label><select id="kid-cfg-flash-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
       </div>
       <details id="kid-cfg-shop" class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -1618,7 +1618,6 @@
           <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
             <span id="fullscreen-btn-label">⛶ Plein écran</span>
           </button>
-          <button id="btn-open-family" type="button" data-jump-tab="family" title="Ouvrir Maison &amp; famille" aria-label="Ouvrir Maison &amp; famille" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">🏠</button>
           <button id="btn-home-settings" type="button" data-jump-tab="settings" title="Réglages" aria-label="Réglages" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">⚙</button>
         </div>
       </div>
@@ -2180,7 +2179,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.2</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.3</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -2203,7 +2202,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.2</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.3</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
@@ -2252,6 +2251,34 @@
       <div class="flex gap-2 pt-2 border-t border-white/10">
         <button id="profile-universe-tasks" type="button" class="flex-1 min-h-[46px] rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">✓ Voir les tâches</button>
         <button id="profile-universe-cancel" type="button" class="flex-1 min-h-[46px] rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mission-completion-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="mission-completion-title">
+    <div class="panel-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="mission-completion-title" class="font-display text-lg font-extrabold text-white">Valider la mission</h3>
+        <button id="mission-completion-close" type="button" aria-label="Fermer" class="min-h-[48px] min-w-[48px] rounded-xl bg-white/10 text-white font-black cursor-pointer">✕</button>
+      </div>
+      <p id="mission-completion-mission" class="rounded-xl bg-white/5 border border-white/10 p-3 text-sm font-bold text-slate-100"></p>
+      <div class="space-y-2">
+        <p class="text-sm font-extrabold text-slate-200">Qui a fait la mission ?</p>
+        <p class="text-xs text-slate-400">Sélectionne une ou plusieurs personnes.</p>
+        <div id="mission-completion-participants" class="grid grid-cols-2 gap-2"></div>
+      </div>
+      <div id="mission-completion-stars-row" class="hidden rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-2">
+        <label for="mission-completion-stars" class="block text-sm font-extrabold text-amber-100">Étoiles pour Hugo</label>
+        <select id="mission-completion-stars" class="family-input min-h-[48px]">
+          <option value="1">+1 ⭐</option>
+          <option value="2">+2 ⭐</option>
+          <option value="3">+3 ⭐</option>
+        </select>
+      </div>
+      <p id="mission-completion-hint" class="text-xs text-slate-400">Les étoiles Hugo sont attribuées uniquement si Hugo est sélectionné : choisis 1, 2 ou 3.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="mission-completion-cancel" type="button" class="family-small-button min-h-[48px]">Annuler</button>
+        <button id="mission-completion-confirm" type="button" class="min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm cursor-pointer">Valider ✓</button>
       </div>
     </div>
   </div>

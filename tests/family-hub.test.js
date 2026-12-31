@@ -3,7 +3,7 @@ const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const js = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
 assert(html.includes('id="tab-family"'), 'Le nouvel onglet Maison & famille doit exister');
-assert(html.includes('id="btn-open-family"') && html.includes('data-jump-tab="family"'), 'L’accueil doit passer par Maison & famille');
+assert(!html.includes('id="btn-open-family"'), 'Le bouton maison de l’en-tête doit être retiré');
 assert(!html.includes('id="btn-open-mobilite"'), 'Le raccourci direct Mobilité doit être retiré de l’en-tête');
 assert(html.includes('data-tab="family"'), 'Le bouton de navigation Maison & famille doit exister');
 assert(html.includes('id="family-entry-modal"'), 'La modale des carnets doit exister');
@@ -21,7 +21,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     maintenance: Array.isArray(state.familyHub.maintenance),
   }))()`);
   assertEqual(result.keys, 'bills,birthdays,contacts,health,maintenance', 'Les cinq carnets restants doivent être initialisés');
-  assertEqual(result.groups, 'bord,maison,famille', 'Maison & famille doit avoir un tableau de bord puis deux onglets');
+  assertEqual(result.groups, 'bord,maison,famille,mobilite', 'Maison & famille doit avoir le tableau de bord, Maison, Foyer et Mobilité');
   assert(result.maintenance, 'Une ancienne sauvegarde doit recevoir un carnet d’entretien vide');
 }
 
@@ -153,6 +153,10 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     });
     const stats = familyDashboardStats();
     const html = familyDashboardHtml();
+    familyDashboardProfileFilter = 'Papa';
+    const filteredStats = familyDashboardStats();
+    const filteredHtml = familyDashboardHtml();
+    familyDashboardProfileFilter = 'all';
     return {
       defaultTab: familyHubTab,
       bills: stats.bills.length,
@@ -164,6 +168,15 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       overdue: html.includes('family-overdue'),
       escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
       quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
+      profileFilter: html.includes('data-family-dashboard-profile="all"') && html.includes('Pom-Pom'),
+      filteredHealth: filteredStats.health.length,
+      filteredContacts: filteredStats.contacts,
+      filterMarker: filteredHtml.includes('data-family-dashboard-profile="Papa"'),
+      budgetSync: html.includes('Entretien Maison + Mobilité synchronisés avec Budget'),
+      singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
+      singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
+      emergency: html.includes('112 / SAMU'),
+      maintenanceDetail: html.includes('entrées') && html.includes('à prévoir'),
       nextYear: familyNextBirthday('2000-01-01', '2026-12-31'),
     };
   })()`);
@@ -177,6 +190,15 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.overdue, 'Une échéance dépassée doit être visible');
   assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
   assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
+  assert(result.profileFilter, 'Le tableau de bord doit proposer les filtres de profils et une réinitialisation Tous');
+  assertEqual(result.filteredHealth, 0, 'Le filtre Papa doit masquer le rendez-vous de Hugo');
+  assertEqual(result.filteredContacts, 2, 'Le filtre de profil ne doit pas supprimer les contacts partagés');
+  assert(result.filterMarker, 'Le filtre de profil actif doit rester visible');
+  assert(result.budgetSync, 'La synchronisation Budget doit être explicitée');
+  assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
+  assert(result.singleMobiliteLink, 'Le tableau de bord ne doit pas dupliquer le lien Mobilité');
+  assert(result.emergency, 'Le contact d’urgence 112 / SAMU doit être visible');
+  assert(result.maintenanceDetail, 'Le carnet commun doit distinguer le total et les entretiens à prévoir');
   assertEqual(result.nextYear, '2027-01-01', 'Un anniversaire passé doit être reporté à l’année suivante');
 }
 

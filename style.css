@@ -896,6 +896,9 @@
   .min-w-\[46px\] {
     min-width: 46px;
   }
+  .min-w-\[48px\] {
+    min-width: 48px;
+  }
   .min-w-\[52px\] {
     min-width: 52px;
   }
@@ -2767,7 +2770,8 @@ html[data-theme="dark"] .fin-hero {
 .fin-overview .fin-kpi-label { font-size: 10px; }
 .fin-overview .fin-card-title { font-size: 12px; }
 
-.family-root { align-content: start; }
+.family-root { align-content: start; background: linear-gradient(rgba(5,12,20,.76), rgba(5,12,20,.88)), url('assets/home-bg-nuit.jpg') center / cover no-repeat; border-radius: 18px; }
+html[data-theme="light"] .family-root { background: linear-gradient(rgba(248,250,252,.88), rgba(248,250,252,.94)), url('assets/home-bg-nuit.jpg') center / cover no-repeat; }
 .family-intro { grid-column: 1 / -1; }
 .family-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-items: start; }
 .family-card { min-width: 0; }
@@ -3712,7 +3716,6 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   .pet-bottomnav { margin-bottom: 6px; padding: 8px 12px; gap: 10px; }
 }
 
-#btn-open-family::before { content: "🏠"; }
 .mobilite-universe { background: #0b1220 url('assets/mobilite-bg.jpg') center / cover no-repeat; }
 .mobilite-universe::before { content: ''; position: absolute; inset: 0; background: rgba(8, 12, 24, .58); pointer-events: none; }
 .mobilite-scroll { position: relative; }
@@ -3805,7 +3808,6 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
   .mobilite-stats { grid-template-columns: 1fr; }
 }
 .mobilite-universe .pet-doc-open { display: inline-flex; align-items: center; min-height: 48px; }
-#btn-open-family { width: 48px; min-width: 48px; height: 48px; min-height: 48px; }
 #mobilite-action-modal button { min-height: 48px; }
 #mobilite-action-modal .pet-input, #mobilite-action-modal .pet-textarea { min-height: 48px; }
 #mobilite-action-body { display: flex; flex-direction: column; gap: 12px; }
@@ -3833,3 +3835,25 @@ html[data-theme="light"] .family-universe-links button,
 html[data-theme="light"] .family-shared-actions button { background: #E2E8F0; }
 html[data-theme="light"] .family-mobilite-universe h3 { color: #92400E; }
 @media (min-width: 900px) { .family-universe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.family-dashboard-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: rgba(255,255,255,.035); }
+.family-dashboard-filter > span { color: #CBD5E1; font-size: 12px; font-weight: 800; }
+.family-profile-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.family-profile-chip { min-height: 48px; padding: 0 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: rgba(148,163,184,.14); color: #F8FAFC; font-size: 12px; font-weight: 800; cursor: pointer; }
+.family-profile-chip.fin-active { background: #F4C95D; border-color: #F4C95D; color: #0F172A; }
+.family-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; color: #CBD5E1; font-size: 12px; font-weight: 700; }
+.family-card-footer button { min-height: 48px; padding: 0 12px; border-radius: 10px; background: rgba(20,184,166,.18); color: #5EEAD4; font-size: 12px; font-weight: 800; cursor: pointer; }
+.family-emergency-button { width: 100%; min-height: 48px; margin-bottom: 8px; border: 1px solid #F87171; border-radius: 10px; background: #B91C1C; color: #FFFFFF; font-size: 13px; font-weight: 900; cursor: pointer; }
+.family-mobilite-card .family-universe-links, .family-contacts-card .family-dash-list { margin-top: 8px; }
+.family-dash-grid .family-shared-maintenance { grid-column: auto; }
+.family-dash-grid .family-dash-row button, .family-quick-actions button, .family-universe-links button, .family-shared-actions button { min-height: 48px; }
+html[data-theme="light"] .family-dashboard-filter { background: #F8FAFC; border-color: rgba(15,23,42,.12); }
+html[data-theme="light"] .family-dashboard-filter > span,
+html[data-theme="light"] .family-card-footer { color: #475569; }
+html[data-theme="light"] .family-profile-chip { background: #E2E8F0; color: #0F172A; }
+html[data-theme="light"] .family-profile-chip.fin-active { background: #F4C95D; color: #0F172A; }
+html[data-theme="light"] .family-card-footer button { background: #CCFBF1; color: #0F766E; }
+@media (min-width: 1000px) {
+  .family-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .family-dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
