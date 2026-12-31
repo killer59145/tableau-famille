@@ -3915,3 +3915,29 @@ html[data-theme="dark"] .family-dash .pd-empty {
   .family-quick-actions { flex-wrap: nowrap; }
   .family-quick-actions button { min-height: 36px; padding: 0 8px; font-size: 11px; }
 }
+
+.suivi-page { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.suivi-filterbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; }
+.suivi-filterbar-title { color: #F8FAFC; font-size: 14px; font-weight: 900; white-space: nowrap; }
+.suivi-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.suivi-filters button { min-height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(148,163,184,.18); color: #F8FAFC; font-size: 12px; font-weight: 800; cursor: pointer; }
+.suivi-filters button[aria-pressed="true"] { background: #F4C95D; color: #0F172A; }
+.suivi-summary { margin-left: auto; color: #CBD5E1; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.suivi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 1; min-height: 0; }
+.suivi-card { min-width: 0; min-height: 0; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.suivi-card .pet-panel-title { margin: 0; }
+.suivi-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.suivi-list .pet-empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; }
+.suivi-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid rgba(148,163,184,.2); }
+.suivi-row:last-child { border-bottom: 0; }
+.suivi-row-main { min-width: 0; }
+.suivi-row-main strong { display: block; color: #F1F5F9; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.suivi-row-main small { display: block; margin-top: 2px; color: #CBD5E1; font-size: 12px; line-height: 1.25; }
+.suivi-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.suivi-card > .pet-action-btn { min-height: 48px; width: 100%; margin-top: auto; }
+.mobilite-universe[data-view="suivi"] .mobilite-title-zone { margin-top: 20px; }
+.mobilite-universe[data-view="suivi"] .mobilite-mascot { top: auto; bottom: calc(100% - 18px); left: 8%; width: 110px; }
+@media (max-width: 900px) {
+  .suivi-grid { grid-template-columns: minmax(0, 1fr); }
+  .suivi-summary { margin-left: 0; white-space: normal; }
+}

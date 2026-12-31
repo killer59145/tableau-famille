@@ -781,7 +781,7 @@
     }
     function familyUniverseHtml() {
       const vehicleCount = mobiliteData().vehicles.length;
-      const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['carburant', 'Carburant'], ['entretien', 'Entretien'], ['echeances', 'Échéances'], ['documents', 'Documents']]
+      const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['suivi', 'Suivi & Rappels'], ['documents', 'Documents']]
         .map(([view, label]) => `<button type="button" data-family-open-mobilite="${view}">${label}</button>`).join('');
       return `<div class="family-universe-grid">
         <section class="panel-card family-universe-card"><div class="pd-head"><h3>⌂ Foyer</h3><span class="family-description">Espace commun</span></div><p class="family-description">Les profils servent de filtres, pas de pages séparées.</p><div class="family-universe-links"><button type="button" data-family-jump="tasks">✓ Tâches</button><button type="button" data-family-jump="agenda">📅 Agenda</button><button type="button" data-family-hub-tab="maison">🏠 Maison</button><button type="button" data-family-hub-tab="famille">👥 Foyer</button></div></section>
@@ -983,7 +983,7 @@
           { id: 'veh-mg-confort', name: 'MG ZS Hybrid+ Confort', owner: 'Maman', color: 'Verte', fuel: 'Hybrid+', plate: '', year: '', mileage: '', tank: '', photo: '' },
           { id: 'veh-clio', name: 'Renault Clio IV', owner: 'Papa', color: 'Blanche', fuel: 'Essence', plate: '', year: '', mileage: '', tank: '', photo: '' },
         ],
-        fills: [], maintenance: [], deadlines: [], insurance: [], fines: [], documents: [],
+        fills: [], maintenance: [], deadlines: [], insurance: [], fines: [], documents: [], contacts: [],
       },
       customMembers: [],
       profileNames: {},
@@ -1267,6 +1267,7 @@
         insurance: normalizePetObjectList(source.insurance),
         fines: normalizePetObjectList(source.fines),
         documents: normalizePetObjectList(source.documents),
+        contacts: normalizePetObjectList(source.contacts),
       };
     }
     function normalizeImportedState(parsed) {
@@ -10239,11 +10240,12 @@
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
-    const MOBILITE_TABS = ['accueil', 'vehicules', 'carburant', 'entretien', 'echeances', 'documents'];
+    const MOBILITE_TABS = ['accueil', 'vehicules', 'suivi', 'documents'];
     let mobiliteCurrentView = 'accueil';
+    let mobiliteSuiviFilter = 'all';
     function mobiliteData() {
       if (!state.mobilite || typeof state.mobilite !== 'object' || Array.isArray(state.mobilite)) state.mobilite = structuredClone(DEFAULT_STATE.mobilite);
-      ['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents'].forEach((key) => {
+      ['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents', 'contacts'].forEach((key) => {
         if (!Array.isArray(state.mobilite[key])) state.mobilite[key] = [];
       });
       return state.mobilite;
@@ -10378,10 +10380,94 @@
       setHTML('mobilite-maintenance-summary', mobiliteMaintenanceRows(1));
     }
     function mobiliteBudgetNote() {
-      return `<div class="mobilite-sync-note"><button type="button" class="pet-link-btn mobilite-budget-link" data-mobilite-budget title="Carburant, entretien et amendes synchronisés avec Budget">💶 Ouvrir Budget →</button><div class="mobilite-quick-links"><button type="button" class="pet-link-btn" data-mobilite-goto="carburant">⛽ Relevé ponctuel</button></div></div>`;
+      return `<div class="mobilite-sync-note"><button type="button" class="pet-link-btn mobilite-budget-link" data-mobilite-budget title="Carburant, entretien et amendes synchronisés avec Budget">💶 Ouvrir Budget →</button></div>`;
     }
     function mobiliteDetailSection(title, body, action, actionLabel) {
       return `<section class="panel-card pet-panel mobilite-detail-section"><div class="pet-subcard-title-row"><h4 class="pet-panel-title">${title}</h4><button type="button" class="pet-action-btn" data-mobilite-action="${action}">${actionLabel}</button></div>${body}</section>`;
+    }
+    function mobiliteRenderSuivi() {
+      const data = mobiliteData();
+      const vehicles = data.vehicles;
+      const filterButtons = [['all', 'Tous véhicules'], ...vehicles.map((vehicle) => [String(vehicle.id || ''), `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})`])]
+        .map(([value, label]) => `<button type="button" data-mobilite-suivi-filter="${escapeHtml(value)}" class="${mobiliteSuiviFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteSuiviFilter === value}">${escapeHtml(label)}</button>`).join('');
+      const filterVehicle = (item) => mobiliteSuiviFilter === 'all' || String(item.vehicleId || '') === mobiliteSuiviFilter;
+      const upcoming = [
+        ...petObjectEntries(data.deadlines).filter(({ value }) => filterVehicle(value)).map(({ value }) => ({ kind: 'deadline', value })),
+        ...petObjectEntries(data.insurance).filter(({ value }) => filterVehicle(value)).map(({ value }) => ({ kind: 'insurance', value })),
+        ...petObjectEntries(data.fines).filter(({ value }) => filterVehicle(value)).map(({ value }) => ({ kind: 'fine', value })),
+      ].sort((a, b) => String(a.value.date || a.value.expiry || '9999-12-31').localeCompare(String(b.value.date || b.value.expiry || '9999-12-31')));
+      const upcomingRows = upcoming.slice(0, 5).map(({ kind, value }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        let title = '';
+        let detail = '';
+        let action = '';
+        if (kind === 'deadline') {
+          title = value.type || 'Échéance';
+          detail = [vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', value.mileage !== '' && value.mileage !== null && value.mileage !== undefined ? `${mobiliteNumber(value.mileage)} km` : ''].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="deadline">Prendre RDV</button>`;
+        } else if (kind === 'insurance') {
+          title = value.provider || 'Assurance';
+          detail = [vehicleLabel, value.contract, value.expiry ? `Échéance : ${mobiliteDateLabel(value.expiry)}` : ''].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="insurance">Voir contrat</button>`;
+        } else {
+          title = value.reason || 'Amende';
+          detail = [vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', `${petMoney(value.amount)} €`].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="fine">Voir amende</button>`;
+        }
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
+      }).join('');
+      const maintenance = petObjectEntries(data.maintenance).filter(({ value }) => filterVehicle(value)).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const maintenanceRows = maintenance.slice(0, 5).map(({ value }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), vehicleLabel, value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><div class="suivi-row-actions"><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget>Budget</button></div></div>`;
+      }).join('');
+      const contactMap = new Map();
+      petObjectEntries(data.contacts).forEach(({ value }) => {
+        if (value.name) contactMap.set(String(value.name), value);
+      });
+      const garageNames = [
+        ...petObjectEntries(data.maintenance).map(({ value }) => value.garage).filter(Boolean),
+        ...petObjectEntries(data.insurance).map(({ value }) => value.provider).filter(Boolean),
+      ].filter((name, index, arr) => arr.indexOf(name) === index);
+      const extraContactNames = [...contactMap.keys()].filter((name) => !garageNames.includes(name));
+      const contactNames = [...garageNames, ...extraContactNames];
+      const contactRows = contactNames.slice(0, 5).map((name) => {
+        const contact = contactMap.get(name);
+        const phone = contact?.phone || '';
+        const phoneLabel = phone || 'Téléphone à renseigner';
+        const callButton = phone
+          ? `<button type="button" class="pet-action-btn" data-mobilite-contact-phone="${escapeHtml(phone)}">Appeler</button>`
+          : `<button type="button" class="pet-action-btn" data-mobilite-contact-call="${escapeHtml(name)}">Appeler</button>`;
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(phoneLabel)}</small></div>${callButton}</div>`;
+      }).join('');
+      const budget = state.budget && Array.isArray(state.budget.depenses) ? state.budget : normalizeBudget(null, todayISO());
+      const budgetTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
+      return `<div class="suivi-page">
+        <div class="suivi-filterbar panel-card">
+          <div class="suivi-filterbar-title">🔑 Suivi &amp; Rappels</div>
+          <div class="suivi-filters">${filterButtons}</div>
+          <div class="suivi-summary">${upcoming.length} échéance(s) à venir · Budget ${new Date().getFullYear()} : ${fmtEUR(budgetTotal)}</div>
+        </div>
+        <div class="suivi-grid">
+          <section class="panel-card suivi-card">
+            <h4 class="pet-panel-title">⚠ Échéances &amp; Alertes à venir</h4>
+            <div class="suivi-list">${upcomingRows || mobiliteEmpty('Aucune échéance à venir.')}</div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="deadline">＋ Planifier un rappel / alerte</button>
+          </section>
+          <section class="panel-card suivi-card">
+            <h4 class="pet-panel-title">🔧 Historique d’entretien</h4>
+            <div class="suivi-list">${maintenanceRows || mobiliteEmpty('Aucun entretien enregistré.')}</div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="maintenance">＋ Ajouter un entretien</button>
+          </section>
+          <section class="panel-card suivi-card">
+            <h4 class="pet-panel-title">📇 Garages &amp; Contacts utiles</h4>
+            <div class="suivi-list">${contactRows || mobiliteEmpty('Aucun garage ou contact enregistré.')}</div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="contact">＋ Ajouter un contact pro</button>
+          </section>
+        </div>
+      </div>`;
     }
     function mobiliteRenderDetail() {
       const content = document.getElementById('mobilite-detail-content');
@@ -10390,14 +10476,8 @@
       let html = '';
       if (mobiliteCurrentView === 'vehicules') {
         html = mobiliteDetailSection('🚘 VOS VÉHICULES', `<div class="mobilite-detail-list">${data.vehicles.length ? data.vehicles.map((vehicle, index) => mobiliteVehicleCard(vehicle, index, true)).join('') : mobiliteEmpty('Aucun véhicule enregistré.')}</div>`, 'vehicle', '＋ Véhicule');
-      } else if (mobiliteCurrentView === 'carburant') {
-        html = mobiliteDetailSection('⛽ CARBURANT & CONSOMMATION', `<p class="pet-row-sub">La consommation est calculée avec le volume ÷ distance × 100. Le coût au km avec le coût ÷ distance.</p><div class="mobilite-detail-list">${mobiliteFuelRows()}</div>`, 'fill', '＋ Plein / conso');
-      } else if (mobiliteCurrentView === 'entretien') {
-        html = mobiliteDetailSection('🔧 CARNET D’ENTRETIEN', `${mobiliteBudgetNote()}<div class="mobilite-detail-list">${mobiliteMaintenanceRows()}</div>`, 'maintenance', '＋ Entretien');
-      } else if (mobiliteCurrentView === 'echeances') {
-        html = mobiliteDetailSection('📅 ÉCHÉANCES', `<div class="mobilite-detail-list">${mobiliteDeadlineRows()}</div>`, 'deadline', '＋ Échéance')
-          + mobiliteDetailSection('🛡 ASSURANCES', `<div class="mobilite-detail-list">${mobiliteInsuranceRows()}</div>`, 'insurance', '＋ Assurance')
-          + mobiliteDetailSection('⚠ AMENDES', `<div class="mobilite-detail-list">${mobiliteFineRows()}</div>`, 'fine', '＋ Amende');
+      } else if (mobiliteCurrentView === 'suivi') {
+        html = mobiliteRenderSuivi();
       } else if (mobiliteCurrentView === 'documents') {
         html = mobiliteDetailSection('📄 DOCUMENTS MOBILITÉ', `<div class="mobilite-detail-list">${mobiliteDocumentRows()}</div>`, 'document', '＋ Document');
       }
@@ -10407,15 +10487,29 @@
       const titles = {
         accueil: '🚗 TABLEAU DE BORD MOBILITÉ',
         vehicules: '🚘 VOS VÉHICULES',
-        carburant: '⛽ CARBURANT & CONSOMMATION',
-        entretien: '🔧 CARNET D’ENTRETIEN',
-        echeances: '📅 ÉCHÉANCES, ASSURANCES & AMENDES',
+        suivi: '🔑 SUIVI & RAPPELS',
         documents: '📄 DOCUMENTS MOBILITÉ',
+      };
+      const subtitles = {
+        accueil: 'Maison & Famille · Véhicules, entretien et échéances',
+        vehicules: 'Maison & Famille · Véhicules de la famille',
+        suivi: 'Carnet d’entretien, révisions, contrôles techniques et échéances',
+        documents: 'Maison & Famille · Documents Mobilité',
+      };
+      const actions = {
+        accueil: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button><button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>`,
+        vehicules: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button>`,
+        suivi: `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Alerte / Échéance</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
+        documents: `<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Document</button>`,
       };
       const title = document.getElementById('mobilite-page-title');
       if (title) title.textContent = titles[mobiliteCurrentView] || titles.accueil;
       const subtitle = document.getElementById('mobilite-page-subtitle');
-      if (subtitle) subtitle.textContent = 'Maison & Famille · Véhicules, carburant, entretien et échéances';
+      if (subtitle) subtitle.textContent = subtitles[mobiliteCurrentView] || subtitles.accueil;
+      const actionsBox = document.getElementById('mobilite-page-actions');
+      if (actionsBox) actionsBox.innerHTML = actions[mobiliteCurrentView] || actions.accueil;
+      const modal = document.getElementById('mobilite-page-modal');
+      if (modal) modal.dataset.view = mobiliteCurrentView;
       mobiliteRenderDashboard();
       if (mobiliteCurrentView !== 'accueil') mobiliteRenderDetail();
     }
@@ -10691,6 +10785,24 @@
           mobiliteUpsert('documents', index, { vehicleId: values['ma-doc-vehicle'], name: name.slice(0, 100), category: values['ma-doc-category'] || 'Autre', date: values['ma-doc-date'] || '', url: String(values['ma-doc-url'] || '').trim().slice(0, 500), data: values['ma-doc-fileData'] || current?.data || '' });
         },
       },
+      contact: {
+        title: '📇 Contact professionnel',
+        fields: [
+          { id: 'ma-contact-name', label: 'Nom', type: 'text', required: true, placeholder: 'Garage Dupont' },
+          { id: 'ma-contact-type', label: 'Type', type: 'select', options: ['Garage', 'Assurance', 'Concessionnaire', 'Contrôle technique', 'Autre'] },
+          { id: 'ma-contact-phone', label: 'Téléphone', type: 'text', placeholder: '03 27 XX XX XX' },
+          { id: 'ma-contact-notes', label: 'Notes', type: 'textarea' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('contacts', index, {});
+          return { 'ma-contact-name': item.name || '', 'ma-contact-type': item.type || 'Garage', 'ma-contact-phone': item.phone || '', 'ma-contact-notes': item.notes || '' };
+        },
+        save: (values, index) => {
+          const name = String(values['ma-contact-name'] || '').trim();
+          if (!name) return false;
+          mobiliteUpsert('contacts', index, { name: name.slice(0, 100), type: values['ma-contact-type'] || 'Autre', phone: String(values['ma-contact-phone'] || '').trim().slice(0, 40), notes: String(values['ma-contact-notes'] || '').trim().slice(0, 300) });
+        },
+      },
     };
     let mobiliteActionKey = null;
     let mobiliteActionIndex = null;
@@ -10802,6 +10914,23 @@
         input.click();
         return;
       }
+      const suiviFilter = event.target.closest('[data-mobilite-suivi-filter]');
+      if (suiviFilter) {
+        mobiliteSuiviFilter = suiviFilter.dataset.mobiliteSuiviFilter || 'all';
+        renderMobilitePage();
+        return;
+      }
+      const contactCall = event.target.closest('[data-mobilite-contact-call]');
+      if (contactCall) {
+        showToast(`Appeler ${contactCall.dataset.mobiliteContactCall} : téléphone à renseigner`);
+        return;
+      }
+      const contactPhone = event.target.closest('[data-mobilite-contact-phone]');
+      if (contactPhone) {
+        const phone = String(contactPhone.dataset.mobiliteContactPhone || '').replace(/\D/g, '');
+        if (phone) window.location.href = `tel:${phone}`;
+        return;
+      }
       const budgetLink = event.target.closest('[data-mobilite-budget]');
       if (budgetLink) {
         if (state.appMode === 'essentiel') { showToast('Le Budget est disponible en mode Complet'); return; }
@@ -10819,7 +10948,7 @@
       const remove = event.target.closest('[data-mobilite-del]');
       if (remove) {
         const [kind, index] = String(remove.dataset.mobiliteDel || '').split(':');
-        if (['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents'].includes(kind)) mobiliteDelete(kind, index);
+        if (['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents', 'contacts'].includes(kind)) mobiliteDelete(kind, index);
         return;
       }
       const doc = event.target.closest('[data-mobilite-doc-open]');
