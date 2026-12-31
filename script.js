@@ -837,7 +837,7 @@
         ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
         ${kpi('📇', 'Contacts utiles', String(stats.contacts), 'numéros enregistrés')}
       </div>
-      <div class="panel-card family-quick"><div class="pd-head"><h3>Actions rapides</h3></div><div class="family-quick-actions">${quick}</div></div>
+      <div class="panel-card family-quick"><div class="pd-head family-quick-head"><h3>Actions rapides</h3><div class="family-quick-actions">${quick}</div></div></div>
       <div class="family-dash-grid">
         ${familyDashboardCard(`🧾 Factures & Budget · ${billsStatus}`, 'budget', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', 'Ouvrir Budget →')}
         ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health', 'Ouvrir →', '<button type="button" data-family-add="health">＋ Ajouter à l’agenda</button>')}
@@ -10273,9 +10273,8 @@
       return `<span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-mobilite-action="${action}" data-mobilite-index="${index}" aria-label="Modifier">✎</button>${allowDelete ? `<button type="button" class="pet-mini-btn" data-mobilite-del="${kind}:${index}" aria-label="Supprimer">✕</button>` : ''}</span>`;
     }
     function mobiliteVehicleCard(vehicle, index, full) {
-      const color = /vert/i.test(String(vehicle.color || '')) ? '#68ae7d' : /blanc/i.test(String(vehicle.color || '')) ? '#f1f5f9' : '#94a3b8';
       const photoSrc = normalizeFamilyPhoto(vehicle.photo);
-      const visual = `<button type="button" class="mobilite-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : `<span class="mobilite-vehicle-photo-placeholder" style="border-color:${color}">🚗</span>`}</button>`;
+      const visual = `<button type="button" class="mobilite-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : `<span class="mobilite-vehicle-photo-placeholder">🚗</span>`}</button>`;
       const mileage = mobiliteNumber(vehicle.mileage);
       const details = [
         vehicle.owner,
@@ -10785,14 +10784,18 @@
           if (!file) return;
           const reader = new FileReader();
           reader.onload = () => {
-            const photo = String(reader.result || '');
-            if (!normalizeFamilyPhoto(photo)) { showToast('Photo invalide'); return; }
-            pushUndoSnapshot();
-            vehicle.photo = photo;
-            saveState();
-            renderMobilitePage();
-            if (state.activeTab === 'family') renderFamilyHub();
-            showToast('Photo mise à jour ✓');
+            const src = String(reader.result || '');
+            if (!normalizeFamilyPhoto(src)) { showToast('Photo invalide'); return; }
+            openCropModal(src, (dataUrl) => {
+              const photo = normalizeFamilyPhoto(dataUrl);
+              if (!photo) { showToast('Photo invalide'); return; }
+              pushUndoSnapshot();
+              vehicle.photo = photo;
+              saveState();
+              renderMobilitePage();
+              if (state.activeTab === 'family') renderFamilyHub();
+              showToast('Photo mise à jour ✓');
+            });
           };
           reader.readAsDataURL(file);
         };
