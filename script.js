@@ -2838,6 +2838,7 @@
     }
     // ---------- Budget v2 : individualisation, filtres, mois, CSV ----------
     let budgetViewKey = budgetMonthKey();
+    let budgetHighlightId = '';
     let budgetFilterQui = 'all';
     let budgetFilterCat = 'all';
     let budgetPage = 'overview';
@@ -3051,7 +3052,7 @@
               <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
               <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
             </span>`;
-      const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr>
+      const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr${d.id === budgetHighlightId ? ' class="budget-highlight"' : ''}>
             <td class="fin-muted" style="white-space:nowrap">${escapeHtml(String(d.date).split('-').reverse().join('/'))}</td>
             <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}${linkedExpense(d) ? `<div class="fin-muted" style="font-size:11px">${linkedLabel(d)}</div>` : ''}</td>
             <td>${escapeHtml(profileLabel(d.qui))}</td>
@@ -10418,10 +10419,11 @@
         return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
       }).join('');
       const maintenance = petObjectEntries(data.maintenance).filter(({ value }) => filterVehicle(value)).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
-      const maintenanceRows = maintenance.slice(0, 5).map(({ value }) => {
+      const maintenanceRows = maintenance.slice(0, 5).map(({ value, index }) => {
         const vehicle = mobiliteVehicle(value.vehicleId);
         const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
-        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), vehicleLabel, value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><div class="suivi-row-actions"><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget>Budget</button></div></div>`;
+        const budgetId = `mobilite-budget-maintenance-${value.id || `maintenance-${index}`}`;
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), vehicleLabel, value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><div class="suivi-row-actions"><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget data-mobilite-budget-id="${escapeHtml(budgetId)}">Budget</button></div></div>`;
       }).join('');
       const contactMap = new Map();
       petObjectEntries(data.contacts).forEach(({ value }) => {
@@ -10446,7 +10448,6 @@
       const budgetTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
       return `<div class="suivi-page">
         <div class="suivi-filterbar panel-card">
-          <div class="suivi-filterbar-title">🔑 Suivi &amp; Rappels</div>
           <div class="suivi-filters">${filterButtons}</div>
           <div class="suivi-summary">${upcoming.length} échéance(s) à venir · Budget ${new Date().getFullYear()} : ${fmtEUR(budgetTotal)}</div>
         </div>
@@ -10487,7 +10488,7 @@
       const titles = {
         accueil: '🚗 TABLEAU DE BORD MOBILITÉ',
         vehicules: '🚘 VOS VÉHICULES',
-        suivi: '🔑 SUIVI & RAPPELS',
+        suivi: '🔧 SUIVI & RAPPELS',
         documents: '📄 DOCUMENTS MOBILITÉ',
       };
       const subtitles = {
@@ -10934,9 +10935,17 @@
       const budgetLink = event.target.closest('[data-mobilite-budget]');
       if (budgetLink) {
         if (state.appMode === 'essentiel') { showToast('Le Budget est disponible en mode Complet'); return; }
+        budgetHighlightId = budgetLink.dataset.mobiliteBudgetId || '';
         closeMobilitePage();
         state.activeTab = 'budget';
         saveState(); renderNavigation();
+        if (budgetHighlightId) {
+          setTimeout(() => {
+            const el = document.querySelector('.budget-highlight');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            budgetHighlightId = '';
+          }, 120);
+        }
         return;
       }
       const nav = event.target.closest('[data-mobilite-nav]');

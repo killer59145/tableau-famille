@@ -3868,7 +3868,7 @@ html[data-theme="light"] .family-dash-row strong::before { color: #64748B; }
   .family-dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-html[data-theme="dark"] .family-dash .panel-card {
+html[data-theme="dark"] .family-root .panel-card {
   background: #111B1E;
   border-color: rgba(251,191,36,.35);
 }
@@ -3935,9 +3935,12 @@ html[data-theme="dark"] .family-dash .pd-empty {
 .suivi-row-main small { display: block; margin-top: 2px; color: #CBD5E1; font-size: 12px; line-height: 1.25; }
 .suivi-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .suivi-card > .pet-action-btn { min-height: 48px; width: 100%; margin-top: auto; }
-.mobilite-universe[data-view="suivi"] .mobilite-title-zone { margin-top: 20px; }
-.mobilite-universe[data-view="suivi"] .mobilite-mascot { top: auto; bottom: calc(100% - 18px); left: 8%; width: 110px; }
+.mobilite-universe .mobilite-title-zone { margin-top: 90px; }
+.mobilite-universe .mobilite-mascot { top: auto; bottom: calc(100% - 18px); }
+.mobilite-universe[data-view="suivi"] .mobilite-mascot { left: 8%; width: 110px; }
 @media (max-width: 900px) {
   .suivi-grid { grid-template-columns: minmax(0, 1fr); }
   .suivi-summary { margin-left: 0; white-space: normal; }
 }
+
+.budget-highlight { background: rgba(251,191,36,.18); }
