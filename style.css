@@ -67,7 +67,7 @@
     html[data-theme="dark"] .text-inkMain { color: #ECF5F3; }
     html[data-theme="dark"] .text-inkMuted { color: #98B2B5; }
     html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
-      background-color: #0E1E22; color: #ECF5F3; border-color: #2A4B54;
+      background-color: #263445; color: #F1F5F9; border-color: rgba(148,163,184,.25);
     }
 
     html[data-theme="light"], html[data-theme="light"] body {
@@ -1315,7 +1315,7 @@
     background-color: rgba(18,37,42,0.800);
   }
   .bg-\[\#182428\] {
-    background-color: #182428;
+    background-color: #263445;
   }
   .bg-amber-400 {
     background-color: var(--color-amber-400);
@@ -2795,7 +2795,7 @@ html[data-theme="dark"] .fin-hero {
 .family-form-fields { display: grid; gap: 10px; }
 .family-field { display: grid; gap: 4px; }
 .family-field-label { color: #CBD5E1; font-size: 12px; font-weight: 700; }
-.family-input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: #0E1E22; color: #ECF5F3; font-size: 14px; }
+.family-input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid rgba(148,163,184,.25); border-radius: 10px; background: #263445; color: #F1F5F9; font-size: 14px; }
 .family-textarea { min-height: 92px; resize: vertical; }
 .family-check { display: flex; align-items: center; gap: 10px; min-height: 44px; color: #ECF5F3; font-size: 14px; font-weight: 700; }
 .family-check input { width: 22px; height: 22px; }
@@ -3976,3 +3976,17 @@ html[data-theme="dark"] .family-dash .pd-empty {
 #mobilite-action-modal { background: rgba(15,23,42,.94); }
 .mobilite-universe .mobilite-title-zone { margin-top: 90px; }
 .mobilite-universe .mobilite-mascot { top: auto; bottom: calc(100% - 18px); left: 8%; width: 110px; }
+
+html[data-theme="dark"] #tab-home .panel-card,
+html[data-theme="dark"] #tab-family .panel-card,
+html[data-theme="dark"] #tab-tasks .panel-card,
+html[data-theme="dark"] #tab-meals .panel-card,
+html[data-theme="dark"] #tab-agenda .panel-card,
+html[data-theme="dark"] #tab-stock .panel-card,
+html[data-theme="dark"] #tab-budget .panel-card,
+html[data-theme="dark"] #tab-settings .panel-card,
+html[data-theme="dark"] #mobilite-page-modal .panel-card,
+html[data-theme="dark"] #mobilite-action-modal .panel-card {
+  background: #1E293B;
+  border-color: rgba(148,163,184,.25);
+}

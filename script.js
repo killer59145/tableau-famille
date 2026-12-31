@@ -10393,11 +10393,11 @@
         .map(([value, label]) => `<button type="button" data-mobilite-suivi-filter="${escapeHtml(value)}" class="${mobiliteSuiviFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteSuiviFilter === value}">${escapeHtml(label)}</button>`).join('');
       const filterVehicle = (item) => mobiliteSuiviFilter === 'all' || String(item.vehicleId || '') === mobiliteSuiviFilter;
       const upcoming = [
-        ...petObjectEntries(data.deadlines).filter(({ value }) => filterVehicle(value)).map(({ value }) => ({ kind: 'deadline', value })),
-        ...petObjectEntries(data.insurance).filter(({ value }) => filterVehicle(value)).map(({ value }) => ({ kind: 'insurance', value })),
-        ...petObjectEntries(data.fines).filter(({ value }) => filterVehicle(value)).map(({ value }) => ({ kind: 'fine', value })),
+        ...petObjectEntries(data.deadlines).filter(({ value }) => filterVehicle(value)).map(({ value, index }) => ({ kind: 'deadline', deleteKind: 'deadlines', value, index })),
+        ...petObjectEntries(data.insurance).filter(({ value }) => filterVehicle(value)).map(({ value, index }) => ({ kind: 'insurance', deleteKind: 'insurance', value, index })),
+        ...petObjectEntries(data.fines).filter(({ value }) => filterVehicle(value)).map(({ value, index }) => ({ kind: 'fine', deleteKind: 'fines', value, index })),
       ].sort((a, b) => String(a.value.date || a.value.expiry || '9999-12-31').localeCompare(String(b.value.date || b.value.expiry || '9999-12-31')));
-      const upcomingRows = upcoming.slice(0, 5).map(({ kind, value }) => {
+      const upcomingRows = upcoming.slice(0, 5).map(({ kind, deleteKind, value, index }) => {
         const vehicle = mobiliteVehicle(value.vehicleId);
         const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
         let title = '';
@@ -10406,43 +10406,32 @@
         if (kind === 'deadline') {
           title = value.type || 'Échéance';
           detail = [vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', value.mileage !== '' && value.mileage !== null && value.mileage !== undefined ? `${mobiliteNumber(value.mileage)} km` : ''].filter(Boolean).join(' · ');
-          action = `<button type="button" class="pet-action-btn" data-mobilite-action="deadline">Prendre RDV</button>`;
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="deadline" data-mobilite-index="${index}">Prendre RDV</button>`;
         } else if (kind === 'insurance') {
           title = value.provider || 'Assurance';
           detail = [vehicleLabel, value.contract, value.expiry ? `Échéance : ${mobiliteDateLabel(value.expiry)}` : ''].filter(Boolean).join(' · ');
-          action = `<button type="button" class="pet-action-btn" data-mobilite-action="insurance">Voir contrat</button>`;
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="insurance" data-mobilite-index="${index}">Voir contrat</button>`;
         } else {
           title = value.reason || 'Amende';
           detail = [vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', `${petMoney(value.amount)} €`].filter(Boolean).join(' · ');
-          action = `<button type="button" class="pet-action-btn" data-mobilite-action="fine">Voir amende</button>`;
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="fine" data-mobilite-index="${index}">Voir amende</button>`;
         }
-        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div><div class="suivi-row-actions">${action}<button type="button" class="pet-mini-btn" data-mobilite-del="${deleteKind}:${index}" aria-label="Supprimer">✕</button></div></div>`;
       }).join('');
       const maintenance = petObjectEntries(data.maintenance).filter(({ value }) => filterVehicle(value)).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
       const maintenanceRows = maintenance.slice(0, 5).map(({ value, index }) => {
         const vehicle = mobiliteVehicle(value.vehicleId);
         const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
         const budgetId = `mobilite-budget-maintenance-${value.id || `maintenance-${index}`}`;
-        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), vehicleLabel, value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><div class="suivi-row-actions"><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget data-mobilite-budget-id="${escapeHtml(budgetId)}">Budget</button></div></div>`;
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), vehicleLabel, value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><div class="suivi-row-actions"><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget data-mobilite-budget-id="${escapeHtml(budgetId)}">Budget</button><button type="button" class="pet-mini-btn" data-mobilite-action="maintenance" data-mobilite-index="${index}" aria-label="Modifier">✎</button><button type="button" class="pet-mini-btn" data-mobilite-del="maintenance:${index}" aria-label="Supprimer">✕</button></div></div>`;
       }).join('');
-      const contactMap = new Map();
-      petObjectEntries(data.contacts).forEach(({ value }) => {
-        if (value.name) contactMap.set(String(value.name), value);
-      });
-      const garageNames = [
-        ...petObjectEntries(data.maintenance).map(({ value }) => value.garage).filter(Boolean),
-        ...petObjectEntries(data.insurance).map(({ value }) => value.provider).filter(Boolean),
-      ].filter((name, index, arr) => arr.indexOf(name) === index);
-      const extraContactNames = [...contactMap.keys()].filter((name) => !garageNames.includes(name));
-      const contactNames = [...garageNames, ...extraContactNames];
-      const contactRows = contactNames.slice(0, 5).map((name) => {
-        const contact = contactMap.get(name);
-        const phone = contact?.phone || '';
+      const contactRows = petObjectEntries(data.contacts).slice(0, 5).map(({ value, index }) => {
+        const phone = value.phone || '';
         const phoneLabel = phone || 'Téléphone à renseigner';
         const callButton = phone
           ? `<button type="button" class="pet-action-btn" data-mobilite-contact-phone="${escapeHtml(phone)}">Appeler</button>`
-          : `<button type="button" class="pet-action-btn" data-mobilite-contact-call="${escapeHtml(name)}">Appeler</button>`;
-        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(phoneLabel)}</small></div>${callButton}</div>`;
+          : '';
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.name || 'Contact')}</strong><small>${escapeHtml(phoneLabel)}</small></div><div class="suivi-row-actions">${callButton}<button type="button" class="pet-mini-btn" data-mobilite-action="contact" data-mobilite-index="${index}" aria-label="Modifier">✎</button><button type="button" class="pet-mini-btn" data-mobilite-del="contacts:${index}" aria-label="Supprimer">✕</button></div></div>`;
       }).join('');
       const budget = state.budget && Array.isArray(state.budget.depenses) ? state.budget : normalizeBudget(null, todayISO());
       const budgetTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
