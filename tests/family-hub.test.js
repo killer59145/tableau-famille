@@ -9,6 +9,7 @@ assert(html.includes('data-tab="family"'), 'Le bouton de navigation Maison & fam
 assert(html.includes('id="family-entry-modal"'), 'La modale des carnets doit exister');
 assert(!html.includes('family-print-sheet'), 'L’impression du planning doit être supprimée');
 assert(!js.includes('printFamilyPlanning'), 'Le code d’impression doit être supprimé');
+assert(js.includes("tab === 'mobilite'") && js.includes("openMobilitePage('accueil')"), 'Le sous-menu Mobilité doit ouvrir directement son tableau de bord');
 assert(html.includes('meals-lower-grid'), 'La page Repas doit avoir une structure réorganisée');
 assert(html.includes('id="dish-steps"') && html.includes('id="dish-photo"'), 'Les recettes doivent avoir des étapes et une photo dans Repas');
 assert((html.match(/<details open class="panel-card settings-disclosure"/g) || []).length >= 7, 'Les blocs des réglages doivent être ouverts');
@@ -177,7 +178,8 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       filteredHealth: filteredStats.health.length,
       filteredContacts: filteredStats.contacts,
       filterMarker: filteredFilterHtml.includes('data-family-dashboard-profile="Papa"'),
-      budgetSync: html.includes('Liaison Budget active') && html.includes('Entretien Maison + Mobilité synchronisés'),
+      budgetSync: html.includes('Budget synchronisé'),
+      removedLabels: !html.includes('Liaison Budget active') && !html.includes('Sauvegardé sur cette tablette'),
       singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
       singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
       emergency: html.includes('112 / SAMU'),
@@ -203,7 +205,8 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assertEqual(result.filteredHealth, 0, 'Le filtre Papa doit masquer le rendez-vous de Hugo');
   assertEqual(result.filteredContacts, 2, 'Le filtre de profil ne doit pas supprimer les contacts partagés');
   assert(result.filterMarker, 'Le filtre de profil actif doit rester visible');
-  assert(result.budgetSync, 'La synchronisation Budget doit être explicitée');
+  assert(result.budgetSync, 'La synchronisation Budget doit rester visible dans le carnet commun');
+  assert(result.removedLabels, 'Les mentions Hors ligne et Liaison Budget active doivent être supprimées');
   assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
   assert(result.singleMobiliteLink, 'Le tableau de bord ne doit pas dupliquer le lien Mobilité');
   assert(result.emergency, 'Le contact d’urgence 112 / SAMU doit être visible');
@@ -250,4 +253,25 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assertEqual(result.vehicleSource, 'mobilite', 'L’entretien du véhicule doit garder sa source');
   assertEqual(result.savedCount, 2, 'Les sources doivent être conservées dans la sauvegarde');
   assertEqual(result.normalizedCount, 2, 'Les sources doivent survivre à la réimportation');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'bord';
+    renderFamilyHub();
+    const dashboard = root.innerHTML;
+    familyHubTab = 'mobilite';
+    renderFamilyHub();
+    return {
+      dashboardFilter: dashboard.includes('family-topbar-actions'),
+      mobilityFilter: root.innerHTML.includes('family-topbar-actions'),
+      intermediatePage: root.innerHTML.includes('family-universe-grid'),
+    };
+  })()`);
+  assert(result.dashboardFilter, 'Le filtre doit être visible sur le tableau de bord');
+  assert(result.mobilityFilter, 'La barre Maison & famille doit conserver le filtre visible');
+  assertEqual(result.intermediatePage, false, 'L’ancienne page intermédiaire Foyer/Mobilité ne doit plus être rendue');
 }
