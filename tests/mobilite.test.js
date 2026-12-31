@@ -117,3 +117,50 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
   assertEqual(r.restored, 0, 'L’annulation retire aussi la dépense Budget');
   assertEqual(r.maintenance, 0, 'L’annulation restaure le carnet véhicule');
 }
+
+{
+  const { sandbox } = createSandbox();
+  const r = runApp(sandbox, `;(() => {
+    const photo = 'data:image/jpeg;base64,AAAA';
+    state.mobilite.vehicles = [{ id: 'veh-test', name: 'Test', owner: 'Papa', color: 'Blanche', fuel: 'Essence', mileage: 0, photo }];
+    const card = mobiliteVehicleCard(state.mobilite.vehicles[0], 0, true);
+    const dash = familyDashboardHtml();
+    MOBILITE_ACTIONS.vehicle.save({
+      'ma-vehicle-name': 'Test',
+      'ma-vehicle-owner': 'Papa',
+      'ma-vehicle-color': 'Blanche',
+      'ma-vehicle-fuel': 'Essence',
+      'ma-vehicle-plate': '',
+      'ma-vehicle-year': '',
+      'ma-vehicle-mileage': '',
+      'ma-vehicle-tank': '',
+      'ma-vehicle-photoData': photo
+    }, 0);
+    const savedWithPhoto = state.mobilite.vehicles[0].photo;
+    MOBILITE_ACTIONS.vehicle.save({
+      'ma-vehicle-name': 'Test',
+      'ma-vehicle-owner': 'Papa',
+      'ma-vehicle-color': 'Blanche',
+      'ma-vehicle-fuel': 'Essence',
+      'ma-vehicle-plate': '',
+      'ma-vehicle-year': '',
+      'ma-vehicle-mileage': '',
+      'ma-vehicle-tank': ''
+    }, 0);
+    const savedWithoutPhoto = state.mobilite.vehicles[0].photo;
+    return {
+      cardPhoto: card.includes('mobilite-vehicle-photo'),
+      cardNeutral: card.includes('Kilométrage non renseigné') && !card.includes('0 km'),
+      dashPhoto: dash.includes('family-vehicle-photo'),
+      dashNeutral: dash.includes('Kilométrage non renseigné') && !dash.includes('0 km'),
+      savedWithPhoto,
+      savedWithoutPhoto,
+    };
+  })()`);
+  assert(r.cardPhoto, 'La carte véhicule doit afficher la photo à gauche');
+  assert(r.cardNeutral, 'La carte véhicule doit afficher une mention neutre pour le kilométrage non renseigné');
+  assert(r.dashPhoto, 'Le tableau de bord doit afficher la photo du véhicule');
+  assert(r.dashNeutral, 'Le tableau de bord doit afficher une mention neutre pour le kilométrage non renseigné');
+  assertEqual(r.savedWithPhoto, 'data:image/jpeg;base64,AAAA', 'La photo du véhicule doit être enregistrée');
+  assertEqual(r.savedWithoutPhoto, 'data:image/jpeg;base64,AAAA', 'La photo existante doit être conservée si aucune nouvelle photo n’est fournie');
+}

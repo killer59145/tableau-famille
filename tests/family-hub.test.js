@@ -173,7 +173,8 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       budgetAction: html.includes('data-family-jump="budget"'),
       mobiliteAction: html.includes('data-family-open-mobilite="accueil"'),
       plainRows: !html.includes('data-family-edit="bills"'),
-      budgetSync: html.includes('Budget synchronisé'),
+      budgetSync: !html.includes('Budget synchronisé'),
+      noIsolatedEdit: !html.includes('aria-label="Ouvrir l’entretien véhicules"'),
       removedLabels: !html.includes('Liaison Budget active') && !html.includes('Sauvegardé sur cette tablette'),
       singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
       singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
@@ -198,7 +199,8 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.budgetAction, 'Le bouton Budget doit ouvrir la section Budget');
   assert(result.mobiliteAction, 'Le bouton Mobilité doit ouvrir l’écran Mobilité');
   assert(result.plainRows, 'Les lignes du tableau de bord doivent rester simples, sans bouton Ouvrir répété');
-  assert(result.budgetSync, 'La synchronisation Budget doit rester visible dans le carnet commun');
+  assert(result.budgetSync, 'La mention de synchronisation Budget ne doit plus être affichée comme texte dans le tableau de bord');
+  assert(result.noIsolatedEdit, 'Le carnet commun ne doit pas afficher de petite icône d’édition isolée');
   assert(result.removedLabels, 'Les mentions Hors ligne et Liaison Budget active doivent être supprimées');
   assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
   assert(result.singleMobiliteLink, 'Le tableau de bord ne doit pas dupliquer le lien Mobilité');
