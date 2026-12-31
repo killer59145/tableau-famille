@@ -814,7 +814,7 @@
         const photoSrc = normalizeFamilyPhoto(vehicle.photo);
         const photo = photoSrc ? `<img class="family-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="family-vehicle-photo family-vehicle-photo-empty">🚗</span>';
         const detail = [vehicle.owner, mileageLabel, status].filter(Boolean).join(' · ');
-        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line">${photo}<div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
+        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line"><button type="button" class="family-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photo}</button><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
       }).join('');
       const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
       const quick = [
@@ -10275,7 +10275,7 @@
     function mobiliteVehicleCard(vehicle, index, full) {
       const color = /vert/i.test(String(vehicle.color || '')) ? '#68ae7d' : /blanc/i.test(String(vehicle.color || '')) ? '#f1f5f9' : '#94a3b8';
       const photoSrc = normalizeFamilyPhoto(vehicle.photo);
-      const visual = photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : `<span class="mobilite-vehicle-color" style="background:${color}"></span>`;
+      const visual = `<button type="button" class="mobilite-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : `<span class="mobilite-vehicle-photo-placeholder" style="border-color:${color}">🚗</span>`}</button>`;
       const mileage = mobiliteNumber(vehicle.mileage);
       const details = [
         vehicle.owner,
@@ -10286,7 +10286,7 @@
         full ? (mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné') : '',
         full && vehicle.tank ? `Réservoir ${mobiliteNumber(vehicle.tank)}` : '',
       ].filter(Boolean).map(escapeHtml).join(' • ');
-      return `<div class="mobilite-vehicle-card"><div class="mobilite-vehicle-head">${visual}<div class="mobilite-vehicle-meta"><div class="pet-row-main"><span>${escapeHtml(vehicle.name || 'Véhicule')}</span>${mobiliteRowActions('vehicles', index, 'vehicle', full)}</div><div class="pet-row-sub">${details || 'Informations à compléter'}</div></div><span class="pet-badge pet-badge-green">🚗</span></div>${full ? `<div class="pet-row-sub">Fiche véhicule · ${escapeHtml(vehicle.fuel || 'Énergie non renseignée')}</div>` : ''}</div>`;
+      return `<div class="mobilite-vehicle-card"><div class="mobilite-vehicle-head">${visual}<div class="mobilite-vehicle-meta"><div class="pet-row-main"><span>${escapeHtml(vehicle.name || 'Véhicule')}</span>${mobiliteRowActions('vehicles', index, 'vehicle', full)}</div><div class="pet-row-sub">${details || 'Informations à compléter'}</div></div></div>${full ? `<div class="pet-row-sub">Fiche véhicule · ${escapeHtml(vehicle.fuel || 'Énergie non renseignée')}</div>` : ''}</div>`;
     }
     function mobiliteDeadlineBadge(deadline) {
       const vehicle = mobiliteVehicle(deadline.vehicleId);
@@ -10773,6 +10773,32 @@
       mobiliteAfterChange('Enregistré ✓ · Budget à jour');
     });
     document.addEventListener('click', (event) => {
+      const photoButton = event.target.closest('[data-mobilite-photo]');
+      if (photoButton) {
+        const vehicle = mobiliteVehicle(photoButton.dataset.mobilitePhoto);
+        if (!vehicle) return;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const photo = String(reader.result || '');
+            if (!normalizeFamilyPhoto(photo)) { showToast('Photo invalide'); return; }
+            pushUndoSnapshot();
+            vehicle.photo = photo;
+            saveState();
+            renderMobilitePage();
+            if (state.activeTab === 'family') renderFamilyHub();
+            showToast('Photo mise à jour ✓');
+          };
+          reader.readAsDataURL(file);
+        };
+        input.click();
+        return;
+      }
       const budgetLink = event.target.closest('[data-mobilite-budget]');
       if (budgetLink) {
         if (state.appMode === 'essentiel') { showToast('Le Budget est disponible en mode Complet'); return; }
