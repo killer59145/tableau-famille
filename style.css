@@ -4405,3 +4405,4 @@ html[data-theme="light"] .family-urgences-bar { background: #FEF2F2; border-colo
 @media (max-width: 899px) {
   .family-foyer-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.family-birthday-buy { display: block; width: fit-content; margin-top: 10px; min-height: 32px; padding: 0 12px; }
