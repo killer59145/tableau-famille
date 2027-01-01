@@ -4099,3 +4099,5 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
 .mobilite-dashboard-column .pet-subcard .pet-info-list { flex: 1; min-height: 0; overflow-y: auto; }
 .mobilite-dashboard-column > .pet-action-btn { margin-top: auto; }
 .mobilite-dashboard-vehicles { flex: 1; min-height: 0; overflow-y: auto; }
+
+.mobilite-dashboard-column .pet-subcard.mobilite-documents-subcard { flex: 0 0 auto; padding: 6px; }
