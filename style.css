@@ -4519,3 +4519,34 @@ html[data-theme="light"] .family-modal .family-field-label { color: #475569; }
 #mission-completion-confirm, #profile-universe-tasks { background: #F59E0B; color: #1C1917; }
 #mission-completion-confirm:hover, #profile-universe-tasks:hover { background: #FBBF24; }
 #dish-modal .family-field-label, #stock-modal .family-field-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+
+/* ===== Modales : contraste des compartiments et champs slate (reference) ===== */
+.family-modal-section {
+  background: linear-gradient(145deg, rgba(38,52,69,.55), rgba(30,41,59,.35));
+  border: 1px solid rgba(148,163,184,.22);
+}
+html[data-theme="light"] .family-modal-section { background: #F1F5F9; border-color: rgba(15,23,42,.10); }
+#family-entry-modal .family-input,
+#mobilite-action-modal .pet-input,
+#pet-action-modal .pet-input,
+#dish-modal input:not([type="file"]):not([type="checkbox"]),
+#dish-modal textarea,
+#dish-modal select,
+#stock-modal input:not([type="file"]):not([type="checkbox"]),
+#stock-modal select,
+#stock-edit input:not([type="file"]):not([type="checkbox"]),
+#stock-edit select,
+#stock-edit textarea {
+  background-color: #263445;
+  border-color: rgba(148,163,184,.25);
+  color: #F1F5F9;
+}
+#family-entry-modal .family-input::placeholder,
+#mobilite-action-modal .pet-input::placeholder,
+#pet-action-modal .pet-input::placeholder { color: #64748B; }
+/* Footer modales : Annuler / Enregistrer cote a cote equilibres */
+#mobilite-action-modal .flex.gap-2.pt-2,
+#pet-action-modal .flex.gap-2.pt-2 { display: flex; gap: 10px; }
+#mobilite-action-modal .flex.gap-2.pt-2 > button,
+#pet-action-modal .flex.gap-2.pt-2 > button { flex: 1; min-height: 48px; }
+#mobilite-action-cancel, #pet-action-cancel { background: rgba(148,163,184,.16); color: #F1F5F9; }
