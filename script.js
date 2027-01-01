@@ -830,36 +830,41 @@
     }
     const FAMILY_MAISON_FILTERS = {
       maintenance: [['all', 'Tous'], ['Appareils', 'Appareils'], ['Garanties', 'Garanties'], ['Réparations', 'Réparations'], ['Planning', 'Planning']],
-      bills: [['all', 'Tous'], ['Énergies', 'Énergies'], ['Internet / Box', 'Internet / Box'], ['Assurance Habitation', 'Assurance Habitation'], ['Factures & Pièces Jointes', 'Factures & Pièces Jointes']],
+      bills: [['all', 'Tous'], ['Énergies', 'Énergies'], ['Internet / Box', 'Internet / Box'], ['Assurance Habitation', 'Assurance Habitation'], ['Factures & Pièces Jointes', 'Factures & Pièces Jointes', '📎']],
     };
     const familyMaisonFilters = { maintenance: 'all', bills: 'all' };
+    function familyMaisonEmpty(moduleKey, title, text) {
+      const icon = moduleKey === 'maintenance' ? '🛠️' : '🧾';
+      return `<div class="family-maison-empty"><span class="family-maison-empty-icon" aria-hidden="true">${icon}</span><p class="family-maison-empty-title">${escapeHtml(title)}</p><p class="family-maison-empty-text">${escapeHtml(text)}</p></div>`;
+    }
     function familyMaisonCard(moduleKey) {
       const config = FAMILY_HUB_MODULES[moduleKey];
       const entries = familyHubList(moduleKey);
       const activeFilter = familyMaisonFilters[moduleKey];
       const filtered = activeFilter === 'all' ? entries : entries.filter((entry) => entry.category === activeFilter);
-      const filters = FAMILY_MAISON_FILTERS[moduleKey].map(([value, label]) => `<button type="button" data-family-maison-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${escapeHtml(label)}</button>`).join('');
-      let statusBadge = '', syncBadge = '', emptyText = '', footer = '';
+      const filters = FAMILY_MAISON_FILTERS[moduleKey].map(([value, label, icon]) => `<button type="button" data-family-maison-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${icon ? `${icon} ` : ''}${escapeHtml(label)}</button>`).join('');
+      let statusBadge = '', syncBadge = '', emptyTitle = '', emptyText = '', footer = '';
       if (moduleKey === 'maintenance') {
         const upcoming = entries.filter((entry) => entry.nextService).length;
         statusBadge = `<span class="family-card-badge">${upcoming} à prévoir</span>`;
-        syncBadge = '<span class="family-sync-badge">Synchro Agenda ✓</span>';
-        emptyText = 'Aucun équipement pour le moment. Les interventions et rappels programmés dans le planning sont synchronisés avec l’Agenda général — le suivi précis de chaque équipement reste ici.';
-        footer = `<div class="family-card-sync-bar">🗓️ Rappels &amp; Planning : ${upcoming} révision${upcoming > 1 ? 's' : ''} programmée · Synchronisé avec l’Agenda général ✓</div>`;
+        syncBadge = '<span class="family-sync-badge">📅 Synchro Agenda ✓</span>';
+        emptyTitle = 'Aucun équipement ou entretien en cours';
+        emptyText = 'Ajoutez vos appareils (chaudière, électroménager), garanties et réparations. Les interventions et rappels programmés dans le Planning sont automatiquement synchronisés avec l’Agenda général.';
+        footer = `<div class="family-card-sync-bar">📅 Rappels &amp; Planning : ${upcoming} révision${upcoming > 1 ? 's' : ''} programmée · Synchronisé avec l’Agenda général ✓</div>`;
       } else {
         const unpaid = entries.filter((entry) => !entry.paid).length;
         const docs = entries.filter((entry) => entry.document).length;
         statusBadge = `<span class="family-card-badge">${unpaid} à payer</span>`;
-        syncBadge = '<span class="family-sync-badge">Synchro Budget ✓</span>';
-        emptyText = 'Aucune facture pour le moment. La trace et les documents (PDF, scans) sont conservés ici ; les paiements et montants sont synchronisés avec l’onglet Budget, sans doublon.';
-        footer = `<div class="family-card-sync-bar">🗄 Coffre-fort &amp; Justificatifs : ${docs} document${docs > 1 ? 's' : ''} · Archives &amp; traces synchronisées avec Budget ✓</div>`;
+        syncBadge = '<span class="family-sync-badge">🗂️ Synchro Budget ✓</span>';
+        emptyTitle = 'Aucun contrat ou facture enregistré';
+        emptyText = 'Enregistrez vos abonnements, contrats et factures domestiques avec leurs documents (PDF, scans). Tous les paiements et montants sont automatiquement synchronisés avec l’onglet Budget.';
+        footer = `<div class="family-card-sync-bar">📁 Coffre-fort &amp; Justificatifs : ${docs} document${docs > 1 ? 's' : ''} · Archives &amp; traces synchronisées avec Budget ✓</div>`;
       }
-      const list = filtered.length ? filtered.map((entry) => familyEntryHtml(moduleKey, entry)).join('') : `<p class="family-empty">${escapeHtml(activeFilter === 'all' ? emptyText : 'Aucun élément dans cette catégorie.')}</p>`;
+      const list = filtered.length ? filtered.map((entry) => familyEntryHtml(moduleKey, entry)).join('') : familyMaisonEmpty(moduleKey, activeFilter === 'all' ? emptyTitle : 'Aucun élément dans cette catégorie', activeFilter === 'all' ? emptyText : 'Changez de filtre pour voir les autres entrées.');
       return `<section class="panel-card family-card family-maison-card">
         <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><div class="family-card-head-badges">${statusBadge}${syncBadge}</div><button type="button" class="family-small-button family-maison-add" data-family-add="${moduleKey}">+ Ajouter</button></div>
-        <p class="family-description">${escapeHtml(config.description)}</p>
         <div class="family-maison-filters" role="group" aria-label="Filtrer les entrées">${filters}</div>
-        <div class="family-list">${list}</div>
+        <div class="family-list family-maison-list">${list}</div>
         ${footer}
       </section>`;
     }

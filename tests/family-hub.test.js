@@ -324,8 +324,8 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     renderFamilyHub();
     const all = root.innerHTML;
     return {
-      maintenanceEmpty: all.includes('synchronisés avec l’Agenda général'),
-      billsEmpty: all.includes('paiements et montants sont synchronisés avec l’onglet Budget'),
+      maintenanceEmpty: all.includes('Aucun équipement ou entretien en cours') && all.includes('synchronisés avec l’Agenda général'),
+      billsEmpty: all.includes('Aucun contrat ou facture enregistré') && all.includes('synchronisés avec l’onglet Budget'),
       zeroBadges: all.includes('0 à prévoir') && all.includes('0 à payer'),
       zeroFooter: all.includes('0 révision programmée') && all.includes('0 document'),
     };
