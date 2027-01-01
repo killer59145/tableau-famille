@@ -4113,13 +4113,13 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
 .documents-filterbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .documents-category-filters { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .documents-filter-chip {
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: 32px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba(148,163,184,.25);
   background: #263445;
   color: #cbd5e1;
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
 }
 .documents-filter-chip.active {
@@ -4127,32 +4127,23 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
   border-color: rgba(251,191,36,.55);
   color: #fde68a;
 }
-.documents-summary { color: #94a3b8; font-size: 12px; white-space: nowrap; }
+.documents-summary { color: #94a3b8; font-size: 11px; white-space: nowrap; }
 .documents-vehicle-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .documents-vehicle-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .documents-vehicle-btn {
-  min-height: 40px;
-  padding: 6px 12px;
-  border-radius: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
   border: 1px solid rgba(148,163,184,.25);
   background: #263445;
   color: #cbd5e1;
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
 }
 .documents-vehicle-btn.active {
   background: rgba(251,191,36,.18);
   border-color: rgba(251,191,36,.55);
   color: #fde68a;
-}
-.documents-vehicle-select {
-  min-height: 40px;
-  background: #263445;
-  color: #e2e8f0;
-  border: 1px solid rgba(148,163,184,.25);
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 13px;
 }
 .documents-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .document-row {
@@ -4226,3 +4217,5 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
   padding: 8px 12px;
   text-align: center;
 }
+
+#btn-mobilite-undo:disabled { opacity: .4; cursor: default; }

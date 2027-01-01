@@ -1562,8 +1562,6 @@
     function syncUndoButton() {
       const dis = undoStack.length === 0;
       ['btn-undo-global', 'btn-undo-kid', 'btn-pet-undo', 'btn-mobilite-undo'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
-      const mobiliteUndo = document.getElementById('btn-mobilite-undo');
-      if (mobiliteUndo) mobiliteUndo.classList.toggle('hidden', dis);
     }
     function performUndo() {
       if (!undoStack.length) return;
@@ -10665,9 +10663,9 @@
       ];
       const categoryButtons = categories.map(([key, label]) => {
         const count = documents.filter(({ value }) => key === 'all' || mobiliteDocumentCategoryGroup(value.category) === key).length;
-        return `<button type="button" data-mobilite-doc-category="${key}" class="${mobiliteDocumentsCategoryFilter === key ? 'fin-active' : ''}" aria-pressed="${mobiliteDocumentsCategoryFilter === key}">${escapeHtml(label)} (${count})</button>`;
+        return `<button type="button" data-mobilite-doc-category="${key}" class="documents-filter-chip ${mobiliteDocumentsCategoryFilter === key ? 'active' : ''}" aria-pressed="${mobiliteDocumentsCategoryFilter === key}">${escapeHtml(label)} (${count})</button>`;
       }).join('');
-      const vehicleButtons = [['all', 'Tous'], ...data.vehicles.map((vehicle) => [String(vehicle.id || ''), vehicle.name || 'Véhicule'])].map(([value, label]) => `<button type="button" data-mobilite-doc-vehicle="${escapeHtml(value)}" class="${mobiliteDocumentsVehicleFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteDocumentsVehicleFilter === value}">${escapeHtml(label)}</button>`).join('');
+      const vehicleButtons = [['all', 'Tous'], ...data.vehicles.map((vehicle) => [String(vehicle.id || ''), vehicle.name || 'Véhicule'])].map(([value, label]) => `<button type="button" data-mobilite-doc-vehicle="${escapeHtml(value)}" class="documents-vehicle-btn ${mobiliteDocumentsVehicleFilter === value ? 'active' : ''}" aria-pressed="${mobiliteDocumentsVehicleFilter === value}">${escapeHtml(label)}</button>`).join('');
       const filtered = documents.filter(({ value }) => {
         const categoryOk = mobiliteDocumentsCategoryFilter === 'all' || mobiliteDocumentCategoryGroup(value.category) === mobiliteDocumentsCategoryFilter;
         const vehicleOk = mobiliteDocumentsVehicleFilter === 'all' || String(value.vehicleId || '') === mobiliteDocumentsVehicleFilter;
@@ -10703,11 +10701,6 @@
             <div class="documents-summary">${filtered.length} Document(s) enregistré(s) · Espace : ${totalSizeMo.toFixed(1)} Mo / 100 Mo</div>
           </div>
           <div class="documents-vehicle-filters">
-            <span>Filtre véhicule :</span>
-            <select class="pet-select" data-mobilite-doc-vehicle-select>
-              <option value="all">Tous</option>
-              ${data.vehicles.map((vehicle) => `<option value="${escapeHtml(String(vehicle.id || ''))}" ${mobiliteDocumentsVehicleFilter === String(vehicle.id || '') ? 'selected' : ''}>${escapeHtml(vehicle.name || 'Véhicule')}</option>`).join('')}
-            </select>
             <div class="documents-vehicle-buttons">${vehicleButtons}</div>
           </div>
           <div class="documents-list">${rows || empty}</div>
@@ -11257,10 +11250,6 @@
       if (docRefresh) { mobiliteRenderDetail(); showToast('Liste des documents actualisée'); return; }
       const doc = event.target.closest('[data-mobilite-doc-open]');
       if (doc) mobiliteOpenDocument(doc.dataset.mobiliteDocOpen);
-    });
-    document.addEventListener('change', (event) => {
-      const docVehSelect = event.target.closest('select[data-mobilite-doc-vehicle-select]');
-      if (docVehSelect) { mobiliteDocumentsVehicleFilter = docVehSelect.value; mobiliteRenderDetail(); }
     });
 
     // ---------- Météo du jour (Open-Meteo, Lille) ----------
