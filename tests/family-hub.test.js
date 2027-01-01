@@ -187,7 +187,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assertEqual(result.bills, 2, 'Seules les factures non payées doivent compter');
   assertEqual(result.health, 1, 'Seuls les rendez-vous à venir doivent compter');
   assertEqual(result.maintenance, 1, 'Seuls les prochains entretiens doivent compter');
-  assertEqual(result.birthdays, 1, 'Seuls les anniversaires des 30 prochains jours doivent compter');
+  assertEqual(result.birthdays, 2, 'Tous les prochains anniversaires doivent compter, sans limite de 30 jours');
   assertEqual(result.contacts, 2, 'Le nombre de contacts doit alimenter le tableau de bord');
   assertEqual(result.total, 50, 'Le total des factures à payer doit être exact');
   assert(result.overdue, 'Une échéance dépassée doit être visible');

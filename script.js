@@ -725,7 +725,7 @@
         .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
       const maintenance = familyHubList('maintenance').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.nextService || '') && entry.nextService >= today).sort(byDate('nextService'));
       const birthdays = familyHubList('birthdays').map((entry) => ({ entry, next: familyNextBirthday(entry.date, today) }))
-        .filter((item) => item.next && diffDaysISO(item.next, today) <= 30)
+        .filter((item) => item.next)
         .sort((a, b) => a.next.localeCompare(b.next));
       return { today, bills, health, maintenance, birthdays, contacts: familyHubList('contacts').length };
     }
@@ -834,14 +834,14 @@
         ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} € à jour`)}
         ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
         ${kpi('💶', 'Budget du mois', fmtEUR(monthTotal), 'Solde global · voir Budget')}
-        ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
+        ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), 'prochains à venir')}
         ${kpi('📇', 'Contacts utiles', String(stats.contacts), 'numéros enregistrés')}
       </div>
       <div class="panel-card family-quick"><div class="pd-head family-quick-head"><h3>Actions rapides</h3><div class="family-quick-actions">${quick}</div></div></div>
       <div class="family-dash-grid">
         ${familyDashboardCard(`🧾 Factures & Budget · ${billsStatus}`, 'budget', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', 'Ouvrir Budget →')}
         ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health', 'Ouvrir →', '<button type="button" data-family-add="health">＋ Ajouter à l’agenda</button>')}
-        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays', 'Ouvrir →', '<button type="button" data-family-add="birthdays">＋ Ajouter</button>')}
+        ${familyDashboardCard(`🎂 Prochains anniversaires`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire renseigné.'), 'family-birthdays', 'Ouvrir →', '<button type="button" data-family-add="birthdays">＋ Ajouter</button>')}
         ${familySharedMaintenanceCard()}
         ${familyDashboardCard(`🚗 Mobilité · ${vehicles.length} véhicules`, 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →')}
         ${familyDashboardCard('📇 Contacts & Urgences', 'famille', contactsBody, 'family-contacts-card', 'Ouvrir →', '<button type="button" data-family-hub-tab="famille">Voir tous les contacts →</button>')}
@@ -976,7 +976,7 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [], profileBreed: '', profileSex: '', profileBirthDate: '', profileWeightTarget: '', profileSigns: '', clinicName: '', clinicPractitioner: '', clinicPhone: '', clinicEmergency: '', clinicAddress: '', insurance: { provider: '', contract: '', coverage: '', active: true }, notifications: { meals: true, walks: true, care: true, stock: true, sms: false }, units: 'metric', language: 'fr' },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [], profileBreed: '', profileSex: '', profileBirthDate: '', profileWeightTarget: '', profileSigns: '', clinicName: '', clinicPractitioner: '', clinicPhone: '', clinicEmergency: '', clinicAddress: '', emergencyClinicName: '', emergencyPhone: '', insurance: { provider: '', contract: '', coverage: '', active: true }, notifications: { meals: true, walks: true, care: true, stock: true, sms: false }, units: 'metric', language: 'fr' },
       mobilite: {
         vehicles: [
           { id: 'veh-mg-luxury', name: 'MG ZS Hybrid+ Luxury', owner: 'Papa', color: 'Blanche', fuel: 'Hybrid+', plate: '', year: '', mileage: '', tank: '', photo: '' },
@@ -3731,15 +3731,25 @@
       const momentLabels = { matin: 'Matin', jour: 'Journée', soir: 'Soir' };
 
       const ordered = filtered.slice().sort((a, b) => {
-        const lA = isTaskOverdue(a, isoToday) ? 0 : 1;
-        const lB = isTaskOverdue(b, isoToday) ? 0 : 1;
-        if (lA !== lB) return lA - lB;
         const mA = momentOrder[normalizeMoment(a.moment)] ?? 1;
         const mB = momentOrder[normalizeMoment(b.moment)] ?? 1;
-        return mA - mB;
+        if (mA !== mB) return mA - mB;
+        const lA = isTaskOverdue(a, isoToday) ? 0 : 1;
+        const lB = isTaskOverdue(b, isoToday) ? 0 : 1;
+        return lA - lB;
       });
 
+      let lastMoment = null;
       ordered.forEach((t) => {
+        const mom = normalizeMoment(t.moment);
+        if (mom !== lastMoment) {
+          lastMoment = mom;
+          const secHeader = document.createElement('div');
+          secHeader.className = 'pt-2 pb-1 px-1.5 text-[13px] font-extrabold uppercase tracking-wider text-amber-300/90';
+          secHeader.textContent = momentLabels[mom] || 'Journée';
+          list.appendChild(secHeader);
+        }
+
         const overdue = isTaskOverdue(t, isoToday);
         const effOwner = getEffectiveTaskOwner(t, isoToday);
         const doneToday = isTaskDoneForHome(t, isoToday);
@@ -3816,10 +3826,16 @@
       const missionPlayBtn = document.getElementById('mission-play');
       if (missionPlayBtn) missionPlayBtn.textContent = missionRunning ? '⏸' : '▶';
       document.getElementById('ss-mission').textContent = m.title;
+      const missionDoneToday = isCurrentMissionDoneToday();
+      const missionTitleEl = document.getElementById('mission-title');
+      if (missionTitleEl) missionTitleEl.classList.toggle('mission-done', missionDoneToday);
+      ['mission-clock', 'mission-play', 'mission-check'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', missionDoneToday);
+      });
       const missionNextBtn = document.getElementById('mission-next');
       if (missionNextBtn) {
-        const doneToday = isCurrentMissionDoneToday();
-        missionNextBtn.classList.toggle('hidden', !doneToday);
+        missionNextBtn.classList.toggle('hidden', !missionDoneToday);
         missionNextBtn.textContent = '🎲 Nouvelle mission';
       }
 
@@ -8533,7 +8549,7 @@
       const minX = Math.min(0, S - dw), minY = Math.min(0, S - dh);
       const offX = minX + ((px + 100) / 200) * (0 - minX);
       const offY = minY + ((py + 100) / 200) * (0 - minY);
-      return { S, scale, dw, dh, offX, offY };
+      return { S, scale, dw, dh, offX, offY, minX, minY };
     }
     function updateCrop() {
       const img = document.getElementById('crop-image');
@@ -8562,6 +8578,28 @@
       cb(dataUrl);
     }
     ['crop-zoom', 'crop-x', 'crop-y'].forEach((id) => document.getElementById(id)?.addEventListener('input', updateCrop));
+    let cropDrag = null;
+    const cropFrameEl = document.getElementById('crop-frame');
+    if (cropFrameEl) {
+      cropFrameEl.addEventListener('pointerdown', (e) => {
+        cropDrag = { x: e.clientX, y: e.clientY };
+        try { cropFrameEl.setPointerCapture(e.pointerId); } catch {}
+      });
+      cropFrameEl.addEventListener('pointermove', (e) => {
+        if (!cropDrag) return;
+        const dx = e.clientX - cropDrag.x, dy = e.clientY - cropDrag.y;
+        cropDrag.x = e.clientX; cropDrag.y = e.clientY;
+        const g = cropGeometry();
+        const xSlider = document.getElementById('crop-x');
+        const ySlider = document.getElementById('crop-y');
+        if (xSlider && g.minX < 0 && dx) xSlider.value = String(Math.max(-100, Math.min(100, 100 - 200 * (g.offX + dx) / g.minX)));
+        if (ySlider && g.minY < 0 && dy) ySlider.value = String(Math.max(-100, Math.min(100, 100 - 200 * (g.offY + dy) / g.minY)));
+        updateCrop();
+      });
+      const endCropDrag = () => { cropDrag = null; };
+      cropFrameEl.addEventListener('pointerup', endCropDrag);
+      cropFrameEl.addEventListener('pointercancel', endCropDrag);
+    }
     document.getElementById('crop-confirm')?.addEventListener('click', confirmCrop);
     document.getElementById('crop-cancel')?.addEventListener('click', closeCropModal);
     document.getElementById('crop-modal')?.addEventListener('click', (e) => { if (e.target.id === 'crop-modal') closeCropModal(); });
@@ -9224,17 +9262,19 @@
     }
     function petSettingsClinicHTML(d) {
       return [
-        ['🏥 Clinique', d.clinicName || 'Non renseignée'],
+        ['🏥 Clinique habituelle', d.clinicName || 'Non renseignée'],
         ['👩‍⚕ Praticien', d.clinicPractitioner || 'Non renseigné'],
         ['📞 Téléphone', d.clinicPhone || 'Non renseigné'],
-        ['🚑 Urgence 24h/24', d.clinicEmergency || 'Non renseigné'],
         ['📍 Adresse', d.clinicAddress || 'Non renseignée'],
+        ['🚑 Urgence 24h/24', d.clinicEmergency || 'Non renseigné'],
+        ['🌙 Véto de garde', d.emergencyClinicName || 'Non renseignée'],
+        ['📞 Tél. véto de garde', d.emergencyPhone || 'Non renseigné'],
       ].map(([label, value]) => `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${escapeHtml(value)}</span></div>`).join('');
     }
     function petSettingsClinicActionsHTML(d) {
-      const phone = d.clinicPhone || d.clinicEmergency || '';
+      const phone = d.emergencyPhone || d.clinicPhone || d.clinicEmergency || '';
       const call = phone
-        ? `<a class="pet-action-btn" href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}">Appeler la clinique</a>`
+        ? `<a class="pet-action-btn" href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}">Appeler ${d.emergencyPhone ? 'le véto de garde' : 'la clinique'}</a>`
         : '<button type="button" class="pet-action-btn" data-pet-action="clinique">Appeler la clinique</button>';
       const route = d.clinicAddress
         ? `<a class="pet-action-btn" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(d.clinicAddress)}" target="_blank" rel="noopener">Itinéraire</a>`
@@ -9267,8 +9307,8 @@
       if (title) title.textContent = petLabel();
       const urgencesBadge = document.getElementById('pet-urgences-badge');
       if (urgencesBadge) {
-        const clinicName = d.clinicName || 'Clinique Vétérinaire';
-        const phone = d.clinicEmergency || d.clinicPhone || '01 42 58 76 90';
+        const clinicName = d.emergencyClinicName || d.clinicName || 'Clinique Vétérinaire';
+        const phone = d.emergencyPhone || d.clinicEmergency || d.clinicPhone || '01 42 58 76 90';
         urgencesBadge.textContent = `🚑 Urgences : ${clinicName} - ${phone} ✎`;
       }
       document.querySelectorAll('#pet-page-modal .pet-name').forEach((el) => { el.textContent = petLabel(); });
@@ -9876,16 +9916,19 @@
       clinique: {
         title: '🏥 Clinique & vétérinaire référent',
         fields: [
-          { id: 'pa-clinic-name', label: 'Clinique', type: 'text' },
+          { id: 'pa-clinic-name', label: 'Clinique habituelle', type: 'text' },
           { id: 'pa-clinic-practitioner', label: 'Praticien', type: 'text' },
           { id: 'pa-clinic-phone', label: 'Téléphone', type: 'text' },
-          { id: 'pa-clinic-emergency', label: 'Urgence 24h/24', type: 'text' },
           { id: 'pa-clinic-address', label: 'Adresse', type: 'text' },
+          { id: 'pa-clinic-emergency', label: 'Urgence 24h/24 (téléphone)', type: 'text' },
+          { id: 'pa-emergency-clinic-name', label: '🌙 Véto de garde / urgence (nom)', type: 'text' },
+          { id: 'pa-emergency-phone', label: '🌙 Véto de garde / urgence (téléphone)', type: 'text' },
         ],
         open: () => ({
           'pa-clinic-name': state.dog?.clinicName || '', 'pa-clinic-practitioner': state.dog?.clinicPractitioner || '',
           'pa-clinic-phone': state.dog?.clinicPhone || '', 'pa-clinic-emergency': state.dog?.clinicEmergency || '',
           'pa-clinic-address': state.dog?.clinicAddress || '',
+          'pa-emergency-clinic-name': state.dog?.emergencyClinicName || '', 'pa-emergency-phone': state.dog?.emergencyPhone || '',
         }),
         save: (v) => {
           state.dog.clinicName = (v['pa-clinic-name'] || '').trim().slice(0, 100);
@@ -9893,6 +9936,8 @@
           state.dog.clinicPhone = (v['pa-clinic-phone'] || '').trim().slice(0, 40);
           state.dog.clinicEmergency = (v['pa-clinic-emergency'] || '').trim().slice(0, 40);
           state.dog.clinicAddress = (v['pa-clinic-address'] || '').trim().slice(0, 160);
+          state.dog.emergencyClinicName = (v['pa-emergency-clinic-name'] || '').trim().slice(0, 100);
+          state.dog.emergencyPhone = (v['pa-emergency-phone'] || '').trim().slice(0, 40);
         },
       },
       assurance: {

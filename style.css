@@ -4255,3 +4255,10 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
   font-variant-numeric: tabular-nums;
 }
 .pet-chrono-indicator:hover { background: rgba(20,184,166,.28); }
+
+#mission-title.mission-done { text-decoration: line-through; opacity: .55; }
+
+/* Recadrage photo : le reset global bride img à max-width:100%, on le neutralise pour le zoom */
+#crop-image { max-width: none; cursor: grab; }
+#crop-image:active { cursor: grabbing; }
+#crop-frame { touch-action: none; }
