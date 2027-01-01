@@ -4406,3 +4406,13 @@ html[data-theme="light"] .family-urgences-bar { background: #FEF2F2; border-colo
   .family-foyer-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .family-birthday-buy { display: block; width: fit-content; margin-top: 10px; min-height: 32px; padding: 0 12px; }
+
+/* Tablette paysage : pas de scroll de page sur Maison & famille, scroll interne sans barre visible */
+@media (orientation: landscape) and (min-width: 900px) {
+  body.kiosk #tab-family { overflow: hidden; }
+  body.kiosk #tab-family .family-maison-grid,
+  body.kiosk #tab-family .family-dash-grid { min-height: 0; }
+  body.kiosk #tab-family .family-maison-card { min-height: 0; overflow: hidden; }
+  body.kiosk #tab-family .family-maison-list { overflow-y: auto; min-height: 0; scrollbar-width: none; -ms-overflow-style: none; }
+  body.kiosk #tab-family .family-maison-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
