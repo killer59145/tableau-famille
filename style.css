@@ -4416,3 +4416,5 @@ html[data-theme="light"] .family-urgences-bar { background: #FEF2F2; border-colo
   body.kiosk #tab-family .family-maison-list { overflow-y: auto; min-height: 0; scrollbar-width: none; -ms-overflow-style: none; }
   body.kiosk #tab-family .family-maison-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
+.family-project-hint { background: rgba(251,191,36,.08); border-color: rgba(251,191,36,.30); color: #FCD34D; margin-bottom: 6px; }
+html[data-theme="light"] .family-project-hint { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }

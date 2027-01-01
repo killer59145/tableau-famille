@@ -463,16 +463,19 @@
 
     const FAMILY_HUB_MODULES = {
       maintenance: {
-        icon: '🔧', title: 'Équipements & Entretien', description: 'Appareils, garanties, réparations et planning d’intervention.',
+        icon: '🔧', title: 'Équipements & Entretien', description: 'Appareils, garanties, révisions et projets de travaux.',
         fields: [
-          { key: 'name', label: 'Appareil ou élément', type: 'text', required: true, max: 100, placeholder: 'Ex. Chaudière' },
-          { key: 'category', label: 'Catégorie', type: 'select', options: ['Appareils', 'Garanties', 'Réparations', 'Planning'] },
+          { key: 'name', label: 'Appareil, entretien ou projet', type: 'text', required: true, max: 100, placeholder: 'Ex. Chaudière, toiture, pose de clim...' },
+          { key: 'category', label: 'Type d’entrée', type: 'select', options: ['Appareils', 'Garanties', 'Réparations', 'Planning', 'Projets'] },
+          { key: 'status', label: 'Statut (projets)', type: 'select', options: ['Idée', 'Devis en cours', 'À planifier', 'Terminé'], conditional: 'Projets' },
           { key: 'warranty', label: 'Garantie / date de fin', type: 'text', max: 100, placeholder: 'Ex. 12/2027' },
           { key: 'lastService', label: 'Dernier entretien', type: 'date' },
           { key: 'cost', label: 'Coût du dernier entretien (€)', type: 'number', min: '0', step: '0.01', max: 30, placeholder: 'Ex. 120' },
-          { key: 'nextService', label: 'Prochain entretien', type: 'date' },
-          { key: 'notes', label: 'Réparations et notes', type: 'textarea', max: 1200 },
+          { key: 'estimate', label: 'Devis / budget estimé (€)', type: 'number', min: '0', step: '0.01', max: 30, placeholder: 'Ex. 2500' },
+          { key: 'nextService', label: 'Prochain entretien / planning', type: 'date' },
+          { key: 'notes', label: 'Réparations, étapes et notes', type: 'textarea', max: 1200 },
           { key: 'photo', label: 'Photo', type: 'file' },
+          { key: 'document', label: 'Pièce jointe (devis, PDF ou scan)', type: 'file' },
         ],
       },
       bills: {
@@ -700,7 +703,7 @@
       const label = `<label class="family-field-label" for="${id}">${escapeHtml(field.label)}${field.required ? ' *' : ''}</label>`;
       if (field.type === 'checkbox') return `<label class="family-check" for="${id}"><input id="${id}" data-family-field="${field.key}" type="checkbox" ${value ? 'checked' : ''} /><span>${escapeHtml(field.label)}</span></label>`;
       if (field.type === 'textarea') return `<div class="family-field">${label}<textarea id="${id}" data-family-field="${field.key}" class="family-input family-textarea" maxlength="${field.max || 3000}" ${required}>${escapeHtml(value)}</textarea></div>`;
-      if (field.type === 'select') return `<div class="family-field">${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
+      if (field.type === 'select') return `<div class="family-field"${field.conditional ? ` data-conditional-field="${escapeHtml(field.conditional)}"` : ''}>${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
       if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="${field.key === 'document' ? 'image/*,.pdf' : 'image/*'}" class="family-input" /></div>`;
       const min = field.min !== undefined ? `min="${escapeHtml(field.min)}"` : '';
       const step = field.step !== undefined ? `step="${escapeHtml(field.step)}"` : '';
@@ -829,7 +832,7 @@
       </div>`;
     }
     const FAMILY_MAISON_FILTERS = {
-      maintenance: [['all', 'Tous'], ['Appareils', 'Appareils'], ['Garanties', 'Garanties'], ['Réparations', 'Réparations'], ['Planning', 'Planning']],
+      maintenance: [['all', 'Tous'], ['Appareils', 'Appareils'], ['Garanties', 'Garanties'], ['Réparations', 'Réparations'], ['Planning', 'Planning', '📅'], ['Projets', 'Projets', '🏗️']],
       bills: [['all', 'Tous'], ['Énergies', 'Énergies'], ['Internet / Box', 'Internet / Box'], ['Assurance Habitation', 'Assurance Habitation'], ['Factures & Pièces Jointes', 'Factures & Pièces Jointes', '📎']],
     };
     const familyMaisonFilters = { maintenance: 'all', bills: 'all' };
@@ -843,13 +846,14 @@
       const activeFilter = familyMaisonFilters[moduleKey];
       const filtered = activeFilter === 'all' ? entries : entries.filter((entry) => entry.category === activeFilter);
       const filters = FAMILY_MAISON_FILTERS[moduleKey].map(([value, label, icon]) => `<button type="button" data-family-maison-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${icon ? `${icon} ` : ''}${escapeHtml(label)}</button>`).join('');
-      let statusBadge = '', syncBadge = '', emptyTitle = '', emptyText = '', footer = '';
+      let statusBadge = '', syncBadge = '', emptyTitle = '', emptyText = '', footer = '', projectHint = '';
       if (moduleKey === 'maintenance') {
         const upcoming = entries.filter((entry) => entry.nextService).length;
         statusBadge = `<span class="family-card-badge">${upcoming} à prévoir</span>`;
         syncBadge = '<span class="family-sync-badge">📅 Synchro Agenda ✓</span>';
-        emptyTitle = 'Aucun équipement ou entretien en cours';
-        emptyText = 'Ajoutez vos appareils (chaudière, électroménager), garanties et réparations. Les interventions et rappels programmés dans le Planning sont automatiquement synchronisés avec l’Agenda général.';
+        emptyTitle = 'Aucun équipement, entretien ou projet en cours';
+        emptyText = 'Ajoutez vos appareils, garanties, révisions ou projets de travaux (toiture, cuisine, clim...). Devis, plannings et budgets synchronisés avec Agenda, Tâches et Budget.';
+        projectHint = '<div class="family-card-sync-bar family-project-hint">💡 Projets (toiture, cuisine, clim...) : Devis reliés à Budget, plannings à l’Agenda, étapes aux Tâches</div>';
         footer = `<div class="family-card-sync-bar">📅 Rappels &amp; Planning : ${upcoming} révision${upcoming > 1 ? 's' : ''} programmée · Synchronisé avec l’Agenda général ✓</div>`;
       } else {
         const unpaid = entries.filter((entry) => !entry.paid).length;
@@ -865,6 +869,7 @@
         <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><div class="family-card-head-badges">${statusBadge}${syncBadge}</div><button type="button" class="family-small-button family-maison-add" data-family-add="${moduleKey}">+ Ajouter</button></div>
         <div class="family-maison-filters" role="group" aria-label="Filtrer les entrées">${filters}</div>
         <div class="family-list family-maison-list">${list}</div>
+        ${projectHint}
         ${footer}
       </section>`;
     }
@@ -947,6 +952,25 @@
       box.innerHTML = `${familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : ''}${familyEditorDocument ? `<span class="family-doc-badge">📎 ${familyEditorDocument.startsWith('data:application/pdf') ? 'PDF joint' : 'Scan joint'}</span>` : ''}`;
       box.classList.toggle('hidden', !familyEditorPhoto && !familyEditorDocument);
     }
+    function syncFamilyEntryConditional() {
+      const form = document.getElementById('family-entry-fields');
+      if (!form) return;
+      const categorySelect = form.querySelector('[data-family-field="category"]');
+      const categoryValue = categorySelect ? categorySelect.value : '';
+      form.querySelectorAll('[data-conditional-field]').forEach((wrapper) => {
+        wrapper.classList.toggle('hidden', wrapper.dataset.conditionalField !== categoryValue);
+      });
+    }
+    function familyEntrySyncHint(moduleKey) {
+      const hints = {
+        maintenance: 'Devis / budget → onglet Budget · Date ou rappel → Agenda · Étapes à faire → Tâches. Aucun doublon : la trace reste ici.',
+        bills: 'Montants et paiements → onglet Budget. Trace contractuelle et justificatifs (PDF, scans) conservés ici.',
+      };
+      const hint = document.getElementById('family-entry-sync-hint');
+      if (!hint) return;
+      hint.textContent = hints[moduleKey] || '';
+      hint.classList.toggle('hidden', !hints[moduleKey]);
+    }
     function openFamilyEditor(moduleKey, id = '') {
       const config = FAMILY_HUB_MODULES[moduleKey];
       if (!config) return;
@@ -957,6 +981,8 @@
       document.getElementById('family-entry-title').textContent = `${entry ? 'Modifier' : 'Ajouter'} : ${config.title}`;
       document.getElementById('family-entry-submit').textContent = entry ? 'Enregistrer les modifications ✓' : 'Ajouter au carnet ✓';
       document.getElementById('family-entry-fields').innerHTML = config.fields.map((field) => familyFieldHtml(field, entry || {})).join('');
+      syncFamilyEntryConditional();
+      familyEntrySyncHint(moduleKey);
       familyEditorPhoto = entry?.photo || '';
       familyEditorDocument = entry?.document || '';
       updateFamilyPhotoPreview();
@@ -1026,6 +1052,9 @@
       }
     });
     document.getElementById('family-entry-close')?.addEventListener('click', closeFamilyEditor);
+    document.getElementById('family-entry-fields')?.addEventListener('change', (event) => {
+      if (event.target.dataset.familyField === 'category') syncFamilyEntryConditional();
+    });
     document.getElementById('family-entry-fields')?.addEventListener('change', (event) => {
       const input = event.target;
       const fieldKey = input.dataset.familyField;
