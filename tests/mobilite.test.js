@@ -151,14 +151,14 @@ const { createSandbox, runApp, assert, assertEqual } = require('./helpers');
     return {
       cardPhoto: card.includes('mobilite-vehicle-photo'),
       cardNeutral: card.includes('Kilométrage non renseigné') && !card.includes('0 km'),
-      dashSynthetic: dash.includes('Test') && dash.includes('Papa') && !dash.includes('family-vehicle-photo') && !dash.includes('Kilométrage'),
+      dashSynthetic: dash.includes('Test') && dash.includes('Papa') && dash.includes('family-vehicle-photo') && !dash.includes('Kilométrage'),
       savedWithPhoto,
       savedWithoutPhoto,
     };
   })()`);
   assert(r.cardPhoto, 'La carte véhicule doit afficher la photo à gauche');
   assert(r.cardNeutral, 'La carte véhicule doit afficher une mention neutre pour le kilométrage non renseigné');
-  assert(r.dashSynthetic, 'Le tableau de bord doit afficher un resume synthetique (nom + proprietaire) sans photo ni kilometrage');
+  assert(r.dashSynthetic, 'Le tableau de bord doit afficher la photo, le nom et le proprietaire du vehicule, sans kilometrage');
   assertEqual(r.savedWithPhoto, 'data:image/jpeg;base64,AAAA', 'La photo du véhicule doit être enregistrée');
   assertEqual(r.savedWithoutPhoto, 'data:image/jpeg;base64,AAAA', 'La photo existante doit être conservée si aucune nouvelle photo n’est fournie');
 }

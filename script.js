@@ -801,7 +801,9 @@
         const next = mobilityDeadlines.find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
         const status = next ? `${next.type || 'Échéance'}${next.date ? ` · ${mobiliteDateLabel(next.date)}` : ''}` : 'Statut OK';
         const detail = [vehicle.owner, status].filter(Boolean).join(' · ');
-        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line"><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
+        const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+        const photo = photoSrc ? `<img class="family-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="family-vehicle-photo family-vehicle-photo-empty">🚗</span>';
+        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line"><span class="family-vehicle-photo-button">${photo}</span><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
       }).join('');
       const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
       const mobilityBody = `<div class="family-dash-list">${vehicleRows || empty('Aucun véhicule enregistré.')}</div>`;
