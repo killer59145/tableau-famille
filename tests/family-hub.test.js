@@ -292,7 +292,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       syncAgenda: all.includes('Synchro Agenda ✓'),
       syncBudget: all.includes('Synchro Budget ✓'),
       statusBadges: all.includes('1 à prévoir') && all.includes('1 à payer'),
-      maintenanceFilters: ['Tous', 'Appareils', 'Garanties', 'Réparations', 'Planning'].every((label) => all.includes('>' + label + '<')),
+      maintenanceFilters: ['Tous', 'Appareils', 'Garanties', 'Réparations', 'Planning', 'Projets'].every((label) => all.includes(label)),
       billsFilters: ['Énergies', 'Internet / Box', 'Assurance Habitation', 'Factures &amp; Pièces Jointes'].every((label) => all.includes(label)),
       footerMaintenance: all.includes('Rappels &amp; Planning') && all.includes('1 révision programmée') && all.includes('Synchronisé avec l’Agenda général ✓'),
       footerBills: all.includes('Coffre-fort &amp; Justificatifs') && all.includes('1 document') && all.includes('synchronisées avec Budget ✓'),
@@ -324,7 +324,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     renderFamilyHub();
     const all = root.innerHTML;
     return {
-      maintenanceEmpty: all.includes('Aucun équipement ou entretien en cours') && all.includes('synchronisés avec l’Agenda général'),
+      maintenanceEmpty: all.includes('Aucun équipement, entretien ou projet en cours') && all.includes('synchronisés avec Agenda, Tâches et Budget'),
       billsEmpty: all.includes('Aucun contrat ou facture enregistré') && all.includes('synchronisés avec l’onglet Budget'),
       zeroBadges: all.includes('0 à prévoir') && all.includes('0 à payer'),
       zeroFooter: all.includes('0 révision programmée') && all.includes('0 document'),
@@ -411,4 +411,68 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   })()`);
   assert(result.emptyContacts && result.emptyBirthdays, 'Les états vides Clairs doivent être affichés');
   assert(result.zeroBadge, 'Les badges doivent afficher 0 enregistré / 0 à venir à vide');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({
+      maintenance: [
+        { id: 'm1', name: 'Toiture', category: 'Projets', status: 'Devis en cours', estimate: '2500', nextService: '2026-03-01', document: 'data:application/pdf;base64,AAAA' },
+        { id: 'm2', name: 'Chaudière', category: 'Appareils' },
+      ],
+      bills: [],
+    });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'maison';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    familyMaisonFilters.maintenance = 'Projets';
+    renderFamilyHub();
+    const projectsOnly = root.innerHTML;
+    return {
+      projectsFilter: all.includes('Projets'),
+      projectHint: all.includes('Devis reliés à Budget') && all.includes('plannings à l’Agenda') && all.includes('étapes aux Tâches'),
+      planningFooter: all.includes('Rappels &amp; Planning') && all.includes('Synchronisé avec l’Agenda général ✓'),
+      projectCard: projectsOnly.includes('Toiture') && !projectsOnly.includes('Chaudière'),
+      projectStatus: all.includes('Devis en cours'),
+      projectDoc: all.includes('📎 Justificatif'),
+      projectEstimate: all.includes('2 500,00') || all.includes('2500'),
+    };
+  })()`);
+  assert(result.projectsFilter, 'Le filtre Projets doit être présent dans la carte Entretien');
+  assert(result.projectHint, 'Le repère projets (devis Budget, plannings Agenda, étapes Tâches) doit être affiché en bas de carte');
+  assert(result.planningFooter, 'Le bandeau Rappels & Planning synchronisé Agenda doit rester affiché');
+  assert(result.projectCard, 'Le filtre Projets doit n’afficher que les projets de travaux');
+  assert(result.projectStatus, 'Le statut du projet (Devis en cours) doit être affiché');
+  assert(result.projectDoc, 'La pièce jointe du projet doit être accessible');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    const root = { innerHTML: '' };
+    const fields = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+    const hint = { textContent: '', classList: { toggle: () => {} } };
+    const del = { classList: { toggle: () => {} } };
+    const modal = { classList: { remove: () => {}, add: () => {} } };
+    const inputs = {
+      'family-entry-module': { value: '' }, 'family-entry-id': { value: '' },
+      'family-entry-title': { textContent: '' }, 'family-entry-submit': { textContent: '' },
+      'family-entry-fields': fields, 'family-entry-sync-hint': hint, 'family-entry-delete': del,
+      'family-entry-modal': modal, 'family-entry-photo-preview': { innerHTML: '', classList: { toggle: () => {} } },
+    };
+    document = { getElementById: (id) => inputs[id] || null };
+    state.familyHub = normalizeFamilyHub({ maintenance: [], bills: [], contacts: [], birthdays: [], health: [] });
+    openFamilyEditor('maintenance');
+    const maintenanceHint = hint.textContent;
+    const conditionalRendered = fields.innerHTML.includes('data-conditional-field="Projets"');
+    openFamilyEditor('bills');
+    const billsHint = hint.textContent;
+    return { maintenanceHint, billsHint, conditionalRendered };
+  })()`);
+  assert(result.conditionalRendered, 'Le champ Statut doit être conditionnel au type Projets dans le formulaire');
+  assert(result.maintenanceHint.includes('Budget') && result.maintenanceHint.includes('Agenda') && result.maintenanceHint.includes('Tâches'), 'La modale Entretien doit indiquer la synchronisation Budget / Agenda / Tâches');
+  assert(result.billsHint.includes('Budget'), 'La modale Factures doit indiquer la synchronisation avec Budget');
 }

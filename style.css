@@ -4300,7 +4300,8 @@ html[data-theme="light"] .family-card-badge { background: #FEF3C7; border-color:
   white-space: nowrap;
 }
 html[data-theme="light"] .family-sync-badge { background: #CCFBF1; border-color: #14B8A6; color: #0F766E; }
-.family-maison-filters { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding: 6px 0; scrollbar-width: thin; }
+.family-maison-filters { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0; scrollbar-width: none; -ms-overflow-style: none; }
+.family-maison-filters::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .family-maison-filters button {
   flex: none;
   min-height: 40px;
@@ -4416,3 +4417,148 @@ html[data-theme="light"] .family-urgences-bar { background: #FEF2F2; border-colo
   body.kiosk #tab-family .family-maison-list { overflow-y: auto; min-height: 0; scrollbar-width: none; -ms-overflow-style: none; }
   body.kiosk #tab-family .family-maison-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
+.family-project-hint { background: rgba(251,191,36,.08); border-color: rgba(251,191,36,.30); color: #FCD34D; margin-bottom: 6px; }
+html[data-theme="light"] .family-project-hint { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+
+/* ===== Refonte modales de fiches : compartiments, grille tablette ===== */
+.family-modal { max-height: 92dvh; overflow-y: auto; scrollbar-width: none; }
+.family-modal::-webkit-scrollbar { display: none; width: 0; }
+.family-modal-form { display: flex; flex-direction: column; gap: 12px; }
+.family-form-fields { display: flex; flex-direction: column; gap: 12px; }
+.family-modal-section {
+  border: 1px solid rgba(148,163,184,.18);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(148,163,184,.05);
+}
+.family-modal-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #FCD34D;
+  margin-bottom: 10px;
+}
+.family-modal-section-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.family-modal .family-field-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+.family-modal .family-input { min-height: 48px; }
+.family-modal .family-textarea { min-height: 72px; }
+.family-sync-hint {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(20,184,166,.08);
+  border: 1px solid rgba(20,184,166,.25);
+  color: #5EEAD4;
+  line-height: 1.5;
+}
+html[data-theme="light"] .family-sync-hint { background: #F0FDFA; border-color: #99F6E4; color: #0F766E; }
+html[data-theme="light"] .family-modal-section { background: #F8FAFC; border-color: rgba(15,23,42,.10); }
+html[data-theme="light"] .family-modal-section-title { color: #92400E; }
+html[data-theme="light"] .family-modal .family-field-label { color: #475569; }
+@media (min-width: 640px) {
+  .family-modal-section-grid { grid-template-columns: 1fr 1fr; }
+  .family-modal-section-grid .family-field-wide { grid-column: 1 / -1; }
+}
+.family-modal-footer { padding-top: 4px; border-top: 1px solid rgba(148,163,184,.15); padding-top: 12px; }
+
+.mr-auto { margin-right: auto; }
+
+/* ===== Unification de TOUTES les modales de formulaires ===== */
+#delete-task-modal .panel-card,
+#reassign-modal .panel-card,
+#mobilite-action-modal .panel-card,
+#pet-action-modal .panel-card,
+#pet-rdvs-modal .panel-card,
+#pet-list-modal .panel-card,
+#pet-weight-history-modal .panel-card,
+#parent-confirm-modal .panel-card,
+#bilan-modal .panel-card,
+#dish-modal .panel-card,
+#stock-edit .panel-card,
+#stock-modal .panel-card,
+#profile-universe-modal .panel-card,
+#mission-completion-modal .panel-card {
+  max-width: 42rem;
+  max-height: 92dvh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#delete-task-modal .panel-card::-webkit-scrollbar,
+#reassign-modal .panel-card::-webkit-scrollbar,
+#mobilite-action-modal .panel-card::-webkit-scrollbar,
+#pet-action-modal .panel-card::-webkit-scrollbar,
+#pet-rdvs-modal .panel-card::-webkit-scrollbar,
+#pet-list-modal .panel-card::-webkit-scrollbar,
+#pet-weight-history-modal .panel-card::-webkit-scrollbar,
+#parent-confirm-modal .panel-card::-webkit-scrollbar,
+#bilan-modal .panel-card::-webkit-scrollbar,
+#dish-modal .panel-card::-webkit-scrollbar,
+#stock-edit .panel-card::-webkit-scrollbar,
+#stock-modal .panel-card::-webkit-scrollbar,
+#profile-universe-modal .panel-card::-webkit-scrollbar,
+#mission-completion-modal .panel-card::-webkit-scrollbar { display: none; width: 0; }
+/* Champs tactiles et labels harmonises */
+.pet-input { min-height: 48px; }
+.pet-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+/* Grille 2 colonnes dans les bodies de formulaires dynamiques */
+#mobilite-action-body, #pet-action-body { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+@media (min-width: 640px) {
+  #mobilite-action-body, #pet-action-body { grid-template-columns: 1fr 1fr; }
+  #mobilite-action-body .pet-field:has(textarea),
+  #pet-action-body .pet-field:has(textarea),
+  #mobilite-action-body .pet-field:has(input[type="file"]),
+  #pet-action-body .pet-field:has(input[type="file"]) { grid-column: 1 / -1; }
+}
+/* Bouton Enregistrer en ambre sur les modales de formulaires */
+#mobilite-action-ok, #pet-action-ok, #family-entry-submit { background: #F59E0B; color: #1C1917; }
+#mobilite-action-ok:hover, #pet-action-ok:hover { background: #FBBF24; }
+#mobilite-action-body, #pet-action-body { display: flex; flex-direction: column; gap: 12px; }
+.family-modal-section-grid .pet-field:has(textarea),
+.family-modal-section-grid .pet-field:has(input[type="file"]) { grid-column: 1 / -1; }
+.action-modal-section .pet-field { min-width: 0; }
+#mission-completion-confirm, #profile-universe-tasks { background: #F59E0B; color: #1C1917; }
+#mission-completion-confirm:hover, #profile-universe-tasks:hover { background: #FBBF24; }
+#dish-modal .family-field-label, #stock-modal .family-field-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+
+/* ===== Modales : contraste des compartiments et champs slate (reference) ===== */
+.family-modal-section {
+  background: linear-gradient(145deg, rgba(38,52,69,.55), rgba(30,41,59,.35));
+  border: 1px solid rgba(148,163,184,.22);
+}
+html[data-theme="light"] .family-modal-section { background: #F1F5F9; border-color: rgba(15,23,42,.10); }
+#family-entry-modal .family-input,
+#mobilite-action-modal .pet-input,
+#pet-action-modal .pet-input,
+#dish-modal input:not([type="file"]):not([type="checkbox"]),
+#dish-modal textarea,
+#dish-modal select,
+#stock-modal input:not([type="file"]):not([type="checkbox"]),
+#stock-modal select,
+#stock-edit input:not([type="file"]):not([type="checkbox"]),
+#stock-edit select,
+#stock-edit textarea {
+  background-color: #263445;
+  border-color: rgba(148,163,184,.25);
+  color: #F1F5F9;
+}
+#family-entry-modal .family-input::placeholder,
+#mobilite-action-modal .pet-input::placeholder,
+#pet-action-modal .pet-input::placeholder { color: #64748B; }
+/* Footer modales : Annuler / Enregistrer cote a cote equilibres */
+#mobilite-action-modal .flex.gap-2.pt-2,
+#pet-action-modal .flex.gap-2.pt-2 { display: flex; gap: 10px; }
+#mobilite-action-modal .flex.gap-2.pt-2 > button,
+#pet-action-modal .flex.gap-2.pt-2 > button { flex: 1; min-height: 48px; }
+#mobilite-action-cancel, #pet-action-cancel { background: rgba(148,163,184,.16); color: #F1F5F9; }
+
+/* ===== Optimisation modales Pom-Pom : listes, boutons, champs ===== */
+.pet-modal-list { max-height: 50vh; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.pet-modal-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.pet-modal-primary { background: #F59E0B !important; color: #1C1917 !important; border: none !important; }
+.pet-modal-primary:hover { background: #FBBF24 !important; }
+.pet-list-add-section { margin-top: 4px; }
+#pet-list-new { background-color: #263445; border-color: rgba(148,163,184,.25); color: #F1F5F9; min-height: 48px; }
+#pet-list-new::placeholder { color: #64748B; }
+#pet-chrono-modal .panel-card { max-width: 26rem; }
+#pet-chrono-display { padding: 12px 0; }
+#pet-rdvs-modal .pet-action-btn, #pet-list-modal .pet-action-btn, #pet-weight-history-modal .pet-action-btn { min-height: 48px; }

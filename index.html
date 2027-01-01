@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v2.5)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.6)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -670,8 +670,8 @@
         <h3 class="font-display text-lg font-extrabold text-white">📅 Tous les RDV de <span class="pet-name">POM POM</span></h3>
         <button id="pet-rdvs-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
       </div>
-      <div id="pet-rdvs-list" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
-      <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="rdv">＋ Nouveau RDV</button>
+      <div id="pet-rdvs-list" class="pet-walks-list custom-scroll pet-modal-list"></div>
+      <button type="button" class="pet-action-btn pet-btn-block pet-modal-primary" data-pet-action="rdv">＋ Nouveau RDV</button>
     </div>
   </div>
 
@@ -682,10 +682,13 @@
         <h3 id="pet-list-title" class="font-display text-lg font-extrabold text-white"></h3>
         <button id="pet-list-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
       </div>
-      <div id="pet-list-items" class="pet-walks-list custom-scroll" style="max-height:40vh"></div>
-      <div class="pet-form-grid">
-        <input id="pet-list-new" type="text" maxlength="60" placeholder="Nom..." class="pet-input" />
-        <button id="pet-list-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+      <div id="pet-list-items" class="pet-walks-list custom-scroll pet-modal-list"></div>
+      <div class="family-modal-section pet-list-add-section">
+        <h4 class="family-modal-section-title">＋ Ajouter un élément</h4>
+        <div class="pet-form-grid">
+          <input id="pet-list-new" type="text" maxlength="60" placeholder="Nom..." class="pet-input" />
+          <button id="pet-list-add" type="button" class="pet-action-btn pet-modal-primary">＋ Ajouter</button>
+        </div>
       </div>
     </div>
   </div>
@@ -699,10 +702,10 @@
       </div>
       <div id="pet-chrono-display" class="pet-chrono-display">00:00</div>
       <div class="flex gap-2">
-        <button id="pet-chrono-start" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Démarrer</button>
-        <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
+        <button id="pet-chrono-start" type="button" class="flex-1 min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm cursor-pointer">Démarrer</button>
+        <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[48px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
       </div>
-      <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block">🏁 Terminer et noter la sortie</button>
+      <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block pet-modal-primary">🏁 Terminer et noter la sortie</button>
     </div>
   </div>
 
@@ -713,7 +716,7 @@
         <h3 class="font-display text-lg font-extrabold text-white">📊 Historique des pesées</h3>
         <button id="pet-weight-history-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
       </div>
-      <div id="pet-weights" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
+      <div id="pet-weights" class="pet-walks-list custom-scroll pet-modal-list"></div>
     </div>
   </div>
 
@@ -1856,19 +1859,23 @@
             <p class="text-xs text-slate-400 mt-1">Tes plats habituels, avec les ingrédients, les étapes et la photo.</p>
           </div>
           <button id="dish-add" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">➕ Ajouter une recette</button>
-          <div id="dish-modal" class="pm-modal hidden" role="dialog" aria-modal="true" aria-label="Recette"><div class="panel-card pm-box"><form id="dish-form" class="space-y-2">
-            <div class="dish-form-grid">
-              <div><label for="dish-name" class="block text-xs font-bold text-slate-400 mb-1">Nom du plat</label><input id="dish-name" type="text" maxlength="100" required placeholder="Ex. Gratin de pâtes" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
-              <div><label for="dish-ingredients" class="block text-xs font-bold text-slate-400 mb-1">Ingrédients</label><textarea id="dish-ingredients" maxlength="2000" rows="2" placeholder="Pâtes, lait, fromage..." class="w-full min-h-[64px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white"></textarea></div>
+          <div id="dish-modal" class="pm-modal hidden" role="dialog" aria-modal="true" aria-label="Recette"><div class="panel-card pm-box"><form id="dish-form" class="space-y-3">
+            <section class="family-modal-section"><h4 class="family-modal-section-title">🍽 Plat</h4><div class="family-modal-section-grid">
+              <div class="family-field family-field-wide"><label for="dish-name" class="family-field-label">Nom du plat</label><input id="dish-name" type="text" maxlength="100" required placeholder="Ex. Gratin de pâtes" class="w-full min-h-[48px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
+              <div class="family-field family-field-wide"><label for="dish-ingredients" class="family-field-label">Ingrédients</label><textarea id="dish-ingredients" maxlength="2000" rows="2" placeholder="Pâtes, lait, fromage..." class="w-full min-h-[64px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white"></textarea></div>
+            </div></section>
+            <section class="family-modal-section"><h4 class="family-modal-section-title">📋 Préparation & photo</h4><div class="family-modal-section-grid">
+              <div class="family-field family-field-wide"><label for="dish-steps" class="family-field-label">Étapes (facultatif)</label><textarea id="dish-steps" maxlength="3000" rows="3" placeholder="Écris la recette pour ne pas l'oublier..." class="w-full min-h-[76px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white"></textarea></div>
+              <div class="family-field family-field-wide dish-photo-controls">
+                <label for="dish-photo" class="family-field-label">Photo (facultatif)</label>
+                <input id="dish-photo" type="file" accept="image/*" class="w-full min-h-[48px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
+                <div id="dish-photo-preview" class="hidden dish-photo-preview"></div>
+              </div>
+            </div></section>
+            <div class="flex gap-2 family-modal-footer">
+              <button id="dish-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+              <button id="dish-submit" type="submit" class="flex-1 min-h-[48px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm cursor-pointer">Enregistrer la recette ✓</button>
             </div>
-            <div><label for="dish-steps" class="block text-xs font-bold text-slate-400 mb-1">Étapes (facultatif)</label><textarea id="dish-steps" maxlength="3000" rows="3" placeholder="Écris la recette pour ne pas l'oublier..." class="w-full min-h-[76px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white"></textarea></div>
-            <div class="dish-photo-controls">
-              <label for="dish-photo" class="block text-xs font-bold text-slate-400">Photo (facultatif)</label>
-              <input id="dish-photo" type="file" accept="image/*" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
-              <div id="dish-photo-preview" class="hidden dish-photo-preview"></div>
-            </div>
-            <button id="dish-submit" type="submit" class="w-full min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer la recette</button>
-          <button id="dish-cancel" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
           </form></div></div>
           <datalist id="dish-names"></datalist>
           <div id="dish-list" class="space-y-2"></div>
@@ -1997,14 +2004,15 @@
         <button id="stock-edit-close" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Fermer</button>
       </div></div>
       <div id="stock-modal" class="pm-modal hidden" role="dialog" aria-modal="true" aria-label="Ajouter au stock"><div class="panel-card pm-box space-y-3">
-        <form id="stock-manual-form" class="space-y-2">
-          <div class="text-xs font-bold text-slate-400">Sans code-barres (fruits, pain...)</div>
-          <input id="stock-manual-name" type="text" maxlength="60" required placeholder="Nom du produit" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" />
-          <div class="flex gap-2"><select id="stock-manual-place" class="flex-1 min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select>
-          <select id="stock-manual-unit" aria-label="Unité" class="min-h-[44px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option>pièce</option><option>paquet</option><option>sachet</option><option>boîte</option><option>bouteille</option><option>litre</option><option>kg</option></select>
-          <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Ajouter</button></div>
+        <form id="stock-manual-form" class="space-y-3">
+          <section class="family-modal-section"><h4 class="family-modal-section-title">🏠 Produit</h4><div class="family-modal-section-grid">
+            <div class="family-field family-field-wide"><label for="stock-manual-name" class="family-field-label">Sans code-barres (fruits, pain...)</label><input id="stock-manual-name" type="text" maxlength="60" required placeholder="Nom du produit" class="w-full min-h-[48px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
+            <div class="family-field"><label for="stock-manual-place" class="family-field-label">Rangement</label><select id="stock-manual-place" class="w-full min-h-[48px] px-3 rounded-xl bg-[#182428] border border-white/10 text-sm font-bold text-white"><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select></div>
+            <div class="family-field"><label for="stock-manual-unit" class="family-field-label">Unité</label><select id="stock-manual-unit" aria-label="Unité" class="w-full min-h-[48px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option>pièce</option><option>paquet</option><option>sachet</option><option>boîte</option><option>bouteille</option><option>litre</option><option>kg</option></select></div>
+            <div class="family-field family-field-wide"><button type="submit" class="w-full min-h-[48px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm cursor-pointer">Ajouter au stock ✓</button></div>
+          </div></section>
         </form>
-        <label class="flex items-center justify-center min-h-[44px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">📲 Importer la liste du téléphone<input id="stock-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label>
+        <section class="family-modal-section"><h4 class="family-modal-section-title">📲 Import</h4><label class="flex items-center justify-center min-h-[48px] rounded-xl bg-white/10 text-sm font-extrabold text-white cursor-pointer">Importer la liste du téléphone<input id="stock-import" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" /></label></section>
         <button id="stock-add-cancel" type="button" class="w-full min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Fermer</button>
       </div></div>
     </section>
@@ -2173,7 +2181,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.5</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.6</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -2196,7 +2204,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.5</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.6</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
@@ -2278,20 +2286,21 @@
   </div>
 
   <div id="family-entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="family-entry-title">
-      <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in family-modal">
+      <div class="panel-card w-full max-w-2xl p-5 space-y-4 pop-in family-modal">
         <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
           <h3 id="family-entry-title" class="font-display text-lg font-extrabold text-white">Carnet</h3>
-          <button id="family-entry-close" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer" aria-label="Fermer">✕</button>
+          <button id="family-entry-close" type="button" class="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer" aria-label="Fermer">✕</button>
         </div>
-        <form id="family-entry-form" class="space-y-3">
+        <form id="family-entry-form" class="space-y-3 family-modal-form">
           <input id="family-entry-module" type="hidden" value="" />
           <input id="family-entry-id" type="hidden" value="" />
-          <div id="family-entry-fields" class="space-y-3 family-form-fields"></div>
+          <div id="family-entry-fields" class="family-form-fields"></div>
+          <p id="family-entry-sync-hint" class="hidden text-xs text-slate-400 family-sync-hint"></p>
           <div id="family-entry-photo-preview" class="hidden family-photo-preview"></div>
-          <div class="flex items-center gap-2">
-            <button id="family-entry-delete" type="button" class="hidden min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs font-extrabold cursor-pointer">Supprimer</button>
+          <div class="flex items-center gap-2 family-modal-footer">
+            <button id="family-entry-delete" type="button" class="hidden min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs font-extrabold cursor-pointer mr-auto">🗑 Supprimer</button>
             <button id="family-entry-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Annuler</button>
-            <button id="family-entry-submit" type="submit" class="flex-1 min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Enregistrer ✓</button>
+            <button id="family-entry-submit" type="submit" class="min-h-[48px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold cursor-pointer">Enregistrer ✓</button>
           </div>
         </form>
       </div>
