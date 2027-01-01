@@ -164,22 +164,18 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       birthdays: stats.birthdays.length,
       contacts: stats.contacts,
       total: stats.bills.reduce((sum, entry) => sum + Number(entry.amount), 0),
-      overdue: html.includes('family-overdue'),
-      escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
-      quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
+      noKpis: !html.includes('family-kpis') && !html.includes('Actions rapides'),
+      noDuplicateCards: !html.includes('Factures & Budget') && !html.includes('Rendez-vous à venir'),
+      badges: html.includes('family-card-badge') && html.includes('à venir') && html.includes('à prévoir') && html.includes('enregistré'),
+      keptCards: html.includes('Prochains anniversaires') && html.includes('Mobilité') && html.includes('Contacts & Urgences') && html.includes('Entretien'),
+      birthdayAdd: html.includes('data-family-add="birthdays"'),
       profileShortcuts: shortcutsHtml.includes('data-home-profile="Hugo"') && shortcutsHtml.includes('data-home-profile="Pom-Pom"') && shortcutsHtml.includes('data-family-add-profile="1"'),
       profileMarkup: shortcutsHtml.includes('home-profile-button') && shortcutsHtml.includes('home-profile-photo') && shortcutsHtml.includes('home-add-member'),
       noFilterState: typeof familyDashboardProfileFilter === 'undefined',
-      budgetAction: html.includes('data-family-jump="budget"'),
       mobiliteAction: html.includes('data-family-open-mobilite="accueil"'),
-      plainRows: !html.includes('data-family-edit="bills"'),
-      budgetSync: !html.includes('Budget synchronisé'),
-      noIsolatedEdit: !html.includes('aria-label="Ouvrir l’entretien véhicules"'),
-      removedLabels: !html.includes('Liaison Budget active') && !html.includes('Sauvegardé sur cette tablette'),
-      singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
       singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
       emergency: html.includes('112 / SAMU'),
-      maintenanceDetail: html.includes('entrées') && html.includes('à prévoir'),
+      maintenanceFilters: html.includes('data-family-maintenance-filter') && html.includes('Ouvrir le carnet commun'),
       nextYear: familyNextBirthday('2000-01-01', '2026-12-31'),
     };
   })()`);
@@ -190,22 +186,18 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assertEqual(result.birthdays, 2, 'Tous les prochains anniversaires doivent compter, sans limite de 30 jours');
   assertEqual(result.contacts, 2, 'Le nombre de contacts doit alimenter le tableau de bord');
   assertEqual(result.total, 50, 'Le total des factures à payer doit être exact');
-  assert(result.overdue, 'Une échéance dépassée doit être visible');
-  assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
-  assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
+  assert(result.noKpis, 'Les compteurs KPI et la barre Actions rapides doivent être supprimés du tableau de bord');
+  assert(result.noDuplicateCards, 'Les cartes Factures & Budget et Rendez-vous a venir ne doivent pas etre dupliquees dans Maison & famille');
+  assert(result.badges, 'Les cartes conservees doivent afficher des badges de statut compacts');
+  assert(result.keptCards, 'Les cartes Entretien, Prochains anniversaires, Mobilite et Contacts & Urgences doivent rester');
+  assert(result.birthdayAdd, 'La carte anniversaires doit garder son bouton + Ajouter');
   assert(result.profileShortcuts, 'Les pastilles Hugo, Pom-Pom et le bouton + doivent reprendre les raccourcis du dashboard');
   assert(result.profileMarkup, 'Les pastilles doivent utiliser le markup et les classes du dashboard principal');
   assert(result.noFilterState, 'Le filtre du tableau de bord doit être retiré');
-  assert(result.budgetAction, 'Le bouton Budget doit ouvrir la section Budget');
   assert(result.mobiliteAction, 'Le bouton Mobilité doit ouvrir l’écran Mobilité');
-  assert(result.plainRows, 'Les lignes du tableau de bord doivent rester simples, sans bouton Ouvrir répété');
-  assert(result.budgetSync, 'La mention de synchronisation Budget ne doit plus être affichée comme texte dans le tableau de bord');
-  assert(result.noIsolatedEdit, 'Le carnet commun ne doit pas afficher de petite icône d’édition isolée');
-  assert(result.removedLabels, 'Les mentions Hors ligne et Liaison Budget active doivent être supprimées');
-  assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
   assert(result.singleMobiliteLink, 'Le tableau de bord ne doit pas dupliquer le lien Mobilité');
   assert(result.emergency, 'Le contact d’urgence 112 / SAMU doit être visible');
-  assert(result.maintenanceDetail, 'Le carnet commun doit distinguer le total et les entretiens à prévoir');
+  assert(result.maintenanceFilters, 'La carte Entretien doit garder ses filtres et le bouton Ouvrir le carnet commun');
   assertEqual(result.nextYear, '2027-01-01', 'Un anniversaire passé doit être reporté à l’année suivante');
 }
 

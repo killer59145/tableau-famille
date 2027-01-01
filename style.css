@@ -4262,3 +4262,24 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
 #crop-image { max-width: none; cursor: grab; }
 #crop-image:active { cursor: grabbing; }
 #crop-frame { touch-action: none; }
+
+/* Tableau de bord Maison & famille : badges de statut compacts */
+.family-card-badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(251,191,36,.15);
+  border: 1px solid rgba(251,191,36,.4);
+  color: #FCD34D;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+html[data-theme="light"] .family-card-badge { background: #FEF3C7; border-color: #F59E0B; color: #92400E; }
+/* Grille 2 colonnes equilibrees sur tablette 10,1" */
+@media (min-width: 700px) {
+  .family-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (min-width: 900px) {
+  .family-dash { grid-template-rows: minmax(0, 1fr); }
+}
