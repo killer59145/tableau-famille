@@ -1437,24 +1437,27 @@
 
     function playTimerChime() {
       try { closeScreensaver(); } catch {}
-      if (!state.hugo?.soundEnabled) return;
+      if (!state.soundEnabled && !state.hugo?.soundEnabled) return;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
         const now = ctx.currentTime;
-        [523.25, 659.25, 783.99].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + i * 0.14);
-          gain.gain.setValueAtTime(0.12, now + i * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.35);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + i * 0.14);
-          osc.stop(now + i * 0.14 + 0.36);
-        });
+        for (let burst = 0; burst < 3; burst++) {
+          [0, 0.18].forEach((offset, i) => {
+            const t0 = now + burst * 0.7 + offset;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(i === 0 ? 880 : 1174.66, t0);
+            gain.gain.setValueAtTime(0.22, t0);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.15);
+          });
+        }
       } catch {}
     }
 
@@ -1662,7 +1665,15 @@
       const prog = getAllMissions().find(m => isMissionProgrammedFor(m, iso) && !(m.doneDates || []).includes(iso));
       if (prog) return prog;
       const pool = missionRotationPool();
-      return pool[(((state.missionIndex || 0) % pool.length) + pool.length) % pool.length];
+      const startIso = state.missionRotationStart || '2024-01-01';
+      const days = Math.max(0, Math.round((parseISODateLocal(iso) - parseISODateLocal(startIso)) / 86400000));
+      const idx = (((days + (state.missionIndex || 0)) % pool.length) + pool.length) % pool.length;
+      return pool[idx];
+    }
+    function isCurrentMissionDoneToday() {
+      const iso = todayISO();
+      const cur = getCurrentMission();
+      return (Array.isArray(state.missionCompletions) ? state.missionCompletions : []).some(c => c.date === iso && c.mission === cur.title);
     }
     function addHugoStars(delta, cx, cy, burst = 5) {
       const amt = Number(delta) || 0;
@@ -1708,7 +1719,8 @@
       };
       state.missionCompletions = [...(Array.isArray(state.missionCompletions) ? state.missionCompletions : []), completion].slice(-100);
       if (stars > 0) addHugoStars(stars, cx, cy, 5);
-      advanceMission();
+      const iso = todayISO();
+      if (isMissionProgrammedFor(current, iso)) current.doneDates = [...(current.doneDates || []).slice(-7), iso];
       missionSec = (getCurrentMission().min || 7) * 60;
       saveState(); renderDashboard(); renderKidSpace();
       const names = selected.map(profileLabel).join(', ');
@@ -3351,7 +3363,7 @@
           </div>
         </div>`;
       const PAGES = [
-        ['overview', '📊 Vue d’ensemble'],
+        ['overview', '📊 Tableau de bord'],
         ['rapport', '📋 Rapport'],
         ['depenses', '🧾 Dépenses'],
         ['abonnements', '📌 Abonnements'],
@@ -3719,25 +3731,15 @@
       const momentLabels = { matin: 'Matin', jour: 'Journée', soir: 'Soir' };
 
       const ordered = filtered.slice().sort((a, b) => {
-        const mA = momentOrder[normalizeMoment(a.moment)] ?? 1;
-        const mB = momentOrder[normalizeMoment(b.moment)] ?? 1;
-        if (mA !== mB) return mA - mB;
         const lA = isTaskOverdue(a, isoToday) ? 0 : 1;
         const lB = isTaskOverdue(b, isoToday) ? 0 : 1;
-        return lA - lB;
+        if (lA !== lB) return lA - lB;
+        const mA = momentOrder[normalizeMoment(a.moment)] ?? 1;
+        const mB = momentOrder[normalizeMoment(b.moment)] ?? 1;
+        return mA - mB;
       });
 
-      let lastMoment = null;
       ordered.forEach((t) => {
-        const mom = normalizeMoment(t.moment);
-        if (mom !== lastMoment) {
-          lastMoment = mom;
-          const secHeader = document.createElement('div');
-          secHeader.className = 'pt-2 pb-1 px-1.5 text-[13px] font-extrabold uppercase tracking-wider text-amber-300/90';
-          secHeader.textContent = momentLabels[mom] || 'Journée';
-          list.appendChild(secHeader);
-        }
-
         const overdue = isTaskOverdue(t, isoToday);
         const effOwner = getEffectiveTaskOwner(t, isoToday);
         const doneToday = isTaskDoneForHome(t, isoToday);
@@ -3814,6 +3816,12 @@
       const missionPlayBtn = document.getElementById('mission-play');
       if (missionPlayBtn) missionPlayBtn.textContent = missionRunning ? '⏸' : '▶';
       document.getElementById('ss-mission').textContent = m.title;
+      const missionNextBtn = document.getElementById('mission-next');
+      if (missionNextBtn) {
+        const doneToday = isCurrentMissionDoneToday();
+        missionNextBtn.classList.toggle('hidden', !doneToday);
+        missionNextBtn.textContent = '🎲 Nouvelle mission';
+      }
 
       const todayMeal = state.meals[todayDayIndex()] || { lunch: '', dinner: '' };
       if (document.activeElement !== document.getElementById('meal-lunch')) document.getElementById('meal-lunch').value = todayMeal.lunch;
@@ -9257,6 +9265,12 @@
       const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
       const title = document.getElementById('pet-page-title');
       if (title) title.textContent = petLabel();
+      const urgencesBadge = document.getElementById('pet-urgences-badge');
+      if (urgencesBadge) {
+        const clinicName = d.clinicName || 'Clinique Vétérinaire';
+        const phone = d.clinicEmergency || d.clinicPhone || '01 42 58 76 90';
+        urgencesBadge.textContent = `🚑 Urgences : ${clinicName} - ${phone} ✎`;
+      }
       document.querySelectorAll('#pet-page-modal .pet-name').forEach((el) => { el.textContent = petLabel(); });
       const setValue = (id, value) => {
         const el = document.getElementById(id);
@@ -9370,7 +9384,7 @@
           }).join('')
           : '<p class="pet-empty">Aucune activité récente.</p>';
       }
-      const typeCounts = { 'Quartier & Laisse': 0, 'Parc & Nature': 0, 'Forêt & Randonnée': 0 };
+      const typeCounts = { 'Quartier & Laisse': 0, 'Parc & Nature': 0, 'Forêt & Randonnée': 0, 'Jardin': 0 };
       walks.forEach((w) => { if (w.type) typeCounts[w.type] = (typeCounts[w.type] || 0) + 1; });
       const typesHTML = Object.keys(typeCounts).length
         ? Object.entries(typeCounts).map(([type, count]) => petInfoRow(escapeHtml(type), `${count} (${Math.round((count / walks.length) * 100)}%)`)).join('')
@@ -9546,7 +9560,7 @@
       state.dog.lastWalkAt = now; state.dog.lastBy = by;
       saveState(); renderDashboard(); renderPetPage(); showToast(`Sortie notée (${by}) 🐾`);
     }
-    document.getElementById('pet-btn-walk')?.addEventListener('click', petLogWalk);
+    document.getElementById('pet-btn-walk')?.addEventListener('click', () => openPetAction('sortie'));
     document.getElementById('pet-meal-add')?.addEventListener('click', () => {
       const moment = document.getElementById('pet-meal-moment')?.value || 'Matin';
       const by = document.getElementById('pet-meal-who')?.value || 'Papa';
@@ -9667,7 +9681,7 @@
           { id: 'pa-sortie-time', label: 'Heure', type: 'text', placeholder: '08:15' },
           { id: 'pa-sortie-by', label: 'Qui promène ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
           { id: 'pa-sortie-duration', label: 'Durée (minutes)', type: 'number', step: '1', placeholder: '30' },
-          { id: 'pa-sortie-type', label: 'Type de sortie', type: 'select', options: ['Quartier & Laisse', 'Parc & Nature', 'Forêt & Randonnée'] },
+          { id: 'pa-sortie-type', label: 'Type de sortie', type: 'select', options: ['Quartier & Laisse', 'Parc & Nature', 'Forêt & Randonnée', 'Jardin'] },
           { id: 'pa-sortie-distance', label: 'Distance (km, optionnel)', type: 'number', step: '0.1', placeholder: '2.5' },
           { id: 'pa-sortie-place', label: 'Lieu / parcours', type: 'text', placeholder: 'Parc des Lilas...', list: 'pet-lieux-datalist' },
           { id: 'pa-sortie-note', label: 'Note', type: 'text', placeholder: 'Joué avec d’autres chiens...' },
@@ -10029,42 +10043,64 @@
     });
 
     // ---------- Chrono de balade ----------
-    const petChrono = { running: false, startedAt: 0, accumulated: 0, timer: null };
-    function petChronoElapsed() { return petChrono.accumulated + (petChrono.running ? Date.now() - petChrono.startedAt : 0); }
+    let petChronoTimer = null;
+    function petChronoState() {
+      if (!state.dog) state.dog = {};
+      if (!state.dog.walkChrono || typeof state.dog.walkChrono !== 'object') state.dog.walkChrono = { running: false, startedAt: null, accumulated: 0 };
+      return state.dog.walkChrono;
+    }
+    function petChronoElapsed() {
+      const c = petChronoState();
+      return (Number(c.accumulated) || 0) + (c.running && c.startedAt ? Date.now() - Number(c.startedAt) : 0);
+    }
     function petChronoRender() {
-      const el = document.getElementById('pet-chrono-display');
-      if (!el) return;
+      const c = petChronoState();
       const totalSec = Math.floor(petChronoElapsed() / 1000);
-      el.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+      const timeStr = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+      const el = document.getElementById('pet-chrono-display');
+      if (el) el.textContent = timeStr;
+      const indicator = document.getElementById('pet-chrono-indicator');
+      const indicatorTime = document.getElementById('pet-chrono-indicator-time');
+      if (indicator && indicatorTime) {
+        indicator.classList.toggle('hidden', !c.running);
+        indicatorTime.textContent = timeStr;
+      }
+      const startBtn = document.getElementById('pet-chrono-start');
+      const pauseBtn = document.getElementById('pet-chrono-pause');
+      if (startBtn) startBtn.classList.toggle('hidden', Boolean(c.running));
+      if (pauseBtn) pauseBtn.classList.toggle('hidden', !c.running);
     }
     function petChronoOpen() {
-      petChrono.running = false; petChrono.accumulated = 0;
       petChronoRender();
       const modal = document.getElementById('pet-chrono-modal');
       if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      if (!petChronoTimer) petChronoTimer = setInterval(petChronoRender, 500);
     }
     function petChronoClose() {
-      if (petChrono.timer) { clearInterval(petChrono.timer); petChrono.timer = null; }
-      petChrono.running = false;
       const modal = document.getElementById('pet-chrono-modal');
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      if (petChronoTimer) { clearInterval(petChronoTimer); petChronoTimer = null; }
     }
     document.getElementById('pet-btn-chrono')?.addEventListener('click', petChronoOpen);
     document.getElementById('pet-chrono-close')?.addEventListener('click', petChronoClose);
     document.getElementById('pet-chrono-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-chrono-modal') petChronoClose(); });
     document.getElementById('pet-chrono-start')?.addEventListener('click', () => {
-      if (petChrono.running) return;
-      petChrono.running = true; petChrono.startedAt = Date.now();
-      petChrono.timer = setInterval(petChronoRender, 500);
+      const c = petChronoState();
+      if (c.running) return;
+      c.running = true; c.startedAt = Date.now();
+      saveState(); petChronoRender();
     });
     document.getElementById('pet-chrono-pause')?.addEventListener('click', () => {
-      if (!petChrono.running) return;
-      petChrono.accumulated = petChronoElapsed(); petChrono.running = false;
-      if (petChrono.timer) { clearInterval(petChrono.timer); petChrono.timer = null; }
-      petChronoRender();
+      const c = petChronoState();
+      if (!c.running) return;
+      c.accumulated = petChronoElapsed(); c.running = false; c.startedAt = null;
+      saveState(); petChronoRender();
     });
     document.getElementById('pet-chrono-stop')?.addEventListener('click', () => {
       const mins = Math.max(1, Math.round(petChronoElapsed() / 60000));
+      const c = petChronoState();
+      c.running = false; c.startedAt = null; c.accumulated = 0;
+      saveState();
       petChronoClose();
       openPetAction('sortie');
       const setChronoField = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
@@ -10072,6 +10108,8 @@
       setChronoField('pa-sortie-at', todayISO());
       setChronoField('pa-sortie-time', new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
     });
+    document.getElementById('pet-chrono-indicator')?.addEventListener('click', petChronoOpen);
+    setInterval(() => { if (petChronoState().running) petChronoRender(); }, 1000);
 
     document.getElementById('pet-rdvs-close')?.addEventListener('click', closePetRdvsList);
     document.getElementById('pet-rdvs-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-rdvs-modal') closePetRdvsList(); });

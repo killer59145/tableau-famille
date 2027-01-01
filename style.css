@@ -2757,9 +2757,11 @@ html[data-theme="dark"] .fin-hero {
 .fin-overview { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .fin-cols-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 900px) {
-  .fin-overview { grid-template-columns: 320px minmax(0, 1fr) 300px; align-items: start; }
+  .fin-overview { grid-template-columns: 320px minmax(0, 1fr) 300px; align-items: stretch; }
   .fin-cols-2 { grid-template-columns: 1fr 1fr; align-items: start; }
 }
+.fin-overview .fin-root { height: 100%; }
+.fin-overview .fin-root > :last-child { flex: 1; }
 
 
 /* v6.13 : vue d'ensemble finances compacte, adaptee a l'ecran tablette */
@@ -3101,7 +3103,7 @@ button.sk-item { cursor: pointer; }
 .sk-p-frigo { --sk-c: 59, 130, 246; }
 .sk-p-congel { --sk-c: 134, 239, 172; }
 .sk-p-placard { --sk-c: 253, 186, 116; }
-.panel-card.sk-place[class*="sk-p-"] { background: linear-gradient(145deg, rgba(var(--sk-c), .30), rgba(15,20,38,.97)); border-color: rgba(var(--sk-c), .55); border-top-width: 5px; }
+.panel-card.sk-place[class*="sk-p-"] { background: linear-gradient(145deg, rgba(var(--sk-c), .45), rgba(15,20,38,.98)); border-color: rgba(var(--sk-c), .55); border-top-width: 5px; }
 /* Liste compacte des produits */
 .tk-list.sk-list { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px; }
 .sk-list > div.sk-row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 10px; border: 1px solid rgba(var(--sk-c), .45); border-left-width: 5px; background: rgba(var(--sk-c), .1); }
@@ -3490,7 +3492,7 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .pet-avatars .home-profile-button { pointer-events: none; }
 .pet-avatars .home-profile-photo { width: 38px; height: 38px; }
 .pet-avatars .home-profile-label { display: none; }
-.pet-urgences { background: #b91c1c; color: #fff; font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 10px; text-decoration: none; display: inline-block; }
+.pet-urgences { background: #b91c1c; color: #fff; font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 10px; text-decoration: none; display: inline-block; border: none; cursor: pointer; font-family: inherit; }
 .pet-title-zone { position: relative; flex-shrink: 0; margin-top: 36px; }
 .pet-mascot { position: absolute; top: -106px; left: 22%; width: 148px; height: auto; z-index: 2; pointer-events: none; }
 .pet-title-card { padding: 12px 16px; }
@@ -4225,3 +4227,31 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
 }
 
 #btn-mobilite-undo:disabled { opacity: .4; cursor: default; }
+#mission-next {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(251,191,36,.5);
+  background: rgba(251,191,36,.15);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#mission-next:hover { background: rgba(251,191,36,.28); }
+
+.pet-chrono-indicator {
+  background: rgba(20,184,166,.15);
+  color: #5eead4;
+  border: 1px solid rgba(20,184,166,.45);
+  font-weight: 800;
+  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.pet-chrono-indicator:hover { background: rgba(20,184,166,.28); }
