@@ -10503,6 +10503,7 @@
           <div class="vehicules-bottom-actions">
             <button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Ajouter un véhicule</button>
             <button type="button" class="pet-action-btn" data-mobilite-nav="documents">📄 Consulter les manuels &amp; fiches PDF</button>
+            <button type="button" class="pet-action-btn" data-mobilite-undo-page ${undoStack.length === 0 ? 'disabled' : ''}>↶ Annuler</button>
           </div>
         </div>
       </div>`;
@@ -11084,6 +11085,12 @@
       if (contactPhone) {
         const phone = String(contactPhone.dataset.mobiliteContactPhone || '').replace(/\D/g, '');
         if (phone) window.location.href = `tel:${phone}`;
+        return;
+      }
+      const undoPage = event.target.closest('[data-mobilite-undo-page]');
+      if (undoPage) {
+        performUndo();
+        renderMobilitePage();
         return;
       }
       const budgetLink = event.target.closest('[data-mobilite-budget]');

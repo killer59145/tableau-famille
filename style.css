@@ -4041,7 +4041,7 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
 .vehicule-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .vehicule-row-actions .pet-action-btn { min-height: 48px; padding: 0 10px; font-size: 12px; }
 .vehicule-action-primary { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.4); color: #BFDBFE; }
-.vehicules-bottom-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 8px; border-top: 1px solid rgba(148,163,184,.2); }
+.vehicules-bottom-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding-top: 8px; border-top: 1px solid rgba(148,163,184,.2); }
 .vehicules-bottom-actions .pet-action-btn { min-height: 48px; width: 100%; }
 @media (max-width: 900px) {
   .vehicules-summary { margin-left: 0; white-space: normal; }
