@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v2.6)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.61)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -1890,85 +1890,81 @@
       </div>
     </section>
 
-    <section id="tab-agenda" class="tab-section hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start agenda-page">
-      <div class="panel-card ag-form lg:col-span-5 p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 id="agenda-form-title" class="font-display text-xl font-extrabold text-white">➕ Nouveau rendez-vous</h2>
-          <button type="button" data-jump-tab="home" class="text-xs font-extrabold text-amber-400 hover:underline cursor-pointer">← Aujourd'hui</button>
+    <section id="tab-agenda" class="tab-section hidden flex-1 agenda-page">
+      <div class="agenda-page-header">📅 Agenda</div>
+      <div class="agenda-columns">
+        <div class="panel-card ag-cal">
+          <div class="ag-cal-head">
+            <h2 class="ag-card-title">📅 Calendrier</h2>
+            <div class="ag-month-nav">
+              <button id="agenda-month-prev" type="button" aria-label="Mois précédent" class="ag-month-btn">‹</button>
+              <span id="agenda-month-label" class="ag-month-label"></span>
+              <button id="agenda-month-next" type="button" aria-label="Mois suivant" class="ag-month-btn">›</button>
+            </div>
+            <button id="agenda-new-btn" type="button" class="ag-new-btn">＋ Nouveau rendez-vous</button>
+          </div>
+          <div class="ag-weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div>
+          <div id="agenda-month-grid" class="ag-month-grid"></div>
         </div>
-        <form id="agenda-form" class="space-y-2.5">
+        <div class="panel-card ag-list">
+          <div class="ag-list-head">
+            <h2 class="ag-card-title">🗓️ Prochains rendez-vous</h2>
+            <select id="agenda-filter-who" aria-label="Filtrer par personne" class="ag-filter-select">
+              <option value="all">Tous</option>
+              <option value="Famille">Famille</option>
+              <option value="Hugo">Hugo</option>
+              <option value="Papa">Papa</option>
+              <option value="Maman">Maman</option>
+            </select>
+          </div>
+          <div id="agenda-all-list" class="ag-all-list"></div>
+          <p class="ag-list-hint">💡 Touchez un rendez-vous pour le modifier ou le supprimer</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="agenda-entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="agenda-form-title">
+      <div class="panel-card w-full max-w-2xl p-5 space-y-4 pop-in family-modal">
+        <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <h3 id="agenda-form-title" class="font-display text-lg font-extrabold text-white">➕ Nouveau rendez-vous</h3>
+          <button id="agenda-modal-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+        </div>
+        <form id="agenda-form" class="space-y-3 family-modal-form">
           <input id="agenda-edit-id" type="hidden" value="" />
-          <div>
-            <label for="agenda-title" class="block text-xs font-bold text-slate-400 mb-1">Titre</label>
-            <input id="agenda-title" type="text" maxlength="70" required placeholder="Ex. Foot Hugo, Dentiste, Réunion..." class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div><label for="agenda-date" class="block text-xs font-bold text-slate-400 mb-1">Date</label><input id="agenda-date" type="date" required class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
-            <div><label for="agenda-time" class="block text-xs font-bold text-slate-400 mb-1">Heure</label><input id="agenda-time" type="time" value="17:30" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label for="agenda-who" class="block text-xs font-bold text-slate-400 mb-1">Concerné</label>
-              <select id="agenda-who" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
-                <option value="Famille">Famille</option>
-                <option value="Hugo">Hugo</option>
-                <option value="Papa">Papa</option>
-                <option value="Maman">Maman</option>
-              </select>
-            </div>
-            <div>
-              <label for="agenda-category" class="block text-xs font-bold text-slate-400 mb-1">Catégorie</label>
-              <select id="agenda-category" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
-                <option value="general" selected>📌 Général</option>
-                <option value="ecole">🎒 École</option>
-                <option value="sport">⚽ Sport</option>
-                <option value="medical">🩺 Médical</option>
-                <option value="famille">👨‍👩‍👦 Famille</option>
-              </select>
-            </div>
-            <div>
-              <label for="agenda-recurrence" class="block text-xs font-bold text-slate-400 mb-1">Récurrence</label>
-              <select id="agenda-recurrence" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white">
-                <option value="once" selected>Une seule fois</option>
-                <option value="weekly">Toutes les semaines (même jour)</option>
-                <option value="biweekly">Toutes les 2 semaines</option>
-                <option value="monthly">Tous les mois (même date)</option>
-              </select>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="agenda-submit-btn" type="submit" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer">Ajouter à l'agenda</button>
-            <button id="agenda-cancel-edit-btn" type="button" class="hidden min-h-[44px] px-3.5 rounded-xl bg-white/10 text-slate-200 font-extrabold text-xs cursor-pointer">Annuler</button>
+          <section class="family-modal-section"><h4 class="family-modal-section-title">📝 Rendez-vous</h4><div class="family-modal-section-grid">
+            <div class="family-field family-field-wide"><label for="agenda-title" class="family-field-label">Titre</label><input id="agenda-title" type="text" maxlength="70" required placeholder="Ex. Foot Hugo, Dentiste, Réunion..." class="family-input" /></div>
+            <div class="family-field"><label for="agenda-date" class="family-field-label">Date</label><input id="agenda-date" type="date" required class="family-input" /></div>
+            <div class="family-field"><label for="agenda-time" class="family-field-label">Heure</label><input id="agenda-time" type="time" value="17:30" class="family-input" /></div>
+            <div class="family-field"><label for="agenda-who" class="family-field-label">Personne concernée</label><select id="agenda-who" class="family-input">
+              <option value="Famille">Famille</option>
+              <option value="Hugo">Hugo</option>
+              <option value="Papa">Papa</option>
+              <option value="Maman">Maman</option>
+            </select></div>
+            <div class="family-field"><label for="agenda-category" class="family-field-label">Catégorie</label><select id="agenda-category" class="family-input">
+              <option value="general" selected>📌 Général</option>
+              <option value="ecole">🎒 École</option>
+              <option value="sport">⚽ Sport</option>
+              <option value="medical">🩺 Médical</option>
+              <option value="famille">👨‍👩‍👦 Famille</option>
+              <option value="animaux">🐾 Animaux</option>
+            </select></div>
+            <div class="family-field family-field-wide"><label for="agenda-recurrence" class="family-field-label">Récurrence</label><select id="agenda-recurrence" class="family-input">
+              <option value="once" selected>Une seule fois</option>
+              <option value="weekly">Toutes les semaines (même jour)</option>
+              <option value="biweekly">Toutes les 2 semaines</option>
+              <option value="monthly">Tous les mois (même date)</option>
+            </select></div>
+          </div></section>
+          <div class="flex items-center gap-2 family-modal-footer">
+            <button id="agenda-delete-btn" type="button" class="hidden min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs font-extrabold cursor-pointer mr-auto">🗑 Supprimer l'événement</button>
+            <button id="agenda-cancel-edit-btn" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-slate-200 font-extrabold text-xs cursor-pointer">Annuler</button>
+            <button id="agenda-submit-btn" type="submit" class="min-h-[48px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm cursor-pointer">Ajouter à l'agenda</button>
           </div>
         </form>
         <p class="text-xs text-slate-500">⏰ Les rappels de rendez-vous s'affichent quand l'application est ouverte.</p>
       </div>
-      <div class="panel-card ag-list lg:col-span-7 p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-xl font-extrabold text-white">📅 Prochains rendez-vous</h2>
-          <select id="agenda-filter-who" aria-label="Filtrer par personne" class="min-h-[44px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white cursor-pointer">
-            <option value="all">Tous</option>
-            <option value="Famille">Famille</option>
-            <option value="Hugo">Hugo</option>
-            <option value="Papa">Papa</option>
-            <option value="Maman">Maman</option>
-          </select>
-        </div>
-        <div id="agenda-all-list" class="space-y-3 max-h-[460px] overflow-y-auto custom-scroll pr-1"></div>
-      </div>
-      <div class="panel-card ag-cal lg:col-span-12 p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-display text-xl font-extrabold text-white">🗓️ Calendrier</h2>
-          <div class="flex items-center gap-2">
-            <button id="agenda-month-prev" type="button" aria-label="Mois précédent" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">←</button>
-            <span id="agenda-month-label" class="text-sm font-extrabold text-slate-200 min-w-[140px] text-center capitalize"></span>
-            <button id="agenda-month-next" type="button" aria-label="Mois suivant" class="min-h-[40px] px-3 rounded-xl bg-white/10 text-white font-bold cursor-pointer">→</button>
-          </div>
-        </div>
-        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div>
-        <div id="agenda-month-grid" class="grid grid-cols-7 gap-1"></div>
-      </div>
-    </section>
+    </div>
 
     <section id="tab-stock" class="tab-section hidden flex-1 sk-page" data-view="bord">
       <div class="tk-bar">
@@ -2181,7 +2177,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.6</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.61</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -2204,7 +2200,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.6</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.61</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
