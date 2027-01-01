@@ -10392,10 +10392,10 @@
       const currentYear = new Date().getFullYear();
       const vehicleExpensesTotal = data.maintenance.filter(({ value }) => String(value.date || '').startsWith(String(currentYear))).reduce((sum, { value }) => sum + Math.max(0, mobiliteNumber(value.cost)), 0);
       setHTML('mobilite-stats', [
-        ['🚗 VÉHICULES', `${data.vehicles.length} Véhicule(s) enregistré(s)`],
-        ['📅 PROCHAINE ÉCHÉANCE', nextLabel],
-        ['💶 DÉPENSES VÉHICULES', `Budget ${currentYear} : ${fmtEUR(vehicleExpensesTotal)} · Synchro Budget ✓`],
-      ].map(([label, value]) => `<div class="mobilite-stat"><div class="mobilite-stat-label">${escapeHtml(label)}</div><div class="mobilite-stat-value">${escapeHtml(value)}</div></div>`).join(''));
+        { label: '🚗 VÉHICULES', value: `${data.vehicles.length} Véhicule(s) enregistré(s)` },
+        { label: '📅 PROCHAINE ÉCHÉANCE', value: nextLabel },
+        { label: '💶 DÉPENSES VÉHICULES', value: `Budget ${currentYear} : ${fmtEUR(vehicleExpensesTotal)}`, badge: '<span class="pet-badge pet-badge-green">Synchro Budget ✓</span>' },
+      ].map(({ label, value, badge }) => `<div class="mobilite-stat"><div class="mobilite-stat-label">${escapeHtml(label)}</div><div class="mobilite-stat-value-row"><div class="mobilite-stat-value">${escapeHtml(value)}</div>${badge ? `<div class="mobilite-stat-badge">${badge}</div>` : ''}</div></div>`).join(''));
       setHTML('mobilite-vehicle-count', `(${data.vehicles.length})`);
       setHTML('mobilite-vehicles', data.vehicles.length ? data.vehicles.map((vehicle, index) => mobiliteDashboardVehicleRow(vehicle, index)).join('') : mobiliteEmpty('Ajoutez votre premier véhicule.'));
       setHTML('mobilite-deadlines', mobiliteDashboardDeadlineRows(2));
