@@ -4363,3 +4363,9 @@ html[data-theme="light"] .family-card-sync-bar { background: #F0FDFA; border-col
 html[data-theme="light"] .family-maison-empty-title { color: #0F172A; }
 html[data-theme="light"] .family-maison-empty-text { color: #475569; }
 .family-maison-filters button { min-height: 38px; border-radius: 999px; }
+
+/* Onglet Maison : padding interne de la carte + header sans debordement */
+.family-maison-card { padding: 16px 18px; }
+.family-maison-card .family-card-head { flex-wrap: wrap; row-gap: 8px; }
+.family-maison-card .family-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.family-maison-filters { padding: 6px 0; }
