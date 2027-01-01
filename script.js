@@ -4351,6 +4351,7 @@
       sport: { label: 'Sport', badge: '⚽ Sport', cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
       medical: { label: 'Médical', badge: '🩺 Médical', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
       famille: { label: 'Famille', badge: '👨‍👩‍👦 Famille', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
+      animaux: { label: 'Animaux', badge: '🐾 Animaux', cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
       general: { label: 'Général', badge: '📌 Général', cls: 'bg-slate-500/20 text-slate-200 border-slate-400/30' },
     };
     function getAgendaCategoryInfo(catKey) {
@@ -4362,6 +4363,7 @@
       document.getElementById('agenda-form-title').textContent = '➕ Nouveau rendez-vous';
       document.getElementById('agenda-submit-btn').textContent = "Ajouter à l'agenda";
       document.getElementById('agenda-cancel-edit-btn').classList.add('hidden');
+      document.getElementById('agenda-delete-btn')?.classList.add('hidden');
       document.getElementById('agenda-title').value = '';
       document.getElementById('agenda-date').value = todayISO();
       document.getElementById('agenda-time').value = '17:30';
@@ -4370,17 +4372,28 @@
       document.getElementById('agenda-recurrence').value = 'once';
     }
 
+    function openAgendaEntryModal() {
+      const modal = document.getElementById('agenda-entry-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+    function closeAgendaEntryModal() {
+      const modal = document.getElementById('agenda-entry-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      resetAgendaForm();
+    }
     function startEditAgenda(ev) {
       document.getElementById('agenda-edit-id').value = ev.id;
       document.getElementById('agenda-form-title').textContent = '✎ Modifier le rendez-vous';
-      document.getElementById('agenda-submit-btn').textContent = 'Enregistrer les modifications';
+      document.getElementById('agenda-submit-btn').textContent = 'Enregistrer ✓';
       document.getElementById('agenda-cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('agenda-delete-btn')?.classList.remove('hidden');
       document.getElementById('agenda-title').value = ev.title || '';
       document.getElementById('agenda-date').value = ev.date || todayISO();
       document.getElementById('agenda-time').value = ev.time || '17:30';
       document.getElementById('agenda-who').value = ev.who || 'Famille';
       document.getElementById('agenda-category').value = ev.category || 'general';
       document.getElementById('agenda-recurrence').value = ev.recurrence || 'once';
+      openAgendaEntryModal();
       document.getElementById('agenda-title').focus();
     }
 
@@ -4397,19 +4410,18 @@
     function agendaRow(ev, iso) {
         const catInfo = getAgendaCategoryInfo(ev.category);
         const row = document.createElement('div');
-        row.className = 'rounded-2xl bg-white/[0.03] border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3';
+        row.className = 'ag-event-card';
+        row.dataset.editAgenda = ev.id;
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
+        row.setAttribute('aria-label', `Modifier ${ev.title}`);
         row.innerHTML = `
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-extrabold text-white truncate">${escapeHtml(ev.title)}</span>
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-extrabold border ${catInfo.cls}">${escapeHtml(catInfo.badge)}</span>
-            </div>
-            <div class="text-[13px] font-bold text-slate-400 mt-0.5">${escapeHtml(iso.split('-').reverse().join('/'))} • ${escapeHtml(ev.time || '--:--')} • ${escapeHtml(profileLabel(ev.who))}${ev.recurrence && ev.recurrence !== 'once' ? ' • ' + escapeHtml((ev.recurrence === 'weekly' ? 'Toutes les semaines' : ev.recurrence === 'biweekly' ? 'Toutes les 2 semaines' : 'Tous les mois')) : ''}</div>
+          <div class="ag-event-main">
+            <div class="ag-event-title">${escapeHtml(ev.title)}</div>
+            <div class="ag-event-meta">${escapeHtml(ev.time || '--:--')} • ${escapeHtml(profileLabel(ev.who))}${ev.recurrence && ev.recurrence !== 'once' ? ' • ' + escapeHtml((ev.recurrence === 'weekly' ? 'Toutes les semaines' : ev.recurrence === 'biweekly' ? 'Toutes les 2 semaines' : 'Tous les mois')) : ''}</div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-edit-agenda="${ev.id}" class="min-h-[32px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-300 cursor-pointer">Modifier</button>
-            <button type="button" data-del-agenda="${ev.id}" class="min-w-[32px] min-h-[32px] rounded-lg text-xs font-bold text-slate-500 hover:text-rose-400 cursor-pointer">✕</button>
-          </div>
+          <span class="ag-event-badge ${catInfo.cls}">${escapeHtml(catInfo.badge)}</span>
+          <span class="ag-event-chevron" aria-hidden="true">›</span>
         `;
         return row;
     }
@@ -4423,13 +4435,13 @@
         .map(ev => { const next = nextAgendaDate(ev, today); return { ev, iso: next || ev.date, past: !next }; });
       const upcoming = all.filter(x => !x.past).sort((a, b) => key(a).localeCompare(key(b)));
       const past = all.filter(x => x.past).sort((a, b) => key(b).localeCompare(key(a)));
-      box.innerHTML = upcoming.length ? '' : '<div class="rounded-2xl bg-white/[0.03] p-4 text-xs font-bold text-slate-400">Aucun rendez-vous à venir.</div>';
+      box.innerHTML = upcoming.length ? '' : '<div class="ag-event-card" style="cursor:default"><div class="ag-event-main"><div class="ag-event-title" style="color:#94A3B8">Aucun rendez-vous à venir.</div></div></div>';
       let lastDate = null;
       upcoming.forEach(({ ev, iso }) => {
         if (iso !== lastDate) {
           lastDate = iso;
           const grp = document.createElement('div');
-          grp.className = 'pt-1 pb-1 text-xs font-extrabold uppercase tracking-wider text-amber-300 border-b border-white/10';
+          grp.className = 'ag-date-group';
           grp.textContent = formatAgendaDateGroupLabel(iso);
           box.appendChild(grp);
         }
@@ -6999,7 +7011,6 @@
 
     document.getElementById('agenda-date').value = todayISO();
     document.getElementById('agenda-filter-who')?.addEventListener('change', renderAgenda);
-    document.getElementById('agenda-cancel-edit-btn')?.addEventListener('click', resetAgendaForm);
     document.getElementById('agenda-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const title = document.getElementById('agenda-title').value.trim(); if (!title) return;
@@ -7016,29 +7027,32 @@
       if (editId) {
         const existing = state.agenda.find(x => x.id === editId);
         if (existing) Object.assign(existing, payload);
-        resetAgendaForm();
         showToast('Rendez-vous modifié ✓');
       } else {
         state.agenda.push({ id: `a-${Date.now()}`, ...payload });
-        document.getElementById('agenda-title').value = '';
         showToast('Rendez-vous ajouté ✓');
       }
-      saveState(); renderDashboard(); renderAgenda();
+      saveState(); closeAgendaEntryModal(); renderDashboard(); renderAgenda(); renderAgendaMonth();
     });
     document.getElementById('agenda-all-list').addEventListener('click', (e) => {
       const ed = e.target.closest('[data-edit-agenda]');
       if (ed) {
         const ev = state.agenda.find(x => x.id === ed.dataset.editAgenda);
         if (ev) startEditAgenda(ev);
-        return;
       }
-      const b = e.target.closest('[data-del-agenda]');
-      if (b) {
-        if (document.getElementById('agenda-edit-id').value === b.dataset.delAgenda) resetAgendaForm();
-        pushUndoSnapshot();
-        state.agenda = state.agenda.filter(x => x.id !== b.dataset.delAgenda);
-        saveState(); renderDashboard(); renderAgenda();
-      }
+    });
+    document.getElementById('agenda-new-btn')?.addEventListener('click', () => { resetAgendaForm(); openAgendaEntryModal(); });
+    document.getElementById('agenda-modal-close')?.addEventListener('click', closeAgendaEntryModal);
+    document.getElementById('agenda-cancel-edit-btn')?.addEventListener('click', closeAgendaEntryModal);
+    document.getElementById('agenda-entry-modal')?.addEventListener('click', (e) => { if (e.target.id === 'agenda-entry-modal') closeAgendaEntryModal(); });
+    document.getElementById('agenda-delete-btn')?.addEventListener('click', () => {
+      const editId = document.getElementById('agenda-edit-id').value;
+      const ev = state.agenda.find(x => x.id === editId);
+      if (!ev) return;
+      if (!window.confirm(`Supprimer l'événement « ${ev.title} » ?`)) return;
+      pushUndoSnapshot();
+      state.agenda = state.agenda.filter(x => x.id !== editId);
+      saveState(); closeAgendaEntryModal(); renderDashboard(); renderAgenda(); renderAgendaMonth(); showToast('Événement supprimé');
     });
 
     document.getElementById('btn-dog-walk').addEventListener('click', () => {
@@ -11629,17 +11643,23 @@
       const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
       const today = todayISO();
       const cells = [];
-      for (let i = 0; i < startIdx; i++) cells.push('<div></div>');
+      for (let i = 0; i < startIdx; i++) cells.push('<div class="ag-day ag-day-empty"></div>');
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = isoFromDate(new Date(first.getFullYear(), first.getMonth(), d));
         const evs = (Array.isArray(state.agenda) ? state.agenda : []).filter((ev) => matchesAgendaOnDate(ev, iso));
         const isToday = iso === today;
-        const dots = evs.slice(0, 2).map((ev) => `<div class="truncate text-[10px] font-bold ${isToday ? 'text-amber-200' : 'text-slate-300'}">${escapeHtml(ev.time || '')} ${escapeHtml(ev.title)}</div>`).join('');
-        const more = evs.length > 2 ? `<div class="text-[10px] text-slate-500">+${evs.length - 2} autre(s)</div>` : '';
-        cells.push(`<div class="min-h-[52px] rounded-lg p-1 ${isToday ? 'bg-amber-500/15 border border-amber-400/40' : 'bg-white/[0.02]'}"><div class="text-[11px] font-bold ${isToday ? 'text-amber-300' : 'text-slate-400'}">${d}</div>${dots}${more}</div>`);
+        const dots = evs.slice(0, 3).map((ev) => `<div class="ag-day-ev${isToday ? ' ag-today-ev' : ''}" data-edit-agenda="${escapeHtml(ev.id)}" role="button" tabindex="0">${escapeHtml(ev.time || '')} ${escapeHtml(ev.title)}</div>`).join('');
+        const more = evs.length > 3 ? `<div class="ag-day-more">+${evs.length - 3} autre(s)</div>` : '';
+        cells.push(`<div class="ag-day${isToday ? ' ag-today' : ''}"><div class="ag-day-num">${d}</div>${dots}${more}</div>`);
       }
       grid.innerHTML = cells.join('');
     }
+    document.getElementById('agenda-month-grid')?.addEventListener('click', (e) => {
+      const ed = e.target.closest('[data-edit-agenda]');
+      if (!ed) return;
+      const ev = state.agenda.find(x => x.id === ed.dataset.editAgenda);
+      if (ev) startEditAgenda(ev);
+    });
     document.getElementById('agenda-month-prev')?.addEventListener('click', () => { agendaMonthOffset -= 1; renderAgendaMonth(); });
     document.getElementById('agenda-month-next')?.addEventListener('click', () => { agendaMonthOffset += 1; renderAgendaMonth(); });
     const agendaReminded = new Set();

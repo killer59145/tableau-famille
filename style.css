@@ -4562,3 +4562,49 @@ html[data-theme="light"] .family-modal-section { background: #F1F5F9; border-col
 #pet-chrono-modal .panel-card { max-width: 26rem; }
 #pet-chrono-display { padding: 12px 0; }
 #pet-rdvs-modal .pet-action-btn, #pet-list-modal .pet-action-btn, #pet-weight-history-modal .pet-action-btn { min-height: 48px; }
+
+/* ===== Onglet Agenda : refonte 2 colonnes (calendrier + prochains RDV) ===== */
+.agenda-page { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.agenda-page-header { font-size: 26px; font-weight: 900; color: #F8FAFC; padding: 2px 6px; text-shadow: 0 2px 14px rgba(0,0,0,.55); }
+.agenda-columns { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: stretch; min-height: 0; flex: 1; }
+@media (min-width: 1000px) { .agenda-columns { grid-template-columns: 3fr 2fr; } }
+.ag-cal, .ag-list { display: flex; flex-direction: column; min-height: 0; padding: 16px 18px; }
+.ag-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.ag-card-title { font-size: 18px; font-weight: 800; color: #F1F5F9; }
+.ag-month-nav { display: flex; align-items: center; gap: 8px; margin: 0 auto; }
+.ag-month-btn { min-width: 40px; min-height: 40px; border-radius: 10px; background: rgba(148,163,184,.14); color: #F1F5F9; font-size: 20px; font-weight: 800; cursor: pointer; line-height: 1; }
+.ag-month-btn:hover { background: rgba(148,163,184,.25); }
+.ag-month-label { min-width: 150px; text-align: center; font-size: 15px; font-weight: 800; color: #F1F5F9; text-transform: capitalize; }
+.ag-new-btn { background: #11998e; color: #fff; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.ag-new-btn:hover { background: #0d857c; }
+.ag-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 12px; font-weight: 700; color: #64748B; margin-bottom: 6px; }
+.ag-month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; flex: 1; align-content: start; }
+.ag-day { min-height: 84px; border-radius: 12px; padding: 6px 8px; background: rgba(148,163,184,.05); border: 1px solid transparent; display: flex; flex-direction: column; gap: 3px; }
+.ag-day-empty { background: transparent; }
+.ag-day.ag-today { background: rgba(251,191,36,.10); border-color: rgba(251,191,36,.55); }
+.ag-day-num { font-size: 12px; font-weight: 700; color: #94A3B8; }
+.ag-day.ag-today .ag-day-num { color: #FCD34D; }
+.ag-day-ev { font-size: 11px; font-weight: 700; color: #CBD5E1; cursor: pointer; border-radius: 6px; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-day-ev:hover { background: rgba(148,163,184,.15); }
+.ag-day-ev.ag-today-ev { color: #FDE68A; }
+.ag-day-more { font-size: 10px; color: #64748B; padding: 0 4px; }
+.ag-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.ag-filter-select { min-height: 40px; padding: 0 12px; border-radius: 10px; background: #263445; border: 1px solid rgba(148,163,184,.25); color: #F1F5F9; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ag-all-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: none; -ms-overflow-style: none; }
+.ag-all-list::-webkit-scrollbar { display: none; width: 0; }
+.ag-date-group { color: #F39C12; font-size: 13px; font-weight: 800; padding: 4px 2px; border-bottom: 1px solid rgba(148,163,184,.15); }
+.ag-event-card { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(148,163,184,.06); border: 1px solid rgba(148,163,184,.18); cursor: pointer; }
+.ag-event-card:hover { border-color: rgba(251,191,36,.45); background: rgba(148,163,184,.10); }
+.ag-event-main { flex: 1; min-width: 0; }
+.ag-event-title { font-size: 15px; font-weight: 800; color: #F1F5F9; }
+.ag-event-meta { margin-top: 3px; font-size: 13px; font-weight: 700; color: #94A3B8; }
+.ag-event-badge { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid; white-space: nowrap; }
+.ag-event-chevron { flex: none; color: #64748B; font-size: 20px; line-height: 1; }
+.ag-list-hint { margin-top: 10px; font-size: 12px; color: #64748B; text-align: center; }
+html[data-theme="light"] .agenda-page-header { color: #0F172A; text-shadow: none; }
+html[data-theme="light"] .ag-event-card { background: #FFFFFF; }
+html[data-theme="light"] .ag-event-title { color: #0F172A; }
+html[data-theme="light"] .ag-day { background: rgba(15,23,42,.04); }
+html[data-theme="light"] .ag-day.ag-today { background: #FEF3C7; border-color: #F59E0B; }
+/* Champs de la modale Agenda en slate */
+#agenda-entry-modal .family-input { background-color: #263445; border-color: rgba(148,163,184,.25); color: #F1F5F9; }
