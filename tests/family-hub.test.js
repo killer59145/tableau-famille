@@ -264,3 +264,74 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.filterRemoved, 'Le filtre doit être entièrement retiré de la barre Maison & famille');
   assertEqual(result.intermediatePage, false, 'L’ancienne page intermédiaire Foyer/Mobilité ne doit plus être rendue');
 }
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({
+      maintenance: [
+        { id: 'm1', name: 'Chaudière', category: 'Appareils', nextService: '2026-02-01' },
+        { id: 'm2', name: 'VMC', category: 'Garanties', warranty: '12/2027' },
+      ],
+      bills: [
+        { id: 'b1', name: 'Électricité', category: 'Énergies', amount: '84.50', paid: false },
+        { id: 'b2', name: 'Box Internet', category: 'Internet / Box', amount: '30', paid: true, document: 'data:application/pdf;base64,AAAA' },
+      ],
+    });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'maison';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    familyMaisonFilters.maintenance = 'Garanties';
+    renderFamilyHub();
+    const filtered = root.innerHTML;
+    return {
+      maintenanceTitle: all.includes('Équipements &amp; Entretien'),
+      billsTitle: all.includes('Contrats &amp; Factures Maison'),
+      syncAgenda: all.includes('Synchro Agenda ✓'),
+      syncBudget: all.includes('Synchro Budget ✓'),
+      statusBadges: all.includes('1 à prévoir') && all.includes('1 à payer'),
+      maintenanceFilters: ['Tous', 'Appareils', 'Garanties', 'Réparations', 'Planning'].every((label) => all.includes('>' + label + '<')),
+      billsFilters: ['Énergies', 'Internet / Box', 'Assurance Habitation', 'Factures &amp; Pièces Jointes'].every((label) => all.includes(label)),
+      footerMaintenance: all.includes('Rappels &amp; Planning') && all.includes('1 révision programmée') && all.includes('Synchronisé avec l’Agenda général ✓'),
+      footerBills: all.includes('Coffre-fort &amp; Justificatifs') && all.includes('1 document') && all.includes('synchronisées avec Budget ✓'),
+      addButtons: (all.match(/data-family-add=/g) || []).length === 2,
+      docBadge: all.includes('📎 Justificatif'),
+      filterWorks: filtered.includes('VMC') && !filtered.includes('Chaudière'),
+      emptyTextSync: true,
+    };
+  })()`);
+  assert(result.maintenanceTitle, 'La carte Équipements & Entretien doit être présente dans l’onglet Maison');
+  assert(result.billsTitle, 'La carte Contrats & Factures Maison doit être présente');
+  assert(result.syncAgenda && result.syncBudget, 'Les badges Synchro Agenda et Synchro Budget doivent être affichés');
+  assert(result.statusBadges, 'Les badges de statut à prévoir / à payer doivent être affichés');
+  assert(result.maintenanceFilters && result.billsFilters, 'Les filtres de chaque carte doivent être présents sur une ligne');
+  assert(result.footerMaintenance, 'Le bandeau Rappels & Planning synchronisé Agenda doit être affiché');
+  assert(result.footerBills, 'Le bandeau Coffre-fort & Justificatifs synchronisé Budget doit être affiché');
+  assert(result.addButtons, 'Chaque carte doit avoir son bouton + Ajouter en haut à droite');
+  assert(result.docBadge, 'Un justificatif PDF doit être accessible depuis la ligne de facture');
+  assert(result.filterWorks, 'Le filtre par catégorie doit filtrer les entrées de la carte');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({ maintenance: [], bills: [] });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'maison';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    return {
+      maintenanceEmpty: all.includes('synchronisés avec l’Agenda général'),
+      billsEmpty: all.includes('paiements et montants sont synchronisés avec l’onglet Budget'),
+      zeroBadges: all.includes('0 à prévoir') && all.includes('0 à payer'),
+      zeroFooter: all.includes('0 révision programmée') && all.includes('0 document'),
+    };
+  })()`);
+  assert(result.maintenanceEmpty, 'L’état vide Entretien doit mentionner la synchro avec l’Agenda général');
+  assert(result.billsEmpty, 'L’état vide Factures doit mentionner la synchro avec Budget sans doublon');
+  assert(result.zeroBadges, 'Les badges de statut doivent afficher 0 à prévoir / 0 à payer à vide');
+  assert(result.zeroFooter, 'Les bandeaux doivent afficher 0 révision programmée et 0 document');
+}

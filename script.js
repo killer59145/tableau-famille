@@ -463,10 +463,10 @@
 
     const FAMILY_HUB_MODULES = {
       maintenance: {
-        icon: '🔧', title: 'Entretien de la maison', description: 'Appareils, garanties, réparations, notes et photos.',
+        icon: '🔧', title: 'Équipements & Entretien', description: 'Appareils, garanties, réparations et planning d’intervention.',
         fields: [
           { key: 'name', label: 'Appareil ou élément', type: 'text', required: true, max: 100, placeholder: 'Ex. Chaudière' },
-          { key: 'category', label: 'Type', type: 'text', max: 80, placeholder: 'Ex. Chauffage' },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Appareils', 'Garanties', 'Réparations', 'Planning'] },
           { key: 'warranty', label: 'Garantie / date de fin', type: 'text', max: 100, placeholder: 'Ex. 12/2027' },
           { key: 'lastService', label: 'Dernier entretien', type: 'date' },
           { key: 'cost', label: 'Coût du dernier entretien (€)', type: 'number', min: '0', step: '0.01', max: 30, placeholder: 'Ex. 120' },
@@ -476,12 +476,14 @@
         ],
       },
       bills: {
-        icon: '🧾', title: 'Factures de la maison', description: 'Électricité, eau, gaz, internet et statut de paiement.',
+        icon: '🧾', title: 'Contrats & Factures Maison', description: 'Énergies, internet, assurances et justificatifs.',
         fields: [
-          { key: 'name', label: 'Facture', type: 'text', required: true, max: 80, placeholder: 'Ex. Électricité' },
+          { key: 'name', label: 'Facture / contrat', type: 'text', required: true, max: 80, placeholder: 'Ex. Électricité' },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Énergies', 'Internet / Box', 'Assurance Habitation', 'Factures & Pièces Jointes'] },
           { key: 'amount', label: 'Montant (€)', type: 'number', required: true, min: '0', step: '0.01', max: 30, placeholder: 'Ex. 84.50' },
           { key: 'dueDate', label: 'Échéance', type: 'date' },
           { key: 'paid', label: 'Facture payée', type: 'checkbox' },
+          { key: 'document', label: 'Justificatif (PDF ou scan)', type: 'file' },
           { key: 'notes', label: 'Notes', type: 'textarea', max: 500 },
         ],
       },
@@ -531,6 +533,10 @@
       const photo = String(value || '');
       return photo.length <= 500000 && /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(photo) ? photo : '';
     }
+    function normalizeFamilyDocument(value) {
+      const doc = String(value || '');
+      return doc.length <= 500000 && /^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,[a-z0-9+/=]+$/i.test(doc) ? doc : '';
+    }
     function normalizeFamilyEntry(moduleKey, raw, index = 0) {
       const config = FAMILY_HUB_MODULES[moduleKey];
       if (!config || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -538,6 +544,10 @@
       config.fields.forEach((field) => {
         if (field.key === 'photo') {
           entry.photo = normalizeFamilyPhoto(raw.photo);
+          return;
+        }
+        if (field.type === 'file') {
+          entry[field.key] = normalizeFamilyDocument(raw[field.key]);
           return;
         }
         let value = raw[field.key];
@@ -617,7 +627,7 @@
         return String(entry[field.key] || '').trim().length > 0;
       });
     }
-    function upsertFamilyEntry(moduleKey, id, values, photo) {
+    function upsertFamilyEntry(moduleKey, id, values, photo, document) {
       if (!FAMILY_HUB_MODULES[moduleKey]) return null;
       const list = familyHubList(moduleKey);
       const existing = id ? list.find((entry) => entry.id === id) : null;
@@ -626,6 +636,8 @@
       if (!validateFamilyEntry(moduleKey, entry)) return null;
       entry.id = existing ? existing.id : newFamilyId(moduleKey);
       entry.photo = normalizeFamilyPhoto(photo === undefined ? (existing?.photo || '') : photo);
+      const docField = FAMILY_HUB_MODULES[moduleKey].fields.find((field) => field.type === 'file' && field.key !== 'photo');
+      if (docField) entry[docField.key] = normalizeFamilyDocument(document === undefined ? (existing?.[docField.key] || '') : document);
       if (existing) Object.assign(existing, entry);
       else list.unshift(entry);
       return entry;
@@ -662,7 +674,7 @@
     }
     function familyEntryDetailsHtml(moduleKey, entry) {
       const config = FAMILY_HUB_MODULES[moduleKey];
-      return config.fields.filter((field) => !['photo', 'name', 'person'].includes(field.key)).map((field) => {
+      return config.fields.filter((field) => !['photo', 'name', 'person', 'document'].includes(field.key)).map((field) => {
         const value = entry[field.key];
         if (field.type !== 'checkbox' && (value === '' || value === undefined || value === null)) return '';
         return `<div class="family-meta-item"><span class="family-meta-label">${escapeHtml(field.label)}</span><strong>${escapeHtml(familyFieldValue(field, value))}</strong></div>`;
@@ -670,12 +682,13 @@
     }
     function familyEntryHtml(moduleKey, entry) {
       const photo = entry.photo ? `<img class="family-photo" src="${escapeHtml(entry.photo)}" alt="" />` : '';
+      const docBadge = entry.document ? `<a class="family-doc-badge" href="${escapeHtml(entry.document)}" target="_blank" rel="noopener" title="Ouvrir le justificatif">📎 Justificatif</a>` : '';
       const details = familyEntryDetailsHtml(moduleKey, entry);
       let toggle = '';
       if (moduleKey === 'bills') toggle = `<button type="button" class="family-small-button" data-family-toggle="paid" data-family-module="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">${entry.paid ? '✅ Payée' : '⏳ Marquer payée'}</button>`;
       if (moduleKey === 'birthdays') toggle = `<button type="button" class="family-small-button" data-family-toggle="bought" data-family-module="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">${entry.bought ? '🎁 Cadeau acheté' : '🎁 Marquer acheté'}</button>`;
       return `<article class="family-entry">
-        <div class="family-entry-head">${photo}<div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(familyEntryTitle(moduleKey, entry))}</h3></div></div>
+        <div class="family-entry-head">${photo}<div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(familyEntryTitle(moduleKey, entry))}</h3>${docBadge}</div></div>
         ${details ? `<div class="family-entry-meta">${details}</div>` : ''}
         <div class="family-entry-actions">${toggle}<button type="button" class="family-small-button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Modifier</button><button type="button" class="family-danger-button" data-family-delete="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Supprimer</button></div>
       </article>`;
@@ -688,7 +701,7 @@
       if (field.type === 'checkbox') return `<label class="family-check" for="${id}"><input id="${id}" data-family-field="${field.key}" type="checkbox" ${value ? 'checked' : ''} /><span>${escapeHtml(field.label)}</span></label>`;
       if (field.type === 'textarea') return `<div class="family-field">${label}<textarea id="${id}" data-family-field="${field.key}" class="family-input family-textarea" maxlength="${field.max || 3000}" ${required}>${escapeHtml(value)}</textarea></div>`;
       if (field.type === 'select') return `<div class="family-field">${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
-      if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="image/*" class="family-input" /></div>`;
+      if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="${field.key === 'document' ? 'image/*,.pdf' : 'image/*'}" class="family-input" /></div>`;
       const min = field.min !== undefined ? `min="${escapeHtml(field.min)}"` : '';
       const step = field.step !== undefined ? `step="${escapeHtml(field.step)}"` : '';
       const placeholder = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
@@ -815,13 +828,51 @@
         ${familyDashboardCard('📇 Contacts & Urgences', 'famille', contactsBody, 'family-contacts-card', 'Ouvrir →', '<button type="button" data-family-hub-tab="famille">Voir tous les contacts →</button>', `${stats.contacts} enregistré${stats.contacts > 1 ? 's' : ''}`)}
       </div>`;
     }
+    const FAMILY_MAISON_FILTERS = {
+      maintenance: [['all', 'Tous'], ['Appareils', 'Appareils'], ['Garanties', 'Garanties'], ['Réparations', 'Réparations'], ['Planning', 'Planning']],
+      bills: [['all', 'Tous'], ['Énergies', 'Énergies'], ['Internet / Box', 'Internet / Box'], ['Assurance Habitation', 'Assurance Habitation'], ['Factures & Pièces Jointes', 'Factures & Pièces Jointes']],
+    };
+    const familyMaisonFilters = { maintenance: 'all', bills: 'all' };
+    function familyMaisonCard(moduleKey) {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      const entries = familyHubList(moduleKey);
+      const activeFilter = familyMaisonFilters[moduleKey];
+      const filtered = activeFilter === 'all' ? entries : entries.filter((entry) => entry.category === activeFilter);
+      const filters = FAMILY_MAISON_FILTERS[moduleKey].map(([value, label]) => `<button type="button" data-family-maison-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${escapeHtml(label)}</button>`).join('');
+      let statusBadge = '', syncBadge = '', emptyText = '', footer = '';
+      if (moduleKey === 'maintenance') {
+        const upcoming = entries.filter((entry) => entry.nextService).length;
+        statusBadge = `<span class="family-card-badge">${upcoming} à prévoir</span>`;
+        syncBadge = '<span class="family-sync-badge">Synchro Agenda ✓</span>';
+        emptyText = 'Aucun équipement pour le moment. Les interventions et rappels programmés dans le planning sont synchronisés avec l’Agenda général — le suivi précis de chaque équipement reste ici.';
+        footer = `<div class="family-card-sync-bar">🗓️ Rappels &amp; Planning : ${upcoming} révision${upcoming > 1 ? 's' : ''} programmée · Synchronisé avec l’Agenda général ✓</div>`;
+      } else {
+        const unpaid = entries.filter((entry) => !entry.paid).length;
+        const docs = entries.filter((entry) => entry.document).length;
+        statusBadge = `<span class="family-card-badge">${unpaid} à payer</span>`;
+        syncBadge = '<span class="family-sync-badge">Synchro Budget ✓</span>';
+        emptyText = 'Aucune facture pour le moment. La trace et les documents (PDF, scans) sont conservés ici ; les paiements et montants sont synchronisés avec l’onglet Budget, sans doublon.';
+        footer = `<div class="family-card-sync-bar">🗄 Coffre-fort &amp; Justificatifs : ${docs} document${docs > 1 ? 's' : ''} · Archives &amp; traces synchronisées avec Budget ✓</div>`;
+      }
+      const list = filtered.length ? filtered.map((entry) => familyEntryHtml(moduleKey, entry)).join('') : `<p class="family-empty">${escapeHtml(activeFilter === 'all' ? emptyText : 'Aucun élément dans cette catégorie.')}</p>`;
+      return `<section class="panel-card family-card family-maison-card">
+        <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><div class="family-card-head-badges">${statusBadge}${syncBadge}</div><button type="button" class="family-small-button family-maison-add" data-family-add="${moduleKey}">+ Ajouter</button></div>
+        <p class="family-description">${escapeHtml(config.description)}</p>
+        <div class="family-maison-filters" role="group" aria-label="Filtrer les entrées">${filters}</div>
+        <div class="family-list">${list}</div>
+        ${footer}
+      </section>`;
+    }
+    function familyMaisonView() {
+      return `<div class="family-grid family-maison-grid">${familyMaisonCard('maintenance')}${familyMaisonCard('bills')}</div>`;
+    }
     function renderFamilyHub() {
       const root = document.getElementById('tab-family');
       if (!root) return;
       const isDashboard = familyHubTab === 'bord';
       const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab && item.keys.length) || FAMILY_HUB_GROUPS[1];
       const nav = FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" aria-pressed="${familyHubTab === item.id}" class="${familyHubTab === item.id ? 'fin-active' : ''}">${item.label}</button>`).join('');
-      const notebooks = `<div class="family-grid">${group.keys.map((key) => {
+      const notebooks = familyHubTab === 'maison' ? familyMaisonView() : `<div class="family-grid">${group.keys.map((key) => {
         const config = FAMILY_HUB_MODULES[key];
         const entries = familyHubList(key);
         return `<section class="panel-card family-card p-4">
@@ -835,8 +886,8 @@
     function updateFamilyPhotoPreview() {
       const box = document.getElementById('family-entry-photo-preview');
       if (!box) return;
-      box.innerHTML = familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : '';
-      box.classList.toggle('hidden', !familyEditorPhoto);
+      box.innerHTML = `${familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : ''}${familyEditorDocument ? `<span class="family-doc-badge">📎 ${familyEditorDocument.startsWith('data:application/pdf') ? 'PDF joint' : 'Scan joint'}</span>` : ''}`;
+      box.classList.toggle('hidden', !familyEditorPhoto && !familyEditorDocument);
     }
     function openFamilyEditor(moduleKey, id = '') {
       const config = FAMILY_HUB_MODULES[moduleKey];
@@ -849,6 +900,7 @@
       document.getElementById('family-entry-submit').textContent = entry ? 'Enregistrer les modifications ✓' : 'Ajouter au carnet ✓';
       document.getElementById('family-entry-fields').innerHTML = config.fields.map((field) => familyFieldHtml(field, entry || {})).join('');
       familyEditorPhoto = entry?.photo || '';
+      familyEditorDocument = entry?.document || '';
       updateFamilyPhotoPreview();
       const modal = document.getElementById('family-entry-modal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
@@ -857,8 +909,10 @@
       const modal = document.getElementById('family-entry-modal');
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       familyEditorPhoto = '';
+      familyEditorDocument = '';
     }
     let familyEditorPhoto = '';
+    let familyEditorDocument = '';
     let familyHubTab = 'bord';
 
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
@@ -873,6 +927,7 @@
       }
       if (button.dataset.familyOpenMobilite) { openMobilitePage(button.dataset.familyOpenMobilite); return; }
       if (button.dataset.familyMaintenanceFilter) { familySharedMaintenanceFilter = button.dataset.familyMaintenanceFilter; renderFamilyHub(); return; }
+      if (button.dataset.familyMaisonFilter) { familyMaisonFilters[button.dataset.familyMaisonFilter] = button.dataset.filterValue || 'all'; renderFamilyHub(); return; }
       if (button.dataset.familyJump) {
         state.activeTab = button.dataset.familyJump;
         saveState(); renderNavigation();
@@ -900,10 +955,15 @@
     document.getElementById('family-entry-close')?.addEventListener('click', closeFamilyEditor);
     document.getElementById('family-entry-fields')?.addEventListener('change', (event) => {
       const input = event.target;
-      if (input.dataset.familyField !== 'photo') return;
+      const fieldKey = input.dataset.familyField;
+      if (fieldKey !== 'photo' && fieldKey !== 'document') return;
       const file = input.files && input.files[0];
       if (!file) return;
-      fileToPhotoDataUrl(file).then((dataUrl) => { familyEditorPhoto = dataUrl; updateFamilyPhotoPreview(); showToast('✓ Photo prête à enregistrer'); }).catch(() => showToast('Photo illisible'));
+      const readFile = fieldKey === 'document' ? fileToDocumentDataUrl : fileToPhotoDataUrl;
+      readFile(file).then((dataUrl) => {
+        if (fieldKey === 'photo') familyEditorPhoto = dataUrl; else familyEditorDocument = dataUrl;
+        updateFamilyPhotoPreview(); showToast('✓ Fichier prêt à enregistrer');
+      }).catch(() => showToast('Fichier illisible'));
     });
     document.getElementById('family-entry-form')?.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -911,10 +971,10 @@
       const id = document.getElementById('family-entry-id').value;
       const values = {};
       document.querySelectorAll('#family-entry-fields [data-family-field]').forEach((field) => {
-        if (field.dataset.familyField === 'photo') return;
+        if (field.dataset.familyField === 'photo' || field.dataset.familyField === 'document') return;
         values[field.dataset.familyField] = field.type === 'checkbox' ? field.checked : field.value;
       });
-      const entry = upsertFamilyEntry(moduleKey, id, values, familyEditorPhoto);
+      const entry = upsertFamilyEntry(moduleKey, id, values, familyEditorPhoto, familyEditorDocument);
       if (!entry) { showToast('⚠️ Remplis les champs obligatoires'); return; }
       if (!saveState()) return;
       closeFamilyEditor(); renderFamilyHub(); showToast('✓ Enregistré sur cette tablette');
@@ -7854,6 +7914,15 @@
         if (!name) { stockSay('Nom introuvable : écris-le dans la liste, il sera mémorisé.'); return; }
         applyProductName(code, name);
         stockSay(`✓ ${name}`); refreshStock();
+      });
+    }
+    function fileToDocumentDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (file.size > 400000) { reject(new Error('taille')); return; }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('lecture'));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
       });
     }
     function fileToPhotoDataUrl(file) {
