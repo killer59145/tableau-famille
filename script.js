@@ -978,6 +978,27 @@
         return `<section class="family-modal-section"><h4 class="family-modal-section-title">${section.icon ? `${section.icon} ` : ''}${escapeHtml(section.label)}</h4><div class="family-modal-section-grid">${fieldsHtml}</div></section>`;
       }).join('');
     }
+    const ACTION_FIELD_SECTIONS = [
+      { key: 'infos', icon: '', label: 'Informations', types: ['text', 'select', 'vehicleSelect', 'tel', 'email'] },
+      { key: 'planning', icon: '📅', label: 'Planification & rappels', types: ['date', 'time', 'datetime-local'] },
+      { key: 'details', icon: '🔎', label: 'Détails & notes', types: ['number', 'textarea'] },
+      { key: 'pieces', icon: '📎', label: 'Pièces jointes', types: ['file'] },
+    ];
+    function actionFieldSectionOf(field) {
+      if (field.vehicleSelect) return 'infos';
+      if (field.type === 'file') return 'pieces';
+      if (field.type === 'date' || field.type === 'time' || field.type === 'datetime-local') return 'planning';
+      if (field.type === 'number' || field.type === 'textarea') return 'details';
+      return 'infos';
+    }
+    function actionFieldsSectionsHtml(fields, renderField) {
+      return ACTION_FIELD_SECTIONS.map((section) => {
+        const sectionFields = fields.filter((field) => actionFieldSectionOf(field) === section.key);
+        if (!sectionFields.length) return '';
+        const fieldsHtml = sectionFields.map(renderField).join('');
+        return `<section class="family-modal-section action-modal-section"><h4 class="family-modal-section-title">${section.icon ? `${section.icon} ` : ''}${escapeHtml(section.label)}</h4><div class="family-modal-section-grid">${fieldsHtml}</div></section>`;
+      }).join('');
+    }
     function syncFamilyEntryConditional() {
       const form = document.getElementById('family-entry-fields');
       if (!form) return;
@@ -10162,7 +10183,7 @@
       document.getElementById('pet-action-title').textContent = action.title;
       const names = ['Papa', 'Maman', 'Hugo', ...customNames()];
       const values = action.open(petActionIndex) || {};
-      document.getElementById('pet-action-body').innerHTML = action.fields.map((f) => {
+      document.getElementById('pet-action-body').innerHTML = actionFieldsSectionsHtml(action.fields, (f) => {
         const value = values[f.id] || '';
         const required = f.required ? ' required' : '';
         let control;
@@ -10175,7 +10196,7 @@
           control = `<input id="${f.id}" data-pet-field="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}"${f.list ? ` list="${f.list}"` : ''} value="${escapeHtml(value)}" class="pet-input" />`;
         }
         return `<div class="pet-field"><label class="pet-label" for="${f.id}">${f.label}</label>${control}</div>`;
-      }).join('');
+      });
       if (key === 'sortie') {
         const places = [...(Array.isArray(state.dog?.lieux) ? state.dog.lieux : []), ...(Array.isArray(state.dog?.parcours) ? state.dog.parcours : [])].map((x) => x.name).filter(Boolean);
         document.getElementById('pet-action-body').insertAdjacentHTML('beforeend', `<datalist id="pet-lieux-datalist">${places.map((p) => `<option value="${escapeHtml(p)}">`).join('')}</datalist>`);
@@ -11327,7 +11348,7 @@
       const title = document.getElementById('mobilite-action-title');
       if (title) title.textContent = action.title;
       const body = document.getElementById('mobilite-action-body');
-      if (body) body.innerHTML = action.fields.map((field) => {
+      if (body) body.innerHTML = actionFieldsSectionsHtml(action.fields, (field) => {
         const value = values[field.id] ?? '';
         const required = field.required ? ' required' : '';
         let control;
@@ -11344,7 +11365,7 @@
           control = `<input id="${field.id}" type="${field.type || 'text'}"${field.step ? ` step="${field.step}"` : ''}${required} placeholder="${escapeHtml(field.placeholder || '')}" value="${escapeHtml(value)}" class="pet-input" />`;
         }
         return `<div class="pet-field"><label class="pet-label" for="${field.id}">${escapeHtml(field.label)}</label>${control}</div>`;
-      }).join('');
+      });
       const modal = document.getElementById('mobilite-action-modal');
       if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
     }

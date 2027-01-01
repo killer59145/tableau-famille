@@ -4462,3 +4462,60 @@ html[data-theme="light"] .family-modal .family-field-label { color: #475569; }
 .family-modal-footer { padding-top: 4px; border-top: 1px solid rgba(148,163,184,.15); padding-top: 12px; }
 
 .mr-auto { margin-right: auto; }
+
+/* ===== Unification de TOUTES les modales de formulaires ===== */
+#delete-task-modal .panel-card,
+#reassign-modal .panel-card,
+#mobilite-action-modal .panel-card,
+#pet-action-modal .panel-card,
+#pet-rdvs-modal .panel-card,
+#pet-list-modal .panel-card,
+#pet-weight-history-modal .panel-card,
+#parent-confirm-modal .panel-card,
+#bilan-modal .panel-card,
+#dish-modal .panel-card,
+#stock-edit .panel-card,
+#stock-modal .panel-card,
+#profile-universe-modal .panel-card,
+#mission-completion-modal .panel-card {
+  max-width: 42rem;
+  max-height: 92dvh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#delete-task-modal .panel-card::-webkit-scrollbar,
+#reassign-modal .panel-card::-webkit-scrollbar,
+#mobilite-action-modal .panel-card::-webkit-scrollbar,
+#pet-action-modal .panel-card::-webkit-scrollbar,
+#pet-rdvs-modal .panel-card::-webkit-scrollbar,
+#pet-list-modal .panel-card::-webkit-scrollbar,
+#pet-weight-history-modal .panel-card::-webkit-scrollbar,
+#parent-confirm-modal .panel-card::-webkit-scrollbar,
+#bilan-modal .panel-card::-webkit-scrollbar,
+#dish-modal .panel-card::-webkit-scrollbar,
+#stock-edit .panel-card::-webkit-scrollbar,
+#stock-modal .panel-card::-webkit-scrollbar,
+#profile-universe-modal .panel-card::-webkit-scrollbar,
+#mission-completion-modal .panel-card::-webkit-scrollbar { display: none; width: 0; }
+/* Champs tactiles et labels harmonises */
+.pet-input { min-height: 48px; }
+.pet-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+/* Grille 2 colonnes dans les bodies de formulaires dynamiques */
+#mobilite-action-body, #pet-action-body { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+@media (min-width: 640px) {
+  #mobilite-action-body, #pet-action-body { grid-template-columns: 1fr 1fr; }
+  #mobilite-action-body .pet-field:has(textarea),
+  #pet-action-body .pet-field:has(textarea),
+  #mobilite-action-body .pet-field:has(input[type="file"]),
+  #pet-action-body .pet-field:has(input[type="file"]) { grid-column: 1 / -1; }
+}
+/* Bouton Enregistrer en ambre sur les modales de formulaires */
+#mobilite-action-ok, #pet-action-ok, #family-entry-submit { background: #F59E0B; color: #1C1917; }
+#mobilite-action-ok:hover, #pet-action-ok:hover { background: #FBBF24; }
+#mobilite-action-body, #pet-action-body { display: flex; flex-direction: column; gap: 12px; }
+.family-modal-section-grid .pet-field:has(textarea),
+.family-modal-section-grid .pet-field:has(input[type="file"]) { grid-column: 1 / -1; }
+.action-modal-section .pet-field { min-width: 0; }
+#mission-completion-confirm, #profile-universe-tasks { background: #F59E0B; color: #1C1917; }
+#mission-completion-confirm:hover, #profile-universe-tasks:hover { background: #FBBF24; }
+#dish-modal .family-field-label, #stock-modal .family-field-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
