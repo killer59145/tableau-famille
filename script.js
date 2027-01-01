@@ -469,6 +469,7 @@
           { key: 'category', label: 'Type', type: 'text', max: 80, placeholder: 'Ex. Chauffage' },
           { key: 'warranty', label: 'Garantie / date de fin', type: 'text', max: 100, placeholder: 'Ex. 12/2027' },
           { key: 'lastService', label: 'Dernier entretien', type: 'date' },
+          { key: 'cost', label: 'Coût du dernier entretien (€)', type: 'number', min: '0', step: '0.01', max: 30, placeholder: 'Ex. 120' },
           { key: 'nextService', label: 'Prochain entretien', type: 'date' },
           { key: 'notes', label: 'Réparations et notes', type: 'textarea', max: 1200 },
           { key: 'photo', label: 'Photo', type: 'file' },
@@ -519,7 +520,8 @@
     const FAMILY_HUB_GROUPS = [
       { id: 'bord', label: '📊 Tableau de bord', keys: [] },
       { id: 'maison', label: '🏠 Maison', keys: ['maintenance', 'bills'] },
-      { id: 'famille', label: '👥 Famille', keys: ['contacts', 'birthdays', 'health'] },
+      { id: 'famille', label: '👥 Foyer', keys: ['contacts', 'birthdays', 'health'] },
+      { id: 'mobilite', label: '🚗 Mobilité', keys: [] },
     ];
 
     function emptyFamilyHub() {
@@ -654,7 +656,7 @@
     }
     function familyFieldValue(field, value) {
       if (field.type === 'checkbox') return value ? 'Oui' : 'Non';
-      if (field.key === 'amount') return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)} €` : String(value || '');
+      if (field.key === 'amount' || field.key === 'cost') return Number.isFinite(Number(value)) ? `${Number(value).toFixed(2)} €` : String(value || '');
       if (field.type === 'date') return familyFormatDate(value);
       return String(value || '');
     }
@@ -707,6 +709,14 @@
       if (next < from) next = makeDate(year + 1);
       return next;
     }
+    function familyProfileShortcutsHtml() {
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const profiles = homeFamilyProfiles().map((profile) => {
+        const visual = homeProfileVisual(profile, uploaded);
+        return `<button type="button" class="home-profile-button" data-home-profile="${escapeHtml(profile.key)}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
+      }).join('');
+      return `<div class="family-profile-shortcuts"><div class="home-family-avatars">${profiles}</div><button type="button" class="home-add-member" data-family-jump="settings" data-family-add-profile="1" title="Gérer les profils famille" aria-label="Gérer les profils famille">＋</button></div>`;
+    }
     function familyDashboardStats() {
       const today = todayISO();
       const byDate = (key) => (a, b) => String(a[key] || '9999-12-31').localeCompare(String(b[key] || '9999-12-31'));
@@ -724,39 +734,117 @@
       return Number.isFinite(amount) ? `${amount.toFixed(2)} €` : '';
     }
     function familyDashboardItem(moduleKey, entry, title, detail, tone = '') {
-      return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div><button type="button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Ouvrir</button></div>`;
+      return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div></div>`;
     }
-    function familyDashboardCard(title, tab, body, cls = '') {
-      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3><button type="button" data-family-hub-tab="${tab}">Ouvrir →</button></div>${body}</section>`;
+    function familyDashboardCard(title, tab, body, cls = '', actionLabel = 'Ouvrir →', footer = '') {
+      const actionAttribute = tab === 'budget' ? 'data-family-jump="budget"' : tab === 'mobilite' ? 'data-family-open-mobilite="accueil"' : `data-family-hub-tab="${tab}"`;
+      const action = tab && actionLabel ? `<button type="button" ${actionAttribute}>${actionLabel}</button>` : '';
+      const footerContent = [footer, action].filter(Boolean).join('');
+      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3></div>${body}${footerContent ? `<div class="family-card-footer">${footerContent}</div>` : ''}</section>`;
+    }
+    let familySharedMaintenanceFilter = 'all';
+    function familySharedMaintenanceEntries() {
+      const home = familyHubList('maintenance').map((entry, index) => ({
+        key: `home-${entry.id || index}`,
+        kind: 'home',
+        id: String(entry.id || ''),
+        index,
+        title: entry.name || 'Entretien maison',
+        date: entry.lastService || entry.nextService || '',
+        detail: [entry.category, entry.nextService ? `Prochain : ${familyFormatDate(entry.nextService)}` : ''].filter(Boolean).join(' · '),
+        cost: Math.max(0, Number(entry.cost) || 0),
+      }));
+      const vehicles = petObjectEntries(mobiliteData().maintenance).map(({ value: entry, index }) => ({
+        key: `vehicle-${entry.id || index}`,
+        kind: 'vehicle',
+        id: String(entry.id || ''),
+        index,
+        title: entry.type || 'Entretien véhicule',
+        date: entry.date || entry.nextDate || '',
+        detail: [mobiliteVehicleLabel(entry.vehicleId), entry.garage, entry.nextDate ? `Prochain : ${mobiliteDateLabel(entry.nextDate)}` : ''].filter(Boolean).join(' · '),
+        cost: Math.max(0, mobiliteNumber(entry.cost)),
+      }));
+      return [...home, ...vehicles].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    }
+    function familySharedMaintenanceCard() {
+      const entries = familySharedMaintenanceEntries();
+      const filtered = entries.filter((entry) => familySharedMaintenanceFilter === 'all' || entry.kind === familySharedMaintenanceFilter);
+      const rows = filtered.slice(0, 3).map((entry) => {
+        const isHome = entry.kind === 'home';
+        const cost = entry.cost > 0 ? ` · ${familyDashboardAmount(entry.cost)}` : '';
+        const detail = [isHome ? 'Maison' : 'Véhicule', entry.detail, cost].filter(Boolean).join(' · ');
+        return `<div class="family-dash-row"><div><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(detail)}</small></div></div>`;
+      }).join('');
+      const filters = [['all', 'Tous'], ['vehicle', 'Véhicules'], ['home', 'Maison']].map(([value, label]) => `<button type="button" data-family-maintenance-filter="${value}" aria-pressed="${familySharedMaintenanceFilter === value}" class="${familySharedMaintenanceFilter === value ? 'fin-active' : ''}">${label}</button>`).join('');
+      const upcoming = entries.filter((entry) => String(entry.detail || '').includes('Prochain')).length;
+      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien · ${upcoming} à prévoir</h3><span class="family-description">${entries.length} entrées</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-hub-tab="maison">Ouvrir le carnet commun →</button></div></section>`;
+    }
+    function familyUniverseHtml() {
+      const vehicleCount = mobiliteData().vehicles.length;
+      const mobiliteLinks = [['accueil', 'Tableau de bord'], ['vehicules', 'Véhicules'], ['suivi', 'Suivi & Rappels'], ['documents', 'Documents']]
+        .map(([view, label]) => `<button type="button" data-family-open-mobilite="${view}">${label}</button>`).join('');
+      return `<div class="family-universe-grid">
+        <section class="panel-card family-universe-card"><div class="pd-head"><h3>⌂ Foyer</h3><span class="family-description">Espace commun</span></div><p class="family-description">Les profils servent de filtres, pas de pages séparées.</p><div class="family-universe-links"><button type="button" data-family-jump="tasks">✓ Tâches</button><button type="button" data-family-jump="agenda">📅 Agenda</button><button type="button" data-family-hub-tab="maison">🏠 Maison</button><button type="button" data-family-hub-tab="famille">👥 Foyer</button></div></section>
+        <section class="panel-card family-universe-card family-mobilite-universe"><div class="pd-head"><h3>🚗 Mobilité</h3><span class="family-description">${vehicleCount} véhicules</span></div><p class="family-description">Sous-menu de Maison &amp; Famille</p><div class="family-universe-links">${mobiliteLinks}</div></section>
+      </div>`;
     }
     function familyDashboardHtml() {
       const stats = familyDashboardStats();
       const total = stats.bills.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
-      const kpi = (icon, label, value, detail) => `<div class="family-kpi"><span>${icon} ${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
-      const bills = stats.bills.slice(0, 4).map((entry) => {
+      const budget = state.budget && Array.isArray(state.budget.depenses) ? state.budget : normalizeBudget(null, stats.today);
+      const monthTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
+      const data = mobiliteData();
+      const vehicles = petObjectEntries(data.vehicles).map(({ value }) => value);
+      const mobilityDeadlines = petObjectEntries(data.deadlines).filter(({ value }) => value.date || (value.mileage !== '' && value.mileage !== null && value.mileage !== undefined));
+      const kpi = (icon, label, value, detail) => `<div class="panel-card family-kpi"><span>${icon} ${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
+      const bills = stats.bills.slice(0, 3).map((entry) => {
         const due = entry.dueDate ? `Échéance ${familyFormatDate(entry.dueDate)}` : '';
         const tone = entry.dueDate && entry.dueDate < stats.today ? 'family-overdue' : '';
         return familyDashboardItem('bills', entry, entry.name || 'Facture', [familyDashboardAmount(entry.amount), due].filter(Boolean).join(' · '), tone);
       }).join('');
-      const health = stats.health.slice(0, 4).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
-      const maintenance = stats.maintenance.slice(0, 4).map((entry) => familyDashboardItem('maintenance', entry, entry.name || 'Entretien', [entry.nextService ? `Prochain : ${familyFormatDate(entry.nextService)}` : '', entry.category].filter(Boolean).join(' · '))).join('');
-      const birthdays = stats.birthdays.slice(0, 4).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
+      const health = stats.health.slice(0, 3).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
+      const birthdays = stats.birthdays.slice(0, 3).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
+      const contacts = familyHubList('contacts').slice(0, 3);
+      const contactRows = contacts.map((entry) => `<div class="family-dash-row"><div><strong>${escapeHtml(entry.name || 'Contact')}</strong><small>${escapeHtml([entry.category, entry.phone].filter(Boolean).join(' · '))}</small></div></div>`).join('');
+      const vehicleRows = vehicles.slice(0, 3).map((vehicle) => {
+        const next = mobilityDeadlines.find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
+        const status = next ? `${next.type || 'Échéance'}${next.date ? ` · ${mobiliteDateLabel(next.date)}` : ''}` : 'Statut OK';
+        const mileage = mobiliteNumber(vehicle.mileage);
+        const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
+        const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+        const photo = photoSrc ? `<img class="family-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="family-vehicle-photo family-vehicle-photo-empty">🚗</span>';
+        const detail = [vehicle.owner, mileageLabel, status].filter(Boolean).join(' · ');
+        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line"><button type="button" class="family-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photo}</button><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
+      }).join('');
       const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
-      const quick = [['bills', '🧾 Facture'], ['maintenance', '🔧 Entretien'], ['contacts', '📇 Contact'], ['birthdays', '🎂 Anniversaire'], ['health', '🩺 Santé']]
-        .map(([key, label]) => `<button type="button" data-family-add="${key}">${label}</button>`).join('');
+      const quick = [
+        ['data-family-add="bills"', '＋ Facture'],
+        ['data-family-add="maintenance"', '＋ Entretien'],
+        ['data-family-jump="agenda"', '＋ RDV / Agenda'],
+        ['data-family-add="contacts"', '＋ Contact'],
+        ['data-family-add="birthdays"', '＋ Anniversaire'],
+        ['data-family-add="health"', '＋ Santé'],
+        ['data-family-open-mobilite="vehicules"', '＋ Véhicule'],
+        ['data-family-jump="home"', '＋ Note'],
+      ].map(([attribute, label]) => `<button type="button" ${attribute}>${label}</button>`).join('');
+      const mobilityBody = `<div class="family-dash-list">${vehicleRows || empty('Aucun véhicule enregistré.')}</div>`;
+      const contactsBody = `<button type="button" class="family-emergency-button" data-family-emergency="112">🚨 URGENCE · 112 / SAMU</button><div class="family-dash-list">${contactRows || empty('Aucun contact enregistré.')}</div>`;
+      const billsStatus = stats.bills.some((entry) => entry.dueDate && entry.dueDate < stats.today) ? 'À vérifier' : 'À jour';
       return `<div class="family-kpis">
-        ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} €`)}
+        ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} € à jour`)}
         ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
-        ${kpi('🔧', 'Entretiens', String(stats.maintenance.length), 'à venir')}
+        ${kpi('💶', 'Budget du mois', fmtEUR(monthTotal), 'Solde global · voir Budget')}
         ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
-        ${kpi('📇', 'Contacts', String(stats.contacts), 'numéros utiles')}
+        ${kpi('📇', 'Contacts utiles', String(stats.contacts), 'numéros enregistrés')}
       </div>
-      <div class="panel-card family-quick"><div class="pd-head"><h3>Actions rapides</h3><span class="family-description">Sauvegardé sur cette tablette, même sans Internet.</span></div><div class="family-quick-actions">${quick}</div></div>
+      <div class="panel-card family-quick"><div class="pd-head family-quick-head"><h3>Actions rapides</h3><div class="family-quick-actions">${quick}</div></div></div>
       <div class="family-dash-grid">
-        ${familyDashboardCard(`🧾 Factures à payer · ${stats.bills.length}`, 'maison', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills')}
-        ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health')}
-        ${familyDashboardCard(`🔧 Entretien à venir · ${stats.maintenance.length}`, 'maison', maintenance ? `<div class="family-dash-list">${maintenance}</div>` : empty('Aucun entretien programmé.'), 'family-maintenance')}
-        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays')}
+        ${familyDashboardCard(`🧾 Factures & Budget · ${billsStatus}`, 'budget', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', 'Ouvrir Budget →')}
+        ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health', 'Ouvrir →', '<button type="button" data-family-add="health">＋ Ajouter à l’agenda</button>')}
+        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays', 'Ouvrir →', '<button type="button" data-family-add="birthdays">＋ Ajouter</button>')}
+        ${familySharedMaintenanceCard()}
+        ${familyDashboardCard(`🚗 Mobilité · ${vehicles.length} véhicules`, 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →')}
+        ${familyDashboardCard('📇 Contacts & Urgences', 'famille', contactsBody, 'family-contacts-card', 'Ouvrir →', '<button type="button" data-family-hub-tab="famille">Voir tous les contacts →</button>')}
       </div>`;
     }
     function renderFamilyHub() {
@@ -774,7 +862,7 @@
           <div class="family-list">${entries.length ? entries.map((entry) => familyEntryHtml(key, entry)).join('') : '<p class="family-empty">Aucun élément pour le moment.</p>'}</div>
         </section>`;
       }).join('')}</div>`;
-      root.innerHTML = `<div class="tk-bar family-topbar"><h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2><div class="pd-tabs family-hub-nav" role="tablist">${nav}</div></div>${isDashboard ? `<div class="family-dash">${familyDashboardHtml()}</div>` : notebooks}`;
+      root.innerHTML = `<div class="tk-bar family-topbar"><div class="family-topbar-main"><h2 class="font-display text-xl font-extrabold text-white">🏠 Maison &amp; famille</h2><div class="pd-tabs family-hub-nav" role="tablist">${nav}</div></div>${familyProfileShortcutsHtml()}</div>${isDashboard ? `<div class="family-dash">${familyDashboardHtml()}</div>` : notebooks}`;
     }
     function updateFamilyPhotoPreview() {
       const box = document.getElementById('family-entry-photo-preview');
@@ -808,7 +896,23 @@
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
-      if (button.dataset.familyHubTab) { familyHubTab = button.dataset.familyHubTab; renderFamilyHub(); return; }
+      if (button.dataset.homeProfile) { openHomeProfileUniverse(button.dataset.homeProfile); return; }
+      if (button.dataset.familyEmergency) { window.location.href = `tel:${String(button.dataset.familyEmergency).replace(/\D/g, '')}`; return; }
+      if (button.dataset.familyHubTab) {
+        const tab = button.dataset.familyHubTab;
+        if (tab === 'mobilite') { familyHubTab = 'bord'; openMobilitePage('accueil'); return; }
+        familyHubTab = tab; renderFamilyHub(); return;
+      }
+      if (button.dataset.familyOpenMobilite) { openMobilitePage(button.dataset.familyOpenMobilite); return; }
+      if (button.dataset.familyMaintenanceFilter) { familySharedMaintenanceFilter = button.dataset.familyMaintenanceFilter; renderFamilyHub(); return; }
+      if (button.dataset.familyJump) {
+        state.activeTab = button.dataset.familyJump;
+        saveState(); renderNavigation();
+        if (button.dataset.familyAddProfile) setTimeout(() => document.getElementById('settings-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        if (state.activeTab === 'tasks') renderAllTasksPage();
+        if (state.activeTab === 'agenda') renderAgenda();
+        return;
+      }
       if (button.dataset.familyAdd) { openFamilyEditor(button.dataset.familyAdd); return; }
       if (button.dataset.familyEdit) { openFamilyEditor(button.dataset.familyEdit, button.dataset.familyId || ''); return; }
       if (button.dataset.familyDelete) {
@@ -868,10 +972,19 @@
       familyHub: { maintenance: [], bills: [], contacts: [], birthdays: [], health: [] },
       mealTip: 'Prévoir d’allumer le four à 19h15',
       missionIndex: 0,
+      missionCompletions: [],
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [], profileBreed: '', profileSex: '', profileBirthDate: '', profileWeightTarget: '', profileSigns: '', clinicName: '', clinicPractitioner: '', clinicPhone: '', clinicEmergency: '', clinicAddress: '', insurance: { provider: '', contract: '', coverage: '', active: true }, notifications: { meals: true, walks: true, care: true, stock: true, sms: false }, units: 'metric', language: 'fr' },
+      mobilite: {
+        vehicles: [
+          { id: 'veh-mg-luxury', name: 'MG ZS Hybrid+ Luxury', owner: 'Papa', color: 'Blanche', fuel: 'Hybrid+', plate: '', year: '', mileage: '', tank: '', photo: '' },
+          { id: 'veh-mg-confort', name: 'MG ZS Hybrid+ Confort', owner: 'Maman', color: 'Verte', fuel: 'Hybrid+', plate: '', year: '', mileage: '', tank: '', photo: '' },
+          { id: 'veh-clio', name: 'Renault Clio IV', owner: 'Papa', color: 'Blanche', fuel: 'Essence', plate: '', year: '', mileage: '', tank: '', photo: '' },
+        ],
+        fills: [], maintenance: [], deadlines: [], insurance: [], fines: [], documents: [], contacts: [],
+      },
       customMembers: [],
       profileNames: {},
       lastTaskDate: todayISO(),
@@ -1086,6 +1199,12 @@
             qui,
             type,
             note: String((d && d.note) || '').slice(0, 120),
+            ...(d && (d.source === 'mobilite' || d.source === 'maison' || d.mobiliteId) ? {
+              source: d.source === 'maison' ? 'maison' : 'mobilite',
+              mobiliteKind: String(d.mobiliteKind || ''),
+              mobiliteId: String(d.mobiliteId || ''),
+              vehicleId: String(d.vehicleId || ''),
+            } : {}),
           };
         }),
         plafonds,
@@ -1105,6 +1224,50 @@
           epargne: num(o && o.epargne),
         })),
         categories: cats,
+      };
+    }
+    function petObjectEntries(list) {
+      return (Array.isArray(list) ? list : [])
+        .map((value, index) => ({ value, index }))
+        .filter(({ value }) => value && typeof value === 'object' && !Array.isArray(value));
+    }
+    function normalizePetObjectList(list) {
+      return petObjectEntries(list).map(({ value }) => value);
+    }
+    function normalizePetDog(dog) {
+      const source = dog && typeof dog === 'object' && !Array.isArray(dog) ? dog : {};
+      const objectOrEmpty = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      return {
+        ...DEFAULT_STATE.dog,
+        ...source,
+        rdv: { ...DEFAULT_STATE.dog.rdv, ...objectOrEmpty(source.rdv) },
+        insurance: { ...DEFAULT_STATE.dog.insurance, ...objectOrEmpty(source.insurance) },
+        notifications: { ...DEFAULT_STATE.dog.notifications, ...objectOrEmpty(source.notifications) },
+        walks: normalizePetObjectList(source.walks),
+        parcours: normalizePetObjectList(source.parcours),
+        lieux: normalizePetObjectList(source.lieux),
+        vaccins: normalizePetObjectList(source.vaccins),
+        meals: normalizePetObjectList(source.meals),
+        rdvs: normalizePetObjectList(source.rdvs),
+        treatments: normalizePetObjectList(source.treatments),
+        consultations: normalizePetObjectList(source.consultations),
+        docs: normalizePetObjectList(source.docs),
+        weights: normalizePetObjectList(source.weights),
+      };
+    }
+    function normalizeMobilite(mobilite) {
+      const source = mobilite && typeof mobilite === 'object' && !Array.isArray(mobilite) ? mobilite : {};
+      return {
+        ...structuredClone(DEFAULT_STATE.mobilite),
+        ...source,
+        vehicles: Array.isArray(source.vehicles) ? normalizePetObjectList(source.vehicles).map((vehicle) => ({ ...vehicle, photo: normalizeFamilyPhoto(vehicle?.photo) })) : structuredClone(DEFAULT_STATE.mobilite.vehicles),
+        fills: normalizePetObjectList(source.fills),
+        maintenance: normalizePetObjectList(source.maintenance),
+        deadlines: normalizePetObjectList(source.deadlines),
+        insurance: normalizePetObjectList(source.insurance),
+        fines: normalizePetObjectList(source.fines),
+        documents: normalizePetObjectList(source.documents),
+        contacts: normalizePetObjectList(source.contacts),
       };
     }
     function normalizeImportedState(parsed) {
@@ -1154,6 +1317,7 @@
         dishes: normalizeDishes(parsed),
         history: (parsed.history && typeof parsed.history === 'object' && !Array.isArray(parsed.history)) ? parsed.history : {},
         missions: normalizeMissions(parsed),
+        missionCompletions: normalizeMissionCompletions(parsed.missionCompletions, allowedOwners),
         parentPin: /^\d{4}$/.test(String(parsed.parentPin || '')) ? String(parsed.parentPin) : undefined,
         parentPinHash: /^(sha256:[0-9a-f]{64}|fnv:[0-9a-f]{8})$/.test(String(parsed.parentPinHash || '')) ? String(parsed.parentPinHash) : '',
         autoBackups: (Array.isArray(parsed.autoBackups) ? parsed.autoBackups : [])
@@ -1196,7 +1360,8 @@
           };
         })(),
         mealTip: typeof parsed.mealTip === 'string' ? parsed.mealTip : DEFAULT_STATE.mealTip,
-        dog: { ...DEFAULT_STATE.dog, ...(parsed.dog || {}) },
+        dog: normalizePetDog(parsed.dog),
+        mobilite: normalizeMobilite(parsed.mobilite),
         hugo: {
           ...structuredClone(DEFAULT_STATE.hugo),
           ...(parsed.hugo || {}),
@@ -1225,6 +1390,7 @@
     }
 
     let state = loadState();
+    let currentHomeWeather = null;
 
     // ---------- Code parent : stockage par hash (SHA-256 via Web Crypto, repli FNV-1a) ----------
     function fnv1a(str) {
@@ -1264,6 +1430,7 @@
       return endAt ? Math.max(0, Math.ceil((endAt - Date.now()) / 1000)) : fallback;
     }
     let missionInt = null;
+    let missionCompletionContext = null;
 
     let flashSeconds = 180, flashRunning = false, flashInterval = null;
     let surpriseSeconds = 120, surpriseRunning = false, surpriseInterval = null;
@@ -1379,6 +1546,9 @@
 
     function saveState() {
       try {
+        petRebuildSync();
+        mobiliteRebuildSync();
+        mobiliteBudgetSync();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         return true;
       } catch {
@@ -1391,12 +1561,17 @@
     }
     function syncUndoButton() {
       const dis = undoStack.length === 0;
-      ['btn-undo-global', 'btn-undo-kid'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
+      ['btn-undo-global', 'btn-undo-kid', 'btn-pet-undo', 'btn-mobilite-undo'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
     }
     function performUndo() {
       if (!undoStack.length) return;
       state = normalizeImportedState(JSON.parse(undoStack.pop()));
-      saveState(); renderAll(); showToast('↶ Dernière action annulée');
+      saveState(); renderAll();
+      const petModal = document.getElementById('pet-page-modal');
+      if (petModal && !petModal.classList.contains('hidden')) renderPetPage();
+      const mobiliteModal = document.getElementById('mobilite-page-modal');
+      if (mobiliteModal && !mobiliteModal.classList.contains('hidden')) renderMobilitePage();
+      showToast('↶ Dernière action annulée');
     }
     function showToast(msg) {
       const box = document.getElementById('toast-box');
@@ -1443,6 +1618,24 @@
       }));
       return list.length ? list : DEFAULT_MISSIONS.map(m => ({ ...m }));
     }
+    function normalizeMissionCompletions(list, allowedOwners = []) {
+      const allowed = new Set(allowedOwners);
+      return (Array.isArray(list) ? list : []).slice(-100).map((entry, index) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const participants = [...new Set((Array.isArray(entry.participants) ? entry.participants : [])
+          .map(value => String(value || '').trim().slice(0, 40))
+          .filter(value => value && (!allowed.size || allowed.has(value))))].slice(0, 12);
+        const parsedStars = parseInt(entry.hugoStars, 10);
+        return {
+          id: String(entry.id || `mission-completion-${index}`).slice(0, 80),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(entry.date || '')) ? String(entry.date) : '',
+          mission: String(entry.mission || '').trim().slice(0, 65),
+          participants,
+          hugoStars: participants.includes('Hugo') ? Math.max(0, Math.min(3, Number.isFinite(parsedStars) ? parsedStars : 1)) : 0,
+          source: String(entry.source || '').slice(0, 20),
+        };
+      }).filter(Boolean);
+    }
     function getAllMissions() {
       if (!Array.isArray(state.missions) || !state.missions.length) state.missions = normalizeMissions(state);
       return state.missions;
@@ -1487,6 +1680,91 @@
         state.hugo.stars = Math.max(0, state.hugo.stars + amt);
         state.hugo.totalStars = Math.max(0, state.hugo.totalStars + amt);
       }
+    }
+
+    function normalizeMissionParticipants(value) {
+      const allowed = ownerNames();
+      const list = Array.isArray(value) ? value : [value];
+      return [...new Set(list.map(name => String(name || '').trim()).filter(name => allowed.includes(name)))].slice(0, 12);
+    }
+    function completeMission(participants, hugoStars = 0, source = 'dashboard', cx, cy) {
+      const selected = normalizeMissionParticipants(participants);
+      if (!selected.length) { showToast('Sélectionne au moins une personne.'); return null; }
+      const current = getCurrentMission();
+      const includesHugo = selected.includes('Hugo');
+      const parsedStars = parseInt(hugoStars, 10);
+      const stars = includesHugo ? Math.max(1, Math.min(3, Number.isFinite(parsedStars) ? parsedStars : clampStars(state.hugo.missionStars))) : 0;
+      pushUndoSnapshot();
+      missionRunning = false;
+      if (missionInt) { clearInterval(missionInt); missionInt = null; }
+      missionEndAt = null;
+      const completion = {
+        id: `mission-completion-${Date.now()}`,
+        date: todayISO(),
+        mission: current.title,
+        participants: selected,
+        hugoStars: stars,
+        source: String(source || 'dashboard').slice(0, 20),
+      };
+      state.missionCompletions = [...(Array.isArray(state.missionCompletions) ? state.missionCompletions : []), completion].slice(-100);
+      if (stars > 0) addHugoStars(stars, cx, cy, 5);
+      advanceMission();
+      missionSec = (getCurrentMission().min || 7) * 60;
+      saveState(); renderDashboard(); renderKidSpace();
+      const names = selected.map(profileLabel).join(', ');
+      showToast(`Mission validée • ${names}${stars ? ` • +${stars} ⭐ pour Hugo` : ''}`);
+      return completion;
+    }
+    function syncMissionCompletionStars() {
+      const container = document.getElementById('mission-completion-participants');
+      const row = document.getElementById('mission-completion-stars-row');
+      const stars = document.getElementById('mission-completion-stars');
+      if (!row || !stars) return;
+      const hugoInput = container ? Array.from(container.querySelectorAll('input[data-mission-participant]')).find(input => input.value === 'Hugo') : null;
+      const selected = Boolean(hugoInput && hugoInput.checked);
+      row.classList.toggle('hidden', !selected);
+      if (!selected) stars.value = String(clampStars(state.hugo.missionStars || 1));
+      else if (!['1', '2', '3'].includes(stars.value)) stars.value = String(clampStars(state.hugo.missionStars || 1));
+    }
+    function openMissionCompletionModal(source = 'dashboard') {
+      const modal = document.getElementById('mission-completion-modal');
+      if (!modal) return;
+      const remaining = missionRunning ? kidRemain(missionEndAt, missionSec) : 0;
+      missionCompletionContext = { source, resumeSeconds: remaining };
+      missionRunning = false;
+      if (missionInt) { clearInterval(missionInt); missionInt = null; }
+      missionEndAt = null;
+      missionSec = remaining || missionSec;
+      document.getElementById('mission-completion-mission').textContent = getCurrentMission().title;
+      const container = document.getElementById('mission-completion-participants');
+      container.innerHTML = ownerNames().map(name => `
+        <label class="family-check min-h-[48px] rounded-xl bg-white/5 px-3 cursor-pointer">
+          <input type="checkbox" data-mission-participant value="${escapeHtml(name)}" />
+          <span>${escapeHtml(profileLabel(name))}</span>
+        </label>`).join('');
+      document.getElementById('mission-completion-stars').value = String(clampStars(state.hugo.missionStars || 1));
+      syncMissionCompletionStars();
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      renderDashboard(); renderKidSpace();
+    }
+    function closeMissionCompletionModal(resume = false) {
+      const modal = document.getElementById('mission-completion-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      const context = missionCompletionContext;
+      missionCompletionContext = null;
+      if (resume && context && context.resumeSeconds > 0) {
+        missionRunning = true;
+        missionEndAt = Date.now() + context.resumeSeconds * 1000;
+        if (!missionInt) missionInt = setInterval(tickMissionTimer, 1000);
+        renderDashboard(); renderKidSpace();
+      }
+    }
+    function confirmMissionCompletion() {
+      const container = document.getElementById('mission-completion-participants');
+      const selected = container ? Array.from(container.querySelectorAll('input[data-mission-participant]')).filter(input => input.checked).map(input => input.value) : [];
+      const stars = document.getElementById('mission-completion-stars')?.value || '0';
+      const completion = completeMission(selected, stars, missionCompletionContext?.source || 'dashboard');
+      if (completion) closeMissionCompletionModal(false);
     }
 
     const badgeClasses = { Hugo: 'badge-hugo', Papa: 'badge-papa', Maman: 'badge-maman', Famille: 'badge-famille' };
@@ -2177,7 +2455,8 @@
       const hadStars = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
       pushUndoSnapshot();
       if (!t.ownerOverrides) t.ownerOverrides = {};
-      if (newOwner === (t.owner || 'Famille')) delete t.ownerOverrides[iso]; else t.ownerOverrides[iso] = newOwner;
+      const hasRotation = Boolean(t.rotationEnabled && Array.isArray(t.rotationOwners) && t.rotationOwners.length > 0);
+      if (newOwner === (t.owner || 'Famille') && !hasRotation) delete t.ownerOverrides[iso]; else t.ownerOverrides[iso] = newOwner;
       if (!Object.keys(t.ownerOverrides).length) delete t.ownerOverrides;
       if (newOwner === 'Hugo' && t.stars === undefined) t.stars = 1;
       const newStars = taskAwardsHugoStars(t) ? getHugoTaskStars(t) : 0;
@@ -2557,6 +2836,7 @@
     }
     // ---------- Budget v2 : individualisation, filtres, mois, CSV ----------
     let budgetViewKey = budgetMonthKey();
+    let budgetHighlightId = '';
     let budgetFilterQui = 'all';
     let budgetFilterCat = 'all';
     let budgetPage = 'overview';
@@ -2677,6 +2957,7 @@
     function openBudgetEditExpense(id) {
       const d = ((state.budget && state.budget.depenses) || []).find((x) => x.id === id);
       if (!d) return;
+      if (d.source === 'mobilite' || d.source === 'maison' || d.mobiliteId) { showToast('Modifie cette dépense depuis Maison & Famille'); return; }
       budgetEditingId = id;
       const budget = state.budget;
       const setVal = (gid, v) => { const el = document.getElementById(gid); if (el) el.value = v; };
@@ -2722,6 +3003,7 @@
       if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
     function renderBudget() {
+      mobiliteBudgetSync();
       const section = document.getElementById('tab-budget');
       if (!section) return;
       const budget = state.budget || normalizeBudget(null, todayISO());
@@ -2760,16 +3042,21 @@
       const ownerOptions = (selected) => owners.map((o) => `<option value="${escapeHtml(o)}"${o === selected ? ' selected' : ''}>${escapeHtml(profileLabel(o))}</option>`).join('');
       const typeBadge = (t) => t === 'personnelle' ? budgetStatusBadge('warn', '👤 perso') : budgetStatusBadge('ok', '🏠 famille');
       const kpiCard = (label, value, gold) => `<div class="fin-card"><div class="fin-kpi-label">${label}</div><div class="fin-kpi-value${gold ? ' fin-gold' : ''}">${value}</div></div>`;
-      const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr>
+      const linkedExpense = (d) => d.source === 'mobilite' || d.source === 'maison' || Boolean(d.mobiliteId);
+      const linkedLabel = (d) => d.source === 'maison' ? '🏠 Synchronisé avec Maison &amp; Famille' : '🚗 Synchronisé avec Mobilité';
+      const expActions = (d) => linkedExpense(d)
+        ? '<span class="fin-muted text-xs">Géré dans Maison &amp; Famille</span>'
+        : `<span class="flex gap-1">
+              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
+              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
+            </span>`;
+      const expTable = (list, withActions) => list.length ? `<table class="fin-table"><thead><tr><th>Date</th><th>Catégorie</th><th>Qui</th><th>Type</th><th>Montant</th>${withActions ? '<th></th>' : ''}</tr></thead><tbody>${list.map((d) => `<tr${d.id === budgetHighlightId ? ' class="budget-highlight"' : ''}>
             <td class="fin-muted" style="white-space:nowrap">${escapeHtml(String(d.date).split('-').reverse().join('/'))}</td>
-            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}</td>
+            <td>${escapeHtml(budgetCatLabel(budget, d.categorie))}${d.note ? `<div class="fin-muted" style="font-size:11px">${escapeHtml(d.note)}</div>` : ''}${linkedExpense(d) ? `<div class="fin-muted" style="font-size:11px">${linkedLabel(d)}</div>` : ''}</td>
             <td>${escapeHtml(profileLabel(d.qui))}</td>
             <td>${typeBadge(d.type)}</td>
             <td class="fin-gold" style="font-weight:700;white-space:nowrap">${fmtEUR(d.montant)}</td>
-            ${withActions ? `<td><span class="flex gap-1">
-              <button type="button" data-budget-edit-exp="${escapeHtml(d.id)}" aria-label="Modifier" class="min-h-[36px] px-2 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">✏️</button>
-              <button type="button" data-budget-del-exp="${escapeHtml(d.id)}" class="min-h-[36px] px-2 rounded-lg bg-rose-950 text-rose-200 text-xs font-bold cursor-pointer">Suppr.</button>
-            </span></td>` : ''}
+            ${withActions ? `<td>${expActions(d)}</td>` : ''}
           </tr>`).join('')}</tbody></table>` : '<p class="fin-muted text-sm">Aucune dépense pour ce mois/filtre.</p>';
       const subsTable = subsPage.total > 0 ? `<table class="fin-table"><thead><tr><th>Nom</th><th>Montant</th><th>Type</th><th>Qui</th><th></th></tr></thead><tbody>${subsPage.items.map((s) => `<tr>
             <td>${escapeHtml(s.nom)}</td>
@@ -3164,6 +3451,8 @@
         }
         const expDel = e.target.closest('button[data-budget-del-exp]');
         if (expDel) {
+          const linked = state.budget.depenses.find((d) => d.id === expDel.dataset.budgetDelExp);
+          if (linked && (linked.source === 'mobilite' || linked.source === 'maison' || linked.mobiliteId)) { showToast('Supprime cette dépense depuis Maison & Famille'); return; }
           state.budget.depenses = state.budget.depenses.filter((d) => d.id !== expDel.dataset.budgetDelExp);
           saveState(); renderBudget(); showToast('Dépense supprimée'); return;
         }
@@ -3254,6 +3543,7 @@
     }
     function renderNavigation() {
       try { renderTimerPill(); } catch {}
+      document.body.classList.toggle('home-active', state.activeTab === 'home');
       enforceAppMode();
       const budgetNavBtn = document.querySelector('#bottom-nav [data-tab="budget"]');
       if (budgetNavBtn) budgetNavBtn.classList.toggle('hidden', state.appMode === 'essentiel');
@@ -3336,7 +3626,6 @@
       if (!evening) missionInPlace = false; // « Demain » revient le soir suivant
       const show = evening && !missionInPlace && !missionRunning; // un chrono en cours reste visible
       card.classList.toggle('hidden', !show); card.classList.toggle('flex', show);
-      document.getElementById('mission-card').classList.toggle('hidden', show);
       document.getElementById('tomorrow-open').classList.toggle('hidden', !evening || missionRunning);
       if (!show) return;
       const d = new Date(); d.setDate(d.getDate() + 1);
@@ -3390,6 +3679,8 @@
       renderTomorrow();
       renderReminders();
       const now = new Date();
+      renderHomeScene(now);
+      renderHomeFamily();
       document.getElementById('clock-hm').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       document.getElementById('clock-date').textContent = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
       document.getElementById('ss-clock').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -3520,6 +3811,8 @@
       document.getElementById('mission-tip').textContent = m.tip || '';
       document.getElementById('mission-clock').textContent = `⏱️ ${formatClock(missionSec)}`;
       document.getElementById('mission-btn-start').textContent = missionRunning ? 'Pause' : 'Démarrer';
+      const missionPlayBtn = document.getElementById('mission-play');
+      if (missionPlayBtn) missionPlayBtn.textContent = missionRunning ? '⏸' : '▶';
       document.getElementById('ss-mission').textContent = m.title;
 
       const todayMeal = state.meals[todayDayIndex()] || { lunch: '', dinner: '' };
@@ -4653,6 +4946,8 @@
       };
 
       document.getElementById('kid-mission-title').textContent = getCurrentMission().title;
+      const missionBadge = document.getElementById('kid-mission-badge');
+      if (missionBadge) missionBadge.textContent = '⚡ Mission du jour · étoiles au choix';
       document.getElementById('kid-mission-clock').textContent = formatClock(missionSec);
       document.getElementById('kid-flash-title').textContent = FLASH_IDEAS[flashIndex % FLASH_IDEAS.length];
       document.getElementById('kid-flash-clock').textContent = formatClock(flashSeconds);
@@ -5657,6 +5952,8 @@
       syncFamilyChallenge();
       syncUndoButton();
       refreshProfileLabels();
+      const mobiliteModal = document.getElementById('mobilite-page-modal');
+      if (mobiliteModal && !mobiliteModal.classList.contains('hidden')) renderMobilitePage();
     }
 
     // ---------- Veille ----------
@@ -5763,6 +6060,9 @@
         if (state.activeTab === 'tasks') renderAllTasksPage();
         if (state.activeTab === 'family') { familyHubTab = 'bord'; renderFamilyHub(); }
       });
+    });
+    document.getElementById('btn-home-add-member')?.addEventListener('click', () => {
+      setTimeout(() => document.getElementById('settings-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     });
 
     document.getElementById('filter-pills')?.addEventListener('click', (e) => {
@@ -6123,15 +6423,14 @@
       missionSec = (getCurrentMission().min || 7) * 60;
       renderDashboard(); renderKidSpace();
     });
-    document.getElementById('mission-btn-done').addEventListener('click', (e) => {
-      pushUndoSnapshot();
-      missionRunning = false;
-      if (missionInt) { clearInterval(missionInt); missionInt = null; }
-      const mStars = Math.max(1, parseInt(state.hugo.missionStars, 10) || 1);
-      addHugoStars(mStars, e.clientX, e.clientY, 5);
-      advanceMission();
-      missionSec = (getCurrentMission().min || 7) * 60;
-      saveState(); renderDashboard(); renderKidSpace(); showToast(`Mission réussie • +${mStars} ⭐ pour Hugo !`);
+    document.getElementById('mission-btn-done').addEventListener('click', () => {
+      openMissionCompletionModal('dashboard');
+    });
+    document.getElementById('mission-check').addEventListener('click', (e) => {
+      document.getElementById('mission-btn-done').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
+    });
+    document.getElementById('mission-play').addEventListener('click', () => {
+      document.getElementById('mission-btn-start').click();
     });
     document.getElementById('mission-next').addEventListener('click', () => {
       missionRunning = false;
@@ -6163,14 +6462,16 @@
       if (missionRunning) { missionSec = kidRemain(missionEndAt, missionSec); missionEndAt = null; }
       missionRunning = false; if (missionInt) { clearInterval(missionInt); missionInt = null; } renderDashboard(); renderKidSpace();
     });
-    document.getElementById('kid-mission-done').addEventListener('click', (e) => {
-      pushUndoSnapshot();
-      missionRunning = false; if (missionInt) { clearInterval(missionInt); missionInt = null; }
-      const mStars = Math.max(1, parseInt(state.hugo.missionStars, 10) || 1);
-      addHugoStars(mStars, e.clientX, e.clientY, 5);
-      advanceMission();
-      missionSec = (getCurrentMission().min || 7) * 60;
-      saveState(); renderDashboard(); renderKidSpace(); showToast(`Mission réussie • +${mStars} ⭐`);
+    document.getElementById('kid-mission-done').addEventListener('click', () => {
+      openMissionCompletionModal('kid');
+    });
+
+    document.getElementById('mission-completion-confirm')?.addEventListener('click', confirmMissionCompletion);
+    document.getElementById('mission-completion-cancel')?.addEventListener('click', () => closeMissionCompletionModal(true));
+    document.getElementById('mission-completion-close')?.addEventListener('click', () => closeMissionCompletionModal(true));
+    document.getElementById('mission-completion-participants')?.addEventListener('change', syncMissionCompletionStars);
+    document.getElementById('mission-completion-modal')?.addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) closeMissionCompletionModal(true);
     });
 
     document.getElementById('meal-lunch').addEventListener('input', (e) => { state.meals[todayDayIndex()].lunch = e.target.value; saveState(); });
@@ -6541,14 +6842,21 @@
 
     document.getElementById('btn-dog-walk').addEventListener('click', () => {
       pushUndoSnapshot();
-      state.dog = { lastWalkAt: new Date().toISOString(), lastBy: document.getElementById('dog-walker').value };
-      saveState(); renderDashboard(); showToast(`Sortie notée (${state.dog.lastBy}) 🐾`);
+      const now = new Date().toISOString();
+      const by = document.getElementById('dog-walker').value;
+      if (!Array.isArray(state.dog.walks)) state.dog.walks = [];
+      state.dog.walks.unshift({ at: now, by });
+      state.dog.lastWalkAt = now; state.dog.lastBy = by;
+      saveState(); renderDashboard(); renderPetPage(); showToast(`Sortie notée (${by}) 🐾`);
     });
     document.getElementById('btn-dog-undo')?.addEventListener('click', () => {
       if (!state.dog?.lastWalkAt) return;
       pushUndoSnapshot();
-      state.dog = { lastWalkAt: null, lastBy: null };
-      saveState(); renderDashboard(); showToast('Sortie annulée');
+      if (Array.isArray(state.dog.walks) && state.dog.walks.length) state.dog.walks.shift();
+      const last = state.dog.walks && state.dog.walks[0];
+      state.dog.lastWalkAt = last ? last.at : null;
+      state.dog.lastBy = last ? last.by : null;
+      saveState(); renderDashboard(); renderPetPage(); showToast('Sortie annulée');
     });
 
     document.getElementById('btn-hugo-space').addEventListener('click', openKidSpace);
@@ -6901,6 +7209,7 @@
 
     document.getElementById('btn-undo-global').addEventListener('click', performUndo);
     document.getElementById('btn-undo-kid').addEventListener('click', performUndo);
+    document.getElementById('btn-pet-undo')?.addEventListener('click', performUndo);
     document.getElementById('btn-cycle-theme').addEventListener('click', () => {
       const order = ['dark', 'light', 'auto'];
       const cur = state.themeMode || 'dark';
@@ -7945,6 +8254,7 @@
       const baseDown = online && lookupFailedAt && (Date.now() - lookupFailedAt) < 600000;
       el.textContent = !online ? '● Hors ligne' : (baseDown ? '● En ligne • base produits injoignable' : '● Connecté internet');
       el.className = `text-xs font-extrabold ${!online ? 'text-rose-400' : (baseDown ? 'text-amber-300' : 'text-emerald-400')}`;
+      renderHomeScene();
     }
     window.addEventListener('online', checkNetwork); window.addEventListener('offline', checkNetwork);
     window.addEventListener('online', checkNetwork);
@@ -8008,6 +8318,7 @@
       fillSelectOptions('qa-who', names);
       fillSelectOptions('tp-owner', names);
       fillSelectOptions('dog-walker', ['Papa', 'Maman', 'Hugo', ...customNames()]);
+      ['pet-meal-who', 'pet-treat-who', 'pet-water-who'].forEach((id) => fillSelectOptions(id, ['Papa', 'Maman', 'Hugo', ...customNames()]));
       fillSelectOptions('all-tasks-filter-owner', names, 'Tout le monde');
       fillSelectOptions('agenda-filter-who', names, 'Tous');
       fillSelectOptions('agenda-who', names);
@@ -8033,14 +8344,37 @@
       refreshProfileLabels();
     }
     function renderProfilesUI() {
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const photoPrev = (name) => uploaded[name] ? `<img src="${uploaded[name]}" alt="" class="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0" />` : '';
+      const photoBtn = (name) => `<label class="min-h-[40px] px-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-200 cursor-pointer inline-flex items-center gap-1 shrink-0">📷 Photo<input type="file" accept="image/*" data-profile-photo="${escapeHtml(name)}" class="hidden" /></label>`;
       const fixed = document.getElementById('profiles-fixed');
       if (fixed) {
         fixed.innerHTML = FIXED_OWNERS.map((name) => {
           const label = profileLabel(name);
           const editable = ['Papa', 'Maman', 'Hugo'].includes(name);
-          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2">
+          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2 flex-wrap">
+            ${photoPrev(name)}
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold ${badgeClass(name)}" style="${badgeStyle(name)}">${escapeHtml(label)}</span>
             ${editable ? `<input data-profile-name-input="${name}" value="${escapeHtml(label)}" maxlength="20" aria-label="Nouveau prénom pour ${escapeHtml(label)}" class="min-h-[40px] px-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-white" /><button type="button" data-rename-profile="${name}" class="min-h-[40px] px-2 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Renommer</button>` : ''}
+            ${photoBtn(name)}
+          </div>`;
+        }).join('') + `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2 flex-wrap">
+          ${photoPrev('Pom-Pom')}
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-950/80 text-amber-300">🐶 ${escapeHtml(petLabel())}</span>
+          <input data-pet-name-input value="${escapeHtml(petLabel())}" maxlength="20" aria-label="Nom de l'animal" class="min-h-[40px] px-2 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-white" />
+          <button type="button" data-rename-pet class="min-h-[40px] px-2 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Renommer</button>
+          ${photoBtn('Pom-Pom')}
+        </div>`;
+      }
+      const orderList = document.getElementById('profile-order-list');
+      if (orderList) {
+        const keys = profileOrderKeys();
+        orderList.innerHTML = keys.map((k, i) => {
+          const label = k === 'Pom-Pom' ? petLabel() : profileLabel(k);
+          return `<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 p-2">
+            <span class="text-xs font-bold text-slate-300 flex-1">${i + 1}. ${escapeHtml(label)}</span>
+            <button type="button" data-order-up="${escapeHtml(k)}" ${i === 0 ? 'disabled' : ''} class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer disabled:opacity-30" aria-label="Monter">↑</button>
+            <button type="button" data-order-down="${escapeHtml(k)}" ${i === keys.length - 1 ? 'disabled' : ''} class="min-h-[36px] px-2.5 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer disabled:opacity-30" aria-label="Descendre">↓</button>
           </div>`;
         }).join('');
       }
@@ -8057,17 +8391,29 @@
     function addCustomMember() {
       const nameEl = document.getElementById('profile-new-name');
       const colorEl = document.getElementById('profile-new-color');
+      const photoEl = document.getElementById('profile-new-photo');
       if (!nameEl || !colorEl) return;
       const name = nameEl.value.trim().replace(/\s+/g, ' ').slice(0, 20);
       if (!name) { showToast('Donne un nom au membre'); return; }
       const key = name.toLowerCase();
       const labels = FIXED_OWNERS.concat(FIXED_OWNERS.map((n) => profileLabel(n)), customNames());
       if (labels.some((label) => String(label).toLowerCase() === key)) { showToast('Ce nom existe déjà'); return; }
-      if (!Array.isArray(state.customMembers)) state.customMembers = [];
-      state.customMembers.push({ name, color: colorEl.value });
-      nameEl.value = '';
-      saveState(); renderOwnerControls(); renderProfilesUI(); renderAll();
-      showToast(`${name} ajouté ✓`);
+      const finalize = (photoDataUrl) => {
+        if (!Array.isArray(state.customMembers)) state.customMembers = [];
+        state.customMembers.push({ name, color: colorEl.value });
+        if (photoDataUrl) {
+          if (!state.profilePhotos || typeof state.profilePhotos !== 'object') state.profilePhotos = {};
+          state.profilePhotos[name] = photoDataUrl;
+        }
+        nameEl.value = ''; if (photoEl) photoEl.value = '';
+        saveState(); renderOwnerControls(); renderProfilesUI(); renderAll(); renderHomeFamily();
+        showToast(`${name} ajouté ✓`);
+      };
+      const file = photoEl && photoEl.files && photoEl.files[0];
+      if (!file) { finalize(null); return; }
+      const reader = new FileReader();
+      reader.onload = () => openCropModal(String(reader.result), finalize);
+      reader.readAsDataURL(file);
     }
     function recolorCustomMember(name, color) {
       const m = customMembers().find((x) => x.name === name);
@@ -8100,6 +8446,30 @@
       const input = document.querySelector(`[data-profile-name-input="${key}"]`);
       renameFixedOwner(key, input?.value);
     });
+    document.getElementById('profiles-fixed')?.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-rename-pet]')) return;
+      const input = document.querySelector('[data-pet-name-input]');
+      const name = String(input?.value || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (!name) { showToast('Donne un nom à l’animal'); return; }
+      state.petName = name;
+      saveState(); renderHomeFamily(); renderProfilesUI(); renderAll();
+      showToast(`✓ Animal renommé en ${name}`);
+    });
+    function moveProfileOrder(key, dir) {
+      const keys = profileOrderKeys();
+      const i = keys.indexOf(key);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= keys.length) return;
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+      state.profileOrder = keys;
+      saveState(); renderHomeFamily(); renderProfilesUI();
+    }
+    document.getElementById('profile-order-list')?.addEventListener('click', (e) => {
+      const up = e.target.closest('[data-order-up]');
+      const down = e.target.closest('[data-order-down]');
+      if (up) moveProfileOrder(up.dataset.orderUp, -1);
+      else if (down) moveProfileOrder(down.dataset.orderDown, 1);
+    });
     document.getElementById('profile-new-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCustomMember(); });
     document.getElementById('profiles-custom')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-profile-delete]');
@@ -8109,6 +8479,84 @@
       const input = e.target.closest('[data-profile-color]');
       if (input) recolorCustomMember(input.dataset.profileColor, input.value);
     });
+    document.addEventListener('change', (e) => {
+      const input = e.target.closest('input[data-profile-photo]');
+      if (!input) return;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const key = input.dataset.profilePhoto;
+      const reader = new FileReader();
+      reader.onload = () => {
+        openCropModal(String(reader.result), (dataUrl) => {
+          if (!state.profilePhotos || typeof state.profilePhotos !== 'object') state.profilePhotos = {};
+          state.profilePhotos[key] = dataUrl;
+          saveState(); renderHomeFamily(); renderProfilesUI();
+          showToast('Photo mise à jour ✓');
+        });
+      };
+      reader.readAsDataURL(file);
+      input.value = '';
+    });
+
+    // ---------- Recadrage de photo de profil ----------
+    let cropOnConfirm = null;
+    function openCropModal(src, onConfirm) {
+      const modal = document.getElementById('crop-modal');
+      const img = document.getElementById('crop-image');
+      if (!modal || !img) { onConfirm(src); return; }
+      cropOnConfirm = onConfirm;
+      const z = document.getElementById('crop-zoom'); if (z) z.value = '1';
+      const x = document.getElementById('crop-x'); if (x) x.value = '0';
+      const y = document.getElementById('crop-y'); if (y) y.value = '0';
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      img.onload = () => updateCrop();
+      img.src = src;
+    }
+    function cropGeometry() {
+      const frame = document.getElementById('crop-frame');
+      const img = document.getElementById('crop-image');
+      const S = (frame && frame.clientWidth) || 260;
+      const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+      const zoom = parseFloat(document.getElementById('crop-zoom')?.value || '1') || 1;
+      const scale = (S / Math.min(iw, ih)) * zoom;
+      const dw = iw * scale, dh = ih * scale;
+      const px = parseFloat(document.getElementById('crop-x')?.value || '0') || 0;
+      const py = parseFloat(document.getElementById('crop-y')?.value || '0') || 0;
+      const minX = Math.min(0, S - dw), minY = Math.min(0, S - dh);
+      const offX = minX + ((px + 100) / 200) * (0 - minX);
+      const offY = minY + ((py + 100) / 200) * (0 - minY);
+      return { S, scale, dw, dh, offX, offY };
+    }
+    function updateCrop() {
+      const img = document.getElementById('crop-image');
+      if (!img || !img.naturalWidth) return;
+      const g = cropGeometry();
+      img.style.width = g.dw + 'px';
+      img.style.height = g.dh + 'px';
+      img.style.left = g.offX + 'px';
+      img.style.top = g.offY + 'px';
+    }
+    function closeCropModal() {
+      const modal = document.getElementById('crop-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      cropOnConfirm = null;
+    }
+    function confirmCrop() {
+      const img = document.getElementById('crop-image');
+      const cb = cropOnConfirm;
+      if (!img || !img.naturalWidth || !cb) { closeCropModal(); return; }
+      const g = cropGeometry();
+      const canvas = document.createElement('canvas');
+      canvas.width = 200; canvas.height = 200;
+      canvas.getContext('2d').drawImage(img, -g.offX / g.scale, -g.offY / g.scale, g.S / g.scale, g.S / g.scale, 0, 0, 200, 200);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      closeCropModal();
+      cb(dataUrl);
+    }
+    ['crop-zoom', 'crop-x', 'crop-y'].forEach((id) => document.getElementById(id)?.addEventListener('input', updateCrop));
+    document.getElementById('crop-confirm')?.addEventListener('click', confirmCrop);
+    document.getElementById('crop-cancel')?.addEventListener('click', closeCropModal);
+    document.getElementById('crop-modal')?.addEventListener('click', (e) => { if (e.target.id === 'crop-modal') closeCropModal(); });
     // ---------- Défi en famille (début) ----------
     function familyChallenge() {
       const c = state.familyChallenge;
@@ -8353,6 +8801,2457 @@
       if (btn) deleteNote(btn.dataset.noteDelete);
     });
 
+    function homePeriodForDate(date = new Date()) {
+      const minutes = date.getHours() * 60 + date.getMinutes();
+      if (minutes >= 20 * 60 || minutes <= 7 * 60) return 'nuit';
+      if (minutes <= 9 * 60) return 'leve';
+      if (minutes <= 18 * 60) return 'jour';
+      return 'coucher';
+    }
+    function homeBackgroundForPeriod(period) {
+      return `assets/home-bg-${period}.jpg`;
+    }
+    function homeWeatherKind(code) {
+      if (code === null || code === undefined || code === '') return null;
+      const value = Number(code);
+      if (!Number.isFinite(value)) return null;
+      if (value === 0 || value === 1) return 'clearsky';
+      if (value === 45 || value === 48) return 'fog';
+      if (value === 2 || value === 3) return 'cloudy';
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(value)) return 'rain';
+      if ([71, 73, 75, 77, 85, 86].includes(value)) return 'snow';
+      if ([95, 96, 99].includes(value)) return 'storm';
+      return null;
+    }
+    function homeSceneMood(date = new Date(), weatherCode = null, online = true) {
+      const period = homePeriodForDate(date);
+      return { period, weather: online ? homeWeatherKind(weatherCode) : null, lights: period !== 'jour' };
+    }
+    function homeBubbleMessages(date = new Date(), weatherCode = null, online = true) {
+      const period = homePeriodForDate(date);
+      const hour = date.getHours();
+      const greeting = hour >= 21 || hour < 5 ? 'Bonne nuit !' : hour >= 18 ? 'Bonsoir !' : hour < 12 ? 'Bonjour !' : 'Bel après-midi !';
+      const weather = online ? homeWeatherKind(weatherCode) : null;
+      const weatherText = {
+        clearsky: 'Belle journée ensoleillée !',
+        cloudy: 'Un ciel un peu nuageux aujourd’hui.',
+        fog: 'Brouillard : roulez prudemment !',
+        rain: 'Pensez aux parapluies !',
+        snow: 'Couvrez-vous bien pour sortir !',
+        storm: 'Restez au chaud pendant l’orage !',
+      }[weather] || '';
+      const messages = {
+        leve: ['Le soleil se lève en famille !', 'Pensez à préparer les sacs !'],
+        jour: ['Tout se passe bien à la maison !', 'Une petite mission en famille ?'],
+        coucher: ['La maison se prépare à se reposer !', 'Bonne soirée en famille !'],
+        nuit: ['Douce nuit en famille !', 'La maison veille sur vous !'],
+      }[period];
+      return [
+        { title: greeting, text: messages[0] },
+        { title: greeting, text: weatherText || messages[1] },
+        { title: 'La famille', text: 'Une maison bien organisée, une vie plus sereine !' },
+      ];
+    }
+    function renderHomeScene(now = new Date()) {
+      const scene = document.getElementById('home-scene');
+      if (!scene) return;
+      const online = navigator.onLine !== false;
+      const mood = homeSceneMood(now, currentHomeWeather?.code, online);
+      if (document.body?.style) {
+        document.body.style.setProperty('--home-background', `url("${homeBackgroundForPeriod(mood.period)}")`);
+        document.body.dataset.homePeriod = mood.period;
+      }
+      scene.setAttribute('data-period', mood.period);
+      scene.setAttribute('data-weather', mood.weather || 'auto');
+      scene.setAttribute('data-lights', mood.lights ? 'on' : 'off');
+    }
+    function petLabel() {
+      return (state.petName && String(state.petName).trim()) || 'Pom-Pom';
+    }
+    function profileOrderKeys() {
+      const all = ['Maman', 'Papa', 'Pom-Pom', 'Hugo'].concat(customNames());
+      const saved = Array.isArray(state.profileOrder) ? state.profileOrder : [];
+      const ordered = saved.filter((k) => all.includes(k));
+      return ordered.concat(all.filter((k) => !ordered.includes(k)));
+    }
+    function homeFamilyProfiles() {
+      const profiles = [
+        { key: 'Maman', label: profileLabel('Maman'), photo: '1030 50 110 110', icon: '👩' },
+        { key: 'Papa', label: profileLabel('Papa'), photo: '', icon: '👨' },
+        { key: 'Pom-Pom', label: petLabel(), photo: '1290 50 110 110', icon: '🐶' },
+        { key: 'Hugo', label: profileLabel('Hugo'), photo: '1160 50 110 110', icon: '🧒' },
+      ].concat(customMembers().map((m) => ({ key: m.name, label: m.name, photo: '', icon: '👤', color: m.color, custom: true })));
+      const order = profileOrderKeys();
+      profiles.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+      return profiles;
+    }
+    function homeProfileVisual(profile, uploaded) {
+      const photoUrl = uploaded[profile.key];
+      return photoUrl
+        ? `<img class="home-avatar-photo" src="${photoUrl}" alt="" />`
+        : profile.photo
+          ? `<svg class="home-avatar-photo" viewBox="${profile.photo}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/home-reference.png" x="0" y="0" width="1536" height="1024" /></svg>`
+          : `<span class="home-profile-emoji"${profile.color ? ` style="color:${escapeHtml(profile.color)}"` : ''}>${profile.icon}</span>`;
+    }
+    function renderHomeFamily() {
+      const container = document.getElementById('home-family-avatars');
+      if (!container) return;
+      const uploaded = (state.profilePhotos && typeof state.profilePhotos === 'object') ? state.profilePhotos : {};
+      const profiles = homeFamilyProfiles();
+      container.innerHTML = profiles.map((profile) => {
+        const visual = homeProfileVisual(profile, uploaded);
+        return `<button type="button" class="home-profile-button" data-home-profile="${escapeHtml(profile.key)}" aria-label="Ouvrir l’espace de ${escapeHtml(profile.label)}"><span class="home-profile-photo">${visual}</span><span class="home-profile-label">${escapeHtml(profile.label)}</span></button>`;
+      }).join('');
+    }
+    // ---------- Page animal de compagnie ----------
+    function openPetPage() {
+      const modal = document.getElementById('pet-page-modal');
+      if (!modal) return;
+      ['pet-meal-who', 'pet-treat-who', 'pet-water-who'].forEach((id) => fillSelectOptions(id, ['Papa', 'Maman', 'Hugo', ...customNames()]));
+      showPetView('accueil');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closePetPage() {
+      const modal = document.getElementById('pet-page-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    // ---------- Univers animal : navigation entre les pages ----------
+    const PET_VIEWS = { accueil: 'pet-view-accueil', sorties: 'pet-view-sorties', repas: 'pet-view-repas', sante: 'pet-view-sante', documents: 'pet-view-documents', reglages: 'pet-view-reglages' };
+    function showPetView(name) {
+      const target = PET_VIEWS[name];
+      if (!target) { showToast('Page à venir dans une prochaine version'); return; }
+      Object.entries(PET_VIEWS).forEach(([key, id]) => document.getElementById(id)?.classList.toggle('hidden', key !== name));
+      document.querySelectorAll('[data-pet-nav]').forEach((b) => b.classList.toggle('active', b.dataset.petNav === name));
+      renderPetPage();
+    }
+    function petLocalDayKey(date) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+    }
+    function petLast7Days() {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date();
+        dt.setDate(dt.getDate() - i);
+        days.push({ key: petLocalDayKey(dt), label: dt.toLocaleDateString('fr-FR', { weekday: 'narrow' }) });
+      }
+      return days;
+    }
+    function petWalkMinutes(w) { return Number(w.duration) || 0; }
+    function petChartHTML(days, values, unit) {
+      const max = Math.max(1, ...values);
+      return days.map((day, i) => {
+        const v = values[i];
+        const h = v > 0 ? Math.max(6, Math.round((v / max) * 70)) : 0;
+        return `<div class="pet-chart-col"><span class="pet-chart-value">${v > 0 ? v + unit : ''}</span><div class="pet-chart-bar-track"><div class="pet-chart-bar${v > 0 ? '' : ' pet-chart-bar-empty'}" style="height:${h}%"></div></div><span class="pet-chart-label">${day.label}</span></div>`;
+      }).join('');
+    }
+    function petInfoRow(label, value) {
+      return `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${value}</span></div>`;
+    }
+    function petFormatDate(iso, withTime) {
+      if (!iso) return '—';
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) return escapeHtml(String(iso));
+      const dateStr = dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: withTime ? undefined : 'numeric' });
+      return withTime ? `${dateStr} • ${dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : dateStr;
+    }
+    function petAllRdvs() {
+      const d = state.dog || {};
+      if (!Array.isArray(d.rdvs)) d.rdvs = [];
+      if (d.rdv && (d.rdv.at || d.rdv.title) && !d.rdvs.some((r) => r.at === d.rdv.at && r.title === d.rdv.title)) {
+        d.rdvs.push({ id: 'legacy', ...d.rdv });
+      }
+      if (d.rdv) d.rdv = {};
+      return d.rdvs;
+    }
+    function petNextRdv() {
+      const today = todayISO();
+      const sorted = [...petAllRdvs()].sort((a, b) => String(a.at || '9999').localeCompare(String(b.at || '9999')));
+      const upcoming = sorted.filter((r) => r.at && r.at >= today);
+      return upcoming[0] || [...sorted].reverse()[0] || null;
+    }
+    function petDaysUntil(iso) {
+      if (!iso) return null;
+      const target = new Date(iso);
+      if (Number.isNaN(target.getTime())) return null;
+      const now = new Date();
+      const targetDay = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate());
+      const todayDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((targetDay - todayDay) / 86400000);
+    }
+    function petDaysLabel(iso) {
+      const days = petDaysUntil(iso);
+      if (days === null) return '';
+      if (days > 1) return `Dans ${days} jours`;
+      if (days === 1) return 'Demain';
+      if (days === 0) return 'Aujourd’hui';
+      return `En retard de ${Math.abs(days)} j`;
+    }
+    function petProgressPct(last, next) {
+      if (!last || !next) return null;
+      const total = new Date(next).getTime() - new Date(last).getTime();
+      if (total <= 0) return null;
+      return Math.max(0, Math.min(100, Math.round(((Date.now() - new Date(last).getTime()) / total) * 100)));
+    }
+    function petRecLabel(rec) {
+      return { once: 'Une fois', daily: 'Quotidien', weekly: 'Hebdomadaire', monthly: 'Mensuel' }[rec] || '';
+    }
+    function petRebuildSync() {
+      if (!Array.isArray(state.agenda)) state.agenda = [];
+      if (!Array.isArray(state.tasks)) state.tasks = [];
+      state.agenda = state.agenda.filter((e) => !String(e.id || '').startsWith('pet-'));
+      state.tasks = state.tasks.filter((t) => !String(t.id || '').startsWith('pet-task-'));
+      const d = state.dog || {};
+      const pet = petLabel();
+      const pushAgenda = (id, title, date, time) => {
+        if (!date) return;
+        state.agenda.push({ id: `pet-${id}`, title, date, time: time || '', who: pet, category: 'pet' });
+      };
+      const pushTask = (id, title, date, owner) => {
+        if (!date) return;
+        state.tasks.push({ id: `pet-task-${id}`, title, owner: owner || 'Famille', moment: 'jour', recurrence: 'once', done: false, createdDate: date, dueDate: date });
+      };
+      petAllRdvs().forEach((r, i) => pushAgenda(`rdv-${r.id || i}`, `📅 ${r.title || 'RDV vétérinaire'} (${pet})`, r.at, r.time));
+      (Array.isArray(d.treatments) ? d.treatments : []).forEach((t, i) => {
+        const key = t.id || `t${i}`;
+        if (!t.done && t.nextAt) {
+          pushAgenda(`treat-${key}`, `💊 ${t.name} (${pet})`, t.nextAt, t.nextTime);
+          pushTask(`treat-${key}`, `💊 ${t.name} (${pet})`, t.nextAt, t.by);
+        }
+      });
+      (Array.isArray(d.vaccins) ? d.vaccins : []).forEach((v, i) => pushAgenda(`vaccin-${v.id || i}`, `💉 ${v.name} (${pet})`, v.date));
+      pushAgenda('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext);
+      pushAgenda('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext);
+      pushAgenda('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext);
+      pushTask('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext);
+      pushTask('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext);
+      pushTask('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext);
+    }
+    function petTypesBarsHTML(counts) {
+      const entries = Object.entries(counts);
+      const total = entries.reduce((s, [, v]) => s + v, 0);
+      if (!total) return '<p class="pet-empty">Note des sorties avec un type pour voir la répartition.</p>';
+      const colors = ['#2dd4bf', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
+      return `<div class="pet-bars">${entries.map(([label, value], i) => {
+        const pct = Math.round((value / total) * 100);
+        const color = colors[i % colors.length];
+        return `<div class="pet-bar-row"><div class="pet-row-main"><span><span style="color:${color}">●</span> ${escapeHtml(label)}</span><span class="pet-walk-by">${pct}%</span></div><div class="pet-bar-track"><div class="pet-bar-fill" style="width:${pct}%;background:${color}"></div></div></div>`;
+      }).join('')}</div>`;
+    }
+    function petWalkMoment(iso) {
+      const h = new Date(iso).getHours();
+      if (h < 12) return 'Matin';
+      if (h < 18) return 'Midi';
+      return 'Soir';
+    }
+    function petWalkFullRow(w, i, withDate) {
+      const dt = new Date(w.at);
+      const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const mins = petWalkMinutes(w);
+      const when = withDate ? petFormatDate(w.at, true) : `${petWalkMoment(w.at)} (${timeStr})`;
+      const line1 = `${when}${mins ? ` • ${mins} min` : ''} ✓ ${escapeHtml(w.by || '')}`;
+      const sub = [w.place, w.type, w.notes].filter(Boolean).map(escapeHtml).join(' • ');
+      return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>${line1}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="sortie" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="walks:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${sub ? `<div class="pet-row-sub">${sub}</div>` : ''}</div>`;
+    }
+    function petRdvCardHTML() {
+      const next = petNextRdv();
+      if (!next) return '<p class="pet-empty">Aucun rendez-vous planifié.</p>';
+      const timeStr = next.time ? ` à ${escapeHtml(next.time)}` : '';
+      const who = next.practitioner ? ` • ${escapeHtml(next.practitioner)}` : '';
+      return [
+        `<div class="pet-info-row"><span>📅 ${next.at ? petFormatDate(next.at) : 'Date à définir'}${timeStr}${who}</span></div>`,
+        next.clinic ? `<div class="pet-info-row"><span>🏥 ${escapeHtml(next.clinic)}${next.at ? ` • ${petDaysLabel(next.at)}` : ''}</span></div>` : '',
+        next.title ? `<div class="pet-info-row"><span>📝 Motif : ${escapeHtml(next.title)}</span></div>` : '',
+        next.address ? `<div class="pet-info-row"><span>📍 ${escapeHtml(next.address)}</span></div>` : '',
+      ].filter(Boolean).join('');
+    }
+    function petRdvCompactHTML() {
+      const next = petNextRdv();
+      if (!next) return '<p class="pet-empty">Aucun rendez-vous planifié.</p>';
+      const dateStr = next.at ? petFormatDate(next.at) : 'Date à définir';
+      const timeStr = next.time ? ` à ${escapeHtml(next.time)}` : '';
+      const clinic = [next.clinic, next.practitioner].filter(Boolean).map(escapeHtml).join(' • ');
+      return `<div class="pet-rdv-compact"><div class="pet-rdv-compact-title">💉 ${escapeHtml(next.title || 'Rendez-vous vétérinaire')}</div><div class="pet-rdv-compact-sub">${dateStr}${timeStr}${clinic ? ` • ${clinic}` : ''}</div></div>`;
+    }
+    function petPreventionBadge(next) {
+      if (!next) return '<span class="pet-badge pet-badge-grey">Non renseigné</span>';
+      const days = petDaysUntil(next);
+      if (days < 0) return `<span class="pet-badge pet-badge-amber">En retard de ${Math.abs(days)} j</span>`;
+      if (days <= 7) return `<span class="pet-badge pet-badge-amber">${days === 0 ? 'À donner aujourd’hui' : `À donner • ${petFormatDate(next)}`}</span>`;
+      return `<span class="pet-badge pet-badge-green">À jour • Prochain le ${petFormatDate(next)}</span>`;
+    }
+    function petPreventionRowsHTML(d, withProgress) {
+      const row = (icon, label, last, next, action, badgeKind) => {
+        const pct = withProgress ? petProgressPct(last, next) : null;
+        let badge = petPreventionBadge(next);
+        if (badgeKind === 'grooming' && next) {
+          const days = petDaysUntil(next);
+          badge = days !== null && days < 0
+            ? `<span class="pet-badge pet-badge-amber">En retard de ${Math.abs(days)} j</span>`
+            : `<span class="pet-badge pet-badge-teal">Prévu le ${petFormatDate(next)}</span>`;
+        }
+        return `<div class="pet-info-row pet-row-col pet-row-click" data-pet-action="${action}"><div class="pet-row-main"><span>${icon} ${label}</span><span class="pet-row-actions">${badge}</span></div>${pct !== null ? `<div class="pet-progress"><div class="pet-progress-fill" style="width:${pct}%"></div></div>` : ''}</div>`;
+      };
+      return [
+        row('🐾', 'Anti-puces / Tiques', d.antipuceLast, d.antipuceNext, 'antipuce'),
+        row('💊', 'Vermifuge', d.vermifugeLast, d.vermifugeNext, 'vermifuge'),
+        row('✂', 'Toilettage', d.groomingLast, d.groomingNext, 'vermifuge', 'grooming'),
+      ].join('');
+    }
+    function petTreatmentsHTML(treatments) {
+      return treatments.length ? treatments.map((t, i) => {
+        const status = t.done
+          ? `Donné ✓${t.lastDoneAt ? ` le ${petFormatDate(t.lastDoneAt, true)}${t.lastBy ? ` par ${escapeHtml(t.lastBy)}` : ''}` : ''}`
+          : t.nextAt ? `Prochain : ${petFormatDate(t.nextAt)}${t.nextTime ? ` à ${escapeHtml(t.nextTime)}` : ''} • ${petDaysLabel(t.nextAt)}` : 'Non programmé';
+        const sub = [t.detail, petRecLabel(t.recurrence)].filter(Boolean).map(escapeHtml).join(' • ');
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💊 ${escapeHtml(t.name)}</span><span class="pet-row-actions"><button type="button" data-pet-treat-done="${i}" class="pet-mini-btn" aria-label="Marquer comme donné">✓</button><button type="button" class="pet-mini-btn" data-pet-action="traitement" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="treatments:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${sub ? `<div class="pet-row-sub">${sub}</div>` : ''}<div class="pet-row-sub">${status}</div></div>`;
+      }).join('') : '<p class="pet-empty">Aucun traitement en cours.</p>';
+    }
+    function petDocsHTML(docs) {
+      const entries = petObjectEntries(docs);
+      return entries.length
+        ? entries.map(({ value: doc, index: i }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-pet-doc-open="${i}">📄 ${escapeHtml(doc.name)}</button><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="document" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="docs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${doc.data ? '<div class="pet-row-sub">📎 Fichier joint — cliquer pour ouvrir</div>' : doc.url ? `<div class="pet-row-sub">${escapeHtml(doc.url)}</div>` : ''}</div>`).join('')
+        : '<p class="pet-empty">Aucun document enregistré.</p>';
+    }
+    function petIdentificationHTML(d) {
+      return `<div class="pet-info-row"><span>🆔 N° identification</span><span class="pet-row-actions"><span class="pet-walk-by">${d.idNumber ? escapeHtml(d.idNumber) : 'Non renseigné'}</span><button type="button" class="pet-mini-btn" data-pet-action="identification" aria-label="Modifier">✎</button></span></div>`;
+    }
+    function petWeightChartHTML(weights, d) {
+      const sorted = petObjectEntries(weights).map(({ value }) => value).sort((a, b) => new Date(a.at) - new Date(b.at)).slice(-12);
+      const minKg = Number(d.weightIdealMin) || null;
+      const maxKg = Number(d.weightIdealMax) || null;
+      const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const W = 300; const H = 140; const padL = 8; const padR = 8; const padT = 26; const padB = 24;
+      const inZone = (kg) => (minKg === null || kg >= minKg) && (maxKg === null || kg <= maxKg);
+      const zoneColor = '#34d399'; const outColor = '#fbbf24';
+      let min = Math.min(...sorted.map((w) => Number(w.kg) || 0), minKg ?? Infinity);
+      let max = Math.max(...sorted.map((w) => Number(w.kg) || 0), maxKg ?? -Infinity);
+      if (!sorted.length) { min = minKg ?? 30; max = maxKg ?? 35; }
+      if (minKg !== null) min = Math.min(min, minKg);
+      if (maxKg !== null) max = Math.max(max, maxKg);
+      const range = max - min || 1;
+      const x = (i) => sorted.length <= 1 ? W / 2 : padL + (i * (W - padL - padR)) / (sorted.length - 1);
+      const y = (kg) => padT + (1 - (kg - min) / range) * (H - padT - padB);
+      const gridLines = [0.25, 0.5, 0.75].map((f) => `<line x1="${padL}" y1="${(padT + f * (H - padT - padB)).toFixed(1)}" x2="${W - padR}" y2="${(padT + f * (H - padT - padB)).toFixed(1)}" stroke="rgba(255,255,255,.06)" stroke-width="1" />`).join('');
+      const zoneRect = (minKg !== null || maxKg !== null) ? (() => {
+        const top = maxKg !== null ? y(maxKg) : padT;
+        const bottom = minKg !== null ? y(minKg) : H - padB;
+        return `<rect x="${padL}" y="${top.toFixed(1)}" width="${W - padL - padR}" height="${Math.max(0, bottom - top).toFixed(1)}" fill="rgba(52, 211, 153, .07)" />`;
+      })() : '';
+      const zoneLabel = minKg !== null && maxKg !== null ? `<text x="${W - padR}" y="14" text-anchor="end" font-size="12" font-weight="700" fill="#6ee7b7">Zone idéale ${minKg} – ${maxKg} kg</text>` : '';
+      if (!sorted.length) {
+        return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${gridLines}${zoneRect}${zoneLabel}<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="12" fill="#64748b">En attente de pesées</text></svg>`;
+      }
+      const points = sorted.map((w, i) => ({ x: x(i), y: y(Number(w.kg)), kg: Number(w.kg), month: months[new Date(w.at).getMonth()] }));
+      const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${H - padB} L ${points[0].x.toFixed(1)} ${H - padB} Z`;
+      const stops = points.map((p, i) => `<stop offset="${(points.length === 1 ? 0.5 : i / (points.length - 1)).toFixed(3)}" stop-color="${inZone(p.kg) ? zoneColor : outColor}" />`).join('');
+      const defs = `<defs><linearGradient id="petWeightLineGradient" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient><linearGradient id="petWeightAreaGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399" stop-opacity="0.28" /><stop offset="1" stop-color="#34d399" stop-opacity="0" /></linearGradient></defs>`;
+      const area = points.length > 1 ? `<path d="${areaPath}" fill="url(#petWeightAreaGradient)" />` : '';
+      const line = points.length > 1 ? `<path d="${linePath}" fill="none" stroke="url(#petWeightLineGradient)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />` : '';
+      const dots = points.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="${inZone(p.kg) ? zoneColor : outColor}" stroke="#0b1220" stroke-width="1.5" />`).join('');
+      const labels = points.map((p) => `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="#94a3b8">${p.month}</text>`).join('');
+      return `<svg class="pet-weight-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbe de poids">${defs}${gridLines}${zoneRect}${zoneLabel}${area}${line}${dots}${labels}</svg>`;
+    }
+    const PET_DOC_CATEGORIES = ['Identité', 'Vaccins', 'Assurance', 'Factures', 'Ordonnances', 'Analyses', 'Autres'];
+    function petDocCategory(doc) {
+      return PET_DOC_CATEGORIES.includes(doc?.category) ? doc.category : 'Autres';
+    }
+    function petMoney(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toFixed(2) : '0.00';
+    }
+    function petArchiveDocsHTML(docs, category, emptyText = 'Aucun document enregistré.') {
+      const rows = petObjectEntries(docs).filter(({ value: doc }) => petDocCategory(doc) === category);
+      if (!rows.length) return emptyText ? `<p class="pet-empty">${escapeHtml(emptyText)}</p>` : '';
+      return rows.map(({ value: doc, index }) => {
+        const meta = [
+          doc.date ? petFormatDate(doc.date) : '',
+          doc.amount !== undefined && doc.amount !== '' ? `${petMoney(doc.amount)} €` : '',
+          doc.data || doc.url ? 'Fichier joint' : '',
+        ].filter(Boolean).map((value) => escapeHtml(value)).join(' • ');
+        const paid = Number(doc.paid) > 0 ? ` · Remboursé : ${petMoney(doc.paid)} €` : '';
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-pet-doc-open="${index}">📄 ${escapeHtml(doc.name || 'Document')}</button><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="document" data-pet-index="${index}" aria-label="Modifier">✎</button><button type="button" data-pet-del="docs:${index}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${meta || paid ? `<div class="pet-row-sub">${meta}${escapeHtml(paid)}</div>` : ''}</div>`;
+      }).join('');
+    }
+    function petArchiveVaccinsHTML(d, docs) {
+      const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
+      const vaccineRows = petObjectEntries(vaccins).map(({ value: v, index: i }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💉 ${escapeHtml(v.name || 'Vaccin')}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="vaccin" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="vaccins:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${v.date ? `Valable jusqu’au ${petFormatDate(v.date)}` : 'Date non renseignée'}</div></div>`).join('');
+      const content = vaccineRows + petArchiveDocsHTML(docs, 'Vaccins', '');
+      return content || '<p class="pet-empty">Aucun certificat de vaccination enregistré.</p>';
+    }
+    function petArchiveInsuranceHTML(d) {
+      const insurance = { ...DEFAULT_STATE.dog.insurance, ...(d.insurance || {}) };
+      if (!insurance.provider && !insurance.contract) return '<p class="pet-empty">Aucune assurance renseignée.</p>';
+      const active = insurance.active !== false;
+      return `<div class="pet-rdv-compact"><div class="pet-rdv-compact-title">🛡 ${escapeHtml(insurance.provider || 'Assurance santé animale')}</div><div class="pet-rdv-compact-sub">${escapeHtml(insurance.contract || 'Contrat non renseigné')}</div>${insurance.coverage ? `<div class="pet-row-sub">${escapeHtml(insurance.coverage)}</div>` : ''}<span class="pet-badge ${active ? 'pet-badge-green' : 'pet-badge-grey'}">${active ? 'Actif ✓ · Tiers payant inclus' : 'Inactif'}</span></div>`;
+    }
+    function petArchiveInvoiceTotalHTML(docs) {
+      const invoices = petObjectEntries(docs).map(({ value }) => value).filter((doc) => petDocCategory(doc) === 'Factures');
+      if (!invoices.length) return 'Aucune facture enregistrée';
+      const total = invoices.reduce((sum, doc) => sum + (Number(doc.amount) || 0), 0);
+      const paid = invoices.reduce((sum, doc) => sum + (Number(doc.paid) || 0), 0);
+      return `Total : ${petMoney(total)} €${paid ? ` · Remboursé : ${petMoney(paid)} €` : ''}`;
+    }
+    function petSettingsProfileHTML(d) {
+      const rows = [
+        ['Race', d.profileBreed || 'Non renseigné'],
+        ['Sexe', d.profileSex || 'Non renseigné'],
+        ['Date de naissance', d.profileBirthDate ? petFormatDate(d.profileBirthDate) : 'Non renseignée'],
+        ['Poids cible', d.profileWeightTarget ? `${d.profileWeightTarget} kg` : `${d.weightIdealMin || '—'}–${d.weightIdealMax || '—'} kg`],
+        ['Identification', d.idNumber || 'Non renseignée'],
+        ['Signes distinctifs', d.profileSigns || 'Non renseignés'],
+      ];
+      return `<div class="pet-profile-head"><img src="assets/pet-mascot.png" alt="" class="pet-profile-photo" /><div><div class="pet-profile-name">${escapeHtml(petLabel())}</div><div class="pet-row-sub">Statut : ${d.idNumber ? 'Enregistré I-CAD ✓' : 'À compléter'}</div></div></div><div class="pet-info-list">${rows.map(([label, value]) => `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${escapeHtml(value)}</span></div>`).join('')}</div>`;
+    }
+    function petSettingsDietHTML(d) {
+      const kibble = Number(d.kibbleGrams) || 0;
+      return [
+        petInfoRow('🥣 Croquettes', escapeHtml(`${(kibble / 1000).toFixed(2)} kg en stock`)),
+        petInfoRow('⚖ Ration', escapeHtml(`${d.rationGrams || 500} g / jour`)),
+        petInfoRow('🐾 Anti-puces', escapeHtml(d.antipuceNext ? `Prochain : ${petFormatDate(d.antipuceNext)}` : 'Non renseigné')),
+        petInfoRow('💊 Vermifuge', escapeHtml(d.vermifugeNext ? `Prochain : ${petFormatDate(d.vermifugeNext)}` : 'Non renseigné')),
+      ].join('');
+    }
+    function petSettingsClinicHTML(d) {
+      return [
+        ['🏥 Clinique', d.clinicName || 'Non renseignée'],
+        ['👩‍⚕ Praticien', d.clinicPractitioner || 'Non renseigné'],
+        ['📞 Téléphone', d.clinicPhone || 'Non renseigné'],
+        ['🚑 Urgence 24h/24', d.clinicEmergency || 'Non renseigné'],
+        ['📍 Adresse', d.clinicAddress || 'Non renseignée'],
+      ].map(([label, value]) => `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${escapeHtml(value)}</span></div>`).join('');
+    }
+    function petSettingsClinicActionsHTML(d) {
+      const phone = d.clinicPhone || d.clinicEmergency || '';
+      const call = phone
+        ? `<a class="pet-action-btn" href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}">Appeler la clinique</a>`
+        : '<button type="button" class="pet-action-btn" data-pet-action="clinique">Appeler la clinique</button>';
+      const route = d.clinicAddress
+        ? `<a class="pet-action-btn" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(d.clinicAddress)}" target="_blank" rel="noopener">Itinéraire</a>`
+        : '<button type="button" class="pet-action-btn" data-pet-action="clinique">Ajouter une adresse</button>';
+      return call + route;
+    }
+    function petSettingsNotificationsHTML(d) {
+      const prefs = { ...DEFAULT_STATE.dog.notifications, ...(d.notifications || {}) };
+      const labels = {
+        meals: 'Alertes repas oubliés (19:30)',
+        walks: 'Alerte sortie non effectuée',
+        care: 'Rappels soins & vaccins',
+        stock: 'Rappels stock de croquettes',
+      };
+      return Object.entries(labels).map(([key, label]) => {
+        const on = Boolean(prefs[key]);
+        return `<div class="pet-info-row"><span>${label}</span><button type="button" class="pet-switch${on ? ' pet-switch-on' : ''}" role="switch" aria-checked="${on}" data-pet-notification="${key}" aria-label="${label}"><span></span></button></div>`;
+      }).join('');
+    }
+    function renderPetPage() {
+      const d = state.dog || {};
+      const walks = Array.isArray(d.walks) ? d.walks : [];
+      const meals = Array.isArray(d.meals) ? d.meals : [];
+      const weights = Array.isArray(d.weights) ? d.weights : [];
+      const treatments = Array.isArray(d.treatments) ? d.treatments : [];
+      const consultations = Array.isArray(d.consultations) ? d.consultations : [];
+      const docs = Array.isArray(d.docs) ? d.docs : [];
+      const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
+      const title = document.getElementById('pet-page-title');
+      if (title) title.textContent = petLabel();
+      document.querySelectorAll('#pet-page-modal .pet-name').forEach((el) => { el.textContent = petLabel(); });
+      const setValue = (id, value) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = value || '';
+      };
+      setValue('pet-walk-notes', d.walkNotes);
+      setValue('pet-diet-notes', d.dietNotes);
+      setValue('pet-ration-grams', d.rationGrams || 500);
+      setValue('pet-kibble-grams', d.kibbleGrams ?? 4200);
+      setValue('pet-ideal-min', d.weightIdealMin ?? 31);
+      setValue('pet-ideal-max', d.weightIdealMax ?? 34);
+
+      const walksHistoryEl = document.getElementById('pet-walks-history');
+      if (walksHistoryEl) {
+        const sortedWalks = [...walks].sort((a, b) => new Date(b.at) - new Date(a.at));
+        const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+        const yKey = petLocalDayKey(yesterday);
+        const groups = [];
+        sortedWalks.forEach((w) => {
+          const key = petLocalDayKey(new Date(w.at));
+          let g = groups.find((x) => x.key === key);
+          if (!g) { g = { key, items: [] }; groups.push(g); }
+          g.items.push(w);
+        });
+        walksHistoryEl.innerHTML = groups.length ? groups.map((g) => {
+          const label = g.key === petLocalDayKey(new Date()) ? 'Aujourd’hui' : g.key === yKey ? 'Hier' : petFormatDate(g.key);
+          return `<div class="pet-day-header">${label}</div>` + g.items.map((w) => petWalkFullRow(w, walks.indexOf(w), false)).join('');
+        }).join('') : '<p class="pet-empty">Aucune sortie notée pour le moment.</p>';
+      }
+
+      const todayKey = petLocalDayKey(new Date());
+      const days7 = petLast7Days();
+      const minutesByDay = days7.map((day) => walks.filter((w) => petLocalDayKey(new Date(w.at)) === day.key).reduce((s, w) => s + petWalkMinutes(w), 0));
+      const todayWalks = walks.filter((w) => petLocalDayKey(new Date(w.at)) === todayKey);
+      const todayMin = todayWalks.reduce((s, w) => s + petWalkMinutes(w), 0);
+      const weekMin = minutesByDay.reduce((s, v) => s + v, 0);
+      const weekWalks = walks.filter((w) => days7.some((day) => day.key === petLocalDayKey(new Date(w.at))));
+
+      const renderToday = (prefix) => {
+        const sum = document.getElementById(`${prefix}-today-summary`);
+        if (sum) sum.textContent = `${todayWalks.length}/3 sortie(s) • ${todayMin} min / 60 min`;
+        const bar = document.getElementById(`${prefix}-today-bar`);
+        if (bar) bar.style.width = `${Math.min(100, Math.round((todayMin / 60) * 100))}%`;
+        const list = document.getElementById(`${prefix}-today-list`);
+        if (list) {
+          list.innerHTML = todayWalks.length
+            ? todayWalks.map((w) => petWalkFullRow(w, walks.indexOf(w), false)).join('')
+            : '<p class="pet-empty">Aucune sortie aujourd\'hui. À toi de jouer ! 🐾</p>';
+        }
+      };
+      renderToday('pet-sorties');
+      renderToday('pet-accueil');
+      const accueilTodayListEl = document.getElementById('pet-accueil-today-list');
+      if (accueilTodayListEl) {
+        const latestWalks = [...walks].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3);
+        accueilTodayListEl.innerHTML = latestWalks.length
+          ? latestWalks.map((w) => petWalkFullRow(w, walks.indexOf(w), false)).join('')
+          : '<p class="pet-empty">Aucune sortie notée. À toi de jouer ! 🐾</p>';
+      }
+      const weekStatsEl = document.getElementById('pet-sorties-week-stats');
+      if (weekStatsEl) {
+        const avg = weekWalks.length ? Math.round(weekMin / weekWalks.length) : 0;
+        const weekDist = weekWalks.reduce((s, w) => s + (Number(w.distance) || 0), 0);
+        const pct = Math.min(100, Math.round((weekMin / 420) * 100));
+        const prevKeys = [];
+        for (let i = 13; i >= 7; i--) { const dt = new Date(); dt.setDate(dt.getDate() - i); prevKeys.push(petLocalDayKey(dt)); }
+        const prevWalks = walks.filter((w) => prevKeys.includes(petLocalDayKey(new Date(w.at))));
+        const prevMin = prevWalks.reduce((s, w) => s + petWalkMinutes(w), 0);
+        const prevDist = prevWalks.reduce((s, w) => s + (Number(w.distance) || 0), 0);
+        const prevAvg = prevWalks.length ? Math.round(prevMin / prevWalks.length) : 0;
+        const prevPace = prevDist > 0 && prevMin > 0 ? prevDist / (prevMin / 60) : null;
+        const pace = weekDist > 0 && weekMin > 0 ? weekDist / (weekMin / 60) : null;
+        const stepsTotal = weekWalks.reduce((s, w) => s + (Number(w.distance) > 0 ? Number(w.distance) * 1300 : petWalkMinutes(w) * 100), 0);
+        const stepsDay = weekWalks.length ? Math.round(stepsTotal / 7) : 0;
+        const delta = (cur, prev) => {
+          if (!prev) return '';
+          const p = Math.round(((cur - prev) / prev) * 100);
+          return `<span class="pet-delta ${p >= 0 ? 'pet-delta-up' : 'pet-delta-down'}">${p >= 0 ? '+' : ''}${p}%</span>`;
+        };
+        weekStatsEl.innerHTML = [
+          `<div class="pet-row-main"><span>🎯 Objectif : 420 min / semaine</span><span class="pet-walk-by">${pct}%</span></div>`,
+          `<div class="pet-progress"><div class="pet-progress-fill" style="width:${pct}%"></div></div>`,
+          `<div class="pet-row-sub">${weekMin} min cumulés ${delta(weekMin, prevMin)} • ${weekWalks.length} sortie(s)</div>`,
+          petInfoRow('🛣 Distance totale', `${weekDist > 0 ? `${weekDist.toFixed(1)} km` : '—'} ${delta(weekDist, prevDist)}`),
+          petInfoRow('⏱ Temps moyen / sortie', `${avg} min ${delta(avg, prevAvg)}`),
+          petInfoRow('🏃 Rythme', `${pace ? `${pace.toFixed(1)} km/h` : '—'}${stepsDay ? ` • ~${stepsDay.toLocaleString('fr-FR')} pas / jour` : ''} ${pace && prevPace ? delta(pace, prevPace) : ''}`),
+          petInfoRow('🏆 Meilleure journée', (() => {
+            let best = null;
+            days7.forEach((day, i) => { if (!best || minutesByDay[i] > best.min) best = { label: day.label, min: minutesByDay[i] }; });
+            return best && best.min > 0 ? `${best.label} • ${best.min} min` : '—';
+          })()),
+          petInfoRow('📅 Jours actifs', `${minutesByDay.filter((m) => m > 0).length}/7 jours avec sortie`),
+        ].filter(Boolean).join('');
+      }
+      const sortiesChartEl = document.getElementById('pet-sorties-chart');
+      if (sortiesChartEl) sortiesChartEl.innerHTML = petChartHTML(days7, minutesByDay, ' min');
+      const accueilChartEl = document.getElementById('pet-accueil-activity-chart');
+      if (accueilChartEl) accueilChartEl.innerHTML = petChartHTML(days7, minutesByDay, ' min');
+      const accueilActsEl = document.getElementById('pet-accueil-activities');
+      if (accueilActsEl) {
+        const activities = [
+          ...walks.map((w) => ({ at: w.at, icon: '🐾', text: `Sortie${petWalkMinutes(w) ? ` ${petWalkMinutes(w)} min` : ''} par ${w.by || '?'}` })),
+          ...meals.map((m) => ({ at: m.at, icon: m.kind === 'eau' ? '💧' : m.kind === 'friandise' ? '🦴' : '🍽', text: `${m.kind === 'eau' ? `Eau ${m.liters || ''} L` : m.kind === 'friandise' ? 'Friandise' : `Repas ${m.moment || ''}`} par ${m.by || '?'}` })),
+          ...weights.map((w) => ({ at: w.at, icon: '⚖', text: `Pesée ${w.kg} kg par ${w.by || '?'}` })),
+          ...treatments.filter((t) => t.lastDoneAt).map((t) => ({ at: t.lastDoneAt, icon: '💊', text: `${t.name} donné par ${t.lastBy || '?'}` })),
+        ].filter((a) => a.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
+        accueilActsEl.innerHTML = activities.length
+          ? activities.map((a) => {
+            const time = new Date(a.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            return `<div class="pet-walk-row"><span>${time} • ${a.icon} ${escapeHtml(a.text)}</span><span class="pet-walk-by">${formatElapsedAgo(a.at)} ✓</span></div>`;
+          }).join('')
+          : '<p class="pet-empty">Aucune activité récente.</p>';
+      }
+      const typeCounts = { 'Quartier & Laisse': 0, 'Parc & Nature': 0, 'Forêt & Randonnée': 0 };
+      walks.forEach((w) => { if (w.type) typeCounts[w.type] = (typeCounts[w.type] || 0) + 1; });
+      const typesHTML = Object.keys(typeCounts).length
+        ? Object.entries(typeCounts).map(([type, count]) => petInfoRow(escapeHtml(type), `${count} (${Math.round((count / walks.length) * 100)}%)`)).join('')
+        : '<p class="pet-empty">Ajoute une durée et un type lors d\'une sortie pour voir les statistiques.</p>';
+      const sortiesTypesEl = document.getElementById('pet-sorties-types');
+      if (sortiesTypesEl) {
+        const weekPlaces = {};
+        weekWalks.forEach((w) => { if (w.place) weekPlaces[w.place] = (weekPlaces[w.place] || 0) + 1; });
+        const topPlace = Object.entries(weekPlaces).sort((a, b) => b[1] - a[1])[0];
+        sortiesTypesEl.innerHTML = petTypesBarsHTML(typeCounts) + (topPlace ? `<div class="pet-info-row pet-lieu-row"><span>⭐ Lieu préféré</span><span class="pet-walk-by">${escapeHtml(topPlace[0])} • ${topPlace[1]} visite(s) cette semaine</span></div>` : '');
+      }
+
+      const mealRow = (m) => {
+        const label = m.kind === 'eau' ? `💧 Eau ${m.liters || ''} L` : m.kind === 'friandise' ? '🦴 Friandise' : `🍽 Repas ${m.moment || ''}`;
+        return `<div class="pet-walk-row"><span>${label} • ${petFormatDate(m.at, true)}</span><span class="pet-walk-by">${escapeHtml(m.by || '')}</span></div>`;
+      };
+      const todayMeals = meals.filter((m) => m.kind === 'repas' && petLocalDayKey(new Date(m.at)) === todayKey);
+      const mealsTodayEl = document.getElementById('pet-meals-today');
+      if (mealsTodayEl) {
+        mealsTodayEl.innerHTML = ['Matin', 'Soir'].map((moment) => {
+          const found = todayMeals.find((m) => m.moment === moment);
+          return found
+            ? `<div class="pet-walk-row"><span>✅ ${moment} donné</span><span class="pet-walk-by">${escapeHtml(found.by || '')} • ${new Date(found.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span></div>`
+            : `<div class="pet-walk-row"><span>⬜ ${moment} — à donner</span><span class="pet-walk-by">—</span></div>`;
+        }).join('');
+      }
+      const todayTreats = meals.filter((m) => m.kind === 'friandise' && petLocalDayKey(new Date(m.at)) === todayKey);
+      const treatsEl = document.getElementById('pet-treats-today');
+      if (treatsEl) {
+        treatsEl.innerHTML = todayTreats.length
+          ? todayTreats.map(mealRow).join('')
+          : '<p class="pet-empty">Aucune friandise aujourd\'hui.</p>';
+      }
+      const waterLiters = meals.filter((m) => m.kind === 'eau' && petLocalDayKey(new Date(m.at)) === todayKey).reduce((s, m) => s + (Number(m.liters) || 0), 0);
+      const waterEl = document.getElementById('pet-water-today');
+      if (waterEl) waterEl.textContent = `${waterLiters.toFixed(2)} L / 2.0 L consommés aujourd'hui`;
+      const waterBarEl = document.getElementById('pet-water-bar');
+      if (waterBarEl) waterBarEl.style.width = `${Math.min(100, Math.round((waterLiters / 2) * 100))}%`;
+      const dayAgo = Date.now() - 24 * 3600 * 1000;
+      const historyMeals = meals.filter((m) => new Date(m.at).getTime() >= dayAgo).slice(0, 8);
+      const mealsHistoryEl = document.getElementById('pet-meals-history');
+      if (mealsHistoryEl) mealsHistoryEl.innerHTML = historyMeals.length ? historyMeals.map(mealRow).join('') : '<p class="pet-empty">Aucun repas enregistré récemment.</p>';
+      const rationEl = document.getElementById('pet-ration');
+      if (rationEl) rationEl.textContent = `${d.rationGrams || 500} g / jour`;
+      const kibbleGrams = Number(d.kibbleGrams) || 0;
+      const kibbleEl = document.getElementById('pet-kibble-stock');
+      if (kibbleEl) {
+        kibbleEl.textContent = `${(kibbleGrams / 1000).toFixed(2)} kg restants${kibbleGrams > 0 && kibbleGrams < 2000 ? ' • ⚠ Stock faible : prévois un achat' : ''}`;
+      }
+      const kibbleBarEl = document.getElementById('pet-kibble-bar');
+      if (kibbleBarEl) kibbleBarEl.style.width = `${Math.min(100, Math.round((kibbleGrams / 12000) * 100))}%`;
+
+      const rdvHtml = petRdvCardHTML();
+      const rdvEl = document.getElementById('pet-rdv');
+      if (rdvEl) rdvEl.innerHTML = rdvHtml;
+      const accueilRdvEl = document.getElementById('pet-accueil-rdv');
+      if (accueilRdvEl) accueilRdvEl.innerHTML = petRdvCompactHTML();
+      const treatHtml = petTreatmentsHTML(treatments);
+      const treatmentsEl = document.getElementById('pet-treatments');
+      if (treatmentsEl) treatmentsEl.innerHTML = treatHtml;
+      const accueilTreatmentsEl = document.getElementById('pet-accueil-treatments');
+      if (accueilTreatmentsEl) accueilTreatmentsEl.innerHTML = treatHtml;
+      const preventionEl = document.getElementById('pet-prevention');
+      if (preventionEl) preventionEl.innerHTML = petPreventionRowsHTML(d, true);
+      const accueilPreventionEl = document.getElementById('pet-accueil-prevention');
+      if (accueilPreventionEl) accueilPreventionEl.innerHTML = petPreventionRowsHTML(d, false);
+      const vaccinesEl = document.getElementById('pet-vaccins-list');
+      if (vaccinesEl) {
+        vaccinesEl.innerHTML = vaccins.length ? vaccins.map((v, i) => {
+          const days = petDaysUntil(v.date);
+          const badge = days === null ? '' : days < 0
+            ? '<span class="pet-badge pet-badge-amber">Expiré</span>'
+            : days < 45 ? '<span class="pet-badge pet-badge-amber">Rappel requis bientôt</span>' : '<span class="pet-badge pet-badge-green">Valide ✓</span>';
+          return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>💉 ${escapeHtml(v.name)}</span><span class="pet-row-actions">${badge}<button type="button" data-vaccin-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${v.date ? `Valable jusqu’au ${petFormatDate(v.date)}` : 'Date non renseignée'}</div></div>`;
+        }).join('') : '<p class="pet-empty">Aucun vaccin enregistré.</p>';
+      }
+      const consultationsEl = document.getElementById('pet-consultations');
+      if (consultationsEl) {
+        const sorted = [...consultations].sort((a, b) => new Date(b.at) - new Date(a.at));
+        const visible = petConsultationsExpanded ? sorted : sorted.slice(0, 3);
+        consultationsEl.innerHTML = sorted.length
+          ? visible.map((c) => {
+            const i = consultations.indexOf(c);
+            const line1 = `🩺 ${petFormatDate(c.at)}${c.motif ? ` • ${escapeHtml(c.motif)}` : ''}${c.practitioner ? ` • ${escapeHtml(c.practitioner)}` : ''}`;
+            return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>${line1}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="consultation" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="consultations:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div>${c.note ? `<div class="pet-row-sub">${escapeHtml(c.note)}</div>` : ''}</div>`;
+          }).join('')
+          : '<p class="pet-empty">Aucune consultation enregistrée.</p>';
+      }
+      const consultToggleEl = document.getElementById('pet-consultations-toggle');
+      if (consultToggleEl) {
+        consultToggleEl.classList.toggle('hidden', consultations.length <= 3);
+        consultToggleEl.textContent = petConsultationsExpanded ? 'Réduire l’historique' : `Voir l’historique complet (${consultations.length} visites)`;
+      }
+      const idHtml = petIdentificationHTML(d);
+      const identificationEl = document.getElementById('pet-identification');
+      if (identificationEl) identificationEl.innerHTML = idHtml;
+      const docsHtml = petDocsHTML(docs);
+      const docsEl = document.getElementById('pet-docs');
+      if (docsEl) docsEl.innerHTML = docsHtml;
+
+      const setPetHTML = (id, html) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      };
+      setPetHTML('pet-archive-identity', petIdentificationHTML(d) + petArchiveDocsHTML(docs, 'Identité', 'Aucun papier d’identité enregistré.'));
+      setPetHTML('pet-archive-vaccins', petArchiveVaccinsHTML(d, docs));
+      setPetHTML('pet-archive-insurance', petArchiveInsuranceHTML(d));
+      setPetHTML('pet-archive-insurance-docs', petArchiveDocsHTML(docs, 'Assurance', ''));
+      setPetHTML('pet-archive-invoices', petArchiveDocsHTML(docs, 'Factures', 'Aucune facture enregistrée.'));
+      setPetHTML('pet-archive-invoice-total', petArchiveInvoiceTotalHTML(docs));
+      setPetHTML('pet-archive-prescriptions', petArchiveDocsHTML(docs, 'Ordonnances', 'Aucune ordonnance enregistrée.'));
+      setPetHTML('pet-archive-analyses', petArchiveDocsHTML(docs, 'Analyses', 'Aucune analyse ou imagerie enregistrée.'));
+      const otherDocs = petObjectEntries(docs).filter(({ value }) => petDocCategory(value) === 'Autres');
+      setPetHTML('pet-archive-others', petArchiveDocsHTML(docs, 'Autres', ''));
+      document.getElementById('pet-archive-others-card')?.classList.toggle('hidden', !otherDocs.length);
+      setPetHTML('pet-settings-profile', petSettingsProfileHTML(d));
+      setPetHTML('pet-settings-diet', petSettingsDietHTML(d));
+      setPetHTML('pet-settings-clinic', petSettingsClinicHTML(d));
+      setPetHTML('pet-settings-clinic-actions', petSettingsClinicActionsHTML(d));
+      setPetHTML('pet-settings-notifications', petSettingsNotificationsHTML(d));
+
+      const weightCurrentEl = document.getElementById('pet-weight-current');
+      if (weightCurrentEl) {
+        const latest = [...weights].sort((a, b) => new Date(b.at) - new Date(a.at))[0];
+        if (!latest) {
+          weightCurrentEl.textContent = 'Aucune pesée enregistrée';
+        } else {
+          const minKg = Number(d.weightIdealMin) || null;
+          const maxKg = Number(d.weightIdealMax) || null;
+          const inZone = (minKg === null || latest.kg >= minKg) && (maxKg === null || latest.kg <= maxKg);
+          const badge = minKg !== null && maxKg !== null ? ` <span class="pet-badge ${inZone ? 'pet-badge-green' : 'pet-badge-amber'}">${inZone ? 'Dans la zone ✓' : 'Hors zone'}</span>` : '';
+          weightCurrentEl.innerHTML = `Poids actuel : <strong>${latest.kg} kg</strong>${badge}`;
+        }
+      }
+      const weightChartEl = document.getElementById('pet-weight-chart');
+      if (weightChartEl) weightChartEl.innerHTML = petWeightChartHTML(weights, d);
+      const weightsEl = document.getElementById('pet-weights');
+      if (weightsEl) {
+        weightsEl.innerHTML = weights.length
+          ? weights.map((w, i) => `<div class="pet-walk-row"><span>⚖ ${petFormatDate(w.at)} : <strong>${w.kg} kg</strong></span><span class="pet-walk-by">${escapeHtml(w.by || '')}</span><button type="button" class="pet-action-btn pet-delete-weight" data-pet-delete-weight="${i}" aria-label="Supprimer la pesée">Supprimer</button></div>`).join('')
+          : '<p class="pet-empty">Aucune pesée enregistrée.</p>';
+      }
+    }
+    function deletePetWeight(index) {
+      if (!state.dog || !Array.isArray(state.dog.weights)) return;
+      const i = Number(index);
+      if (!Number.isInteger(i) || i < 0 || i >= state.dog.weights.length) return;
+      pushUndoSnapshot();
+      state.dog.weights.splice(i, 1);
+      saveState(); renderPetPage(); showToast('Pesée supprimée ✓');
+    }
+    document.getElementById('pet-weights')?.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-pet-delete-weight]');
+      if (button) deletePetWeight(button.dataset.petDeleteWeight);
+    });
+    document.getElementById('pet-page-close')?.addEventListener('click', closePetPage);
+    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-page-modal') closePetPage(); });
+    document.getElementById('pet-vaccins-list')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-vaccin-del]');
+      if (!btn) return;
+      const i = parseInt(btn.dataset.vaccinDel, 10);
+      if (!state.dog || !Array.isArray(state.dog.vaccins)) return;
+      pushUndoSnapshot();
+      state.dog.vaccins.splice(i, 1);
+      saveState(); renderPetPage(); showToast('Vaccin supprimé');
+    });
+    function petLogWalk() {
+      pushUndoSnapshot();
+      const now = new Date().toISOString();
+      const by = state.dog?.lastBy || 'Papa';
+      if (!Array.isArray(state.dog.walks)) state.dog.walks = [];
+      state.dog.walks.unshift({ at: now, by });
+      state.dog.lastWalkAt = now; state.dog.lastBy = by;
+      saveState(); renderDashboard(); renderPetPage(); showToast(`Sortie notée (${by}) 🐾`);
+    }
+    document.getElementById('pet-btn-walk')?.addEventListener('click', petLogWalk);
+    document.getElementById('pet-meal-add')?.addEventListener('click', () => {
+      const moment = document.getElementById('pet-meal-moment')?.value || 'Matin';
+      const by = document.getElementById('pet-meal-who')?.value || 'Papa';
+      pushUndoSnapshot();
+      if (!Array.isArray(state.dog.meals)) state.dog.meals = [];
+      state.dog.meals.unshift({ at: new Date().toISOString(), kind: 'repas', moment, by });
+      saveState(); renderPetPage(); showToast(`Repas du ${moment.toLowerCase()} servi (${by}) 🍽`);
+    });
+    document.getElementById('pet-treat-add')?.addEventListener('click', () => {
+      const by = document.getElementById('pet-treat-who')?.value || 'Papa';
+      pushUndoSnapshot();
+      if (!Array.isArray(state.dog.meals)) state.dog.meals = [];
+      state.dog.meals.unshift({ at: new Date().toISOString(), kind: 'friandise', by });
+      saveState(); renderPetPage(); showToast(`Friandise donnée (${by}) 🦴`);
+    });
+    document.getElementById('pet-water-add')?.addEventListener('click', () => {
+      const liters = Math.max(0.05, Math.min(3, parseFloat(document.getElementById('pet-water-liters')?.value) || 0.5));
+      const by = document.getElementById('pet-water-who')?.value || 'Papa';
+      pushUndoSnapshot();
+      if (!Array.isArray(state.dog.meals)) state.dog.meals = [];
+      state.dog.meals.unshift({ at: new Date().toISOString(), kind: 'eau', liters, by });
+      saveState(); renderPetPage(); showToast(`Eau remplie : ${liters} L (${by}) 💧`);
+    });
+    document.getElementById('pet-ration-save')?.addEventListener('click', () => {
+      const grams = Math.max(50, Math.min(2000, parseInt(document.getElementById('pet-ration-grams')?.value, 10) || 500));
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      state.dog.rationGrams = grams;
+      saveState(); renderPetPage(); showToast('Ration quotidienne enregistrée ✓');
+    });
+    document.getElementById('pet-kibble-save')?.addEventListener('click', () => {
+      const grams = Math.max(0, Math.min(20000, parseInt(document.getElementById('pet-kibble-grams')?.value, 10) || 0));
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      state.dog.kibbleGrams = grams;
+      saveState(); renderPetPage(); showToast('Stock de croquettes mis à jour ✓');
+    });
+    [['pet-walk-notes', 'walkNotes'], ['pet-diet-notes', 'dietNotes']].forEach(([id, key]) => {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        if (!state.dog) state.dog = {};
+        state.dog[key] = e.target.value;
+        saveState(); showToast('Note enregistrée ✓');
+      });
+    });
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pet-del]');
+      if (!btn) return;
+      const [key, idx] = btn.dataset.petDel.split(':');
+      const arr = state.dog ? state.dog[key] : null;
+      if (!Array.isArray(arr)) return;
+      pushUndoSnapshot();
+      arr.splice(parseInt(idx, 10), 1);
+      if (key === 'walks' && state.dog) {
+        state.dog.lastWalkAt = arr.length ? arr[0].at : null;
+        state.dog.lastBy = arr.length ? arr[0].by : null;
+      }
+      saveState(); renderDashboard(); renderPetPage(); renderPetRdvsList(); showToast('Élément supprimé');
+    });
+    document.addEventListener('click', (e) => {
+      const tile = e.target.closest('[data-pet-doc-tile]');
+      if (tile) {
+        const targets = { Passeport: 'pet-archive-identity', Assurance: 'pet-archive-insurance', Ordonnances: 'pet-archive-prescriptions', Photos: 'pet-archive-analyses' };
+        showPetView('documents');
+        const target = targets[tile.dataset.petDocTile];
+        if (target) setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+        return;
+      }
+      const docBtn = e.target.closest('[data-pet-doc-open]');
+      if (!docBtn) return;
+      const doc = (state.dog && Array.isArray(state.dog.docs) ? state.dog.docs : [])[parseInt(docBtn.dataset.petDocOpen, 10)];
+      if (!doc) return;
+      const target = doc.data || doc.url;
+      if (target) window.open(target, '_blank', 'noopener');
+      else showToast('Aucun fichier ou lien joint à ce document');
+    });
+    document.querySelectorAll('[data-pet-nav]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petNav)));
+    document.querySelectorAll('[data-pet-goto]').forEach((btn) => btn.addEventListener('click', () => showPetView(btn.dataset.petGoto)));
+    document.querySelectorAll('[data-pet-scroll]').forEach((btn) => btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.petScroll);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.querySelector('input, select, button')?.focus({ preventScroll: true });
+    }));
+    // ---------- Modales d'action univers animal ----------
+    const PET_ACTIONS = {
+      rdv: {
+        title: '📅 Rendez-vous vétérinaire',
+        fields: [
+          { id: 'pa-rdv-at', label: 'Date', type: 'date' },
+          { id: 'pa-rdv-time', label: 'Heure', type: 'text', placeholder: '10:30' },
+          { id: 'pa-rdv-title', label: 'Motif / titre', type: 'text', placeholder: 'Rappel vaccins annuels...' },
+          { id: 'pa-rdv-practitioner', label: 'Praticien', type: 'text', placeholder: 'Dr. Martin' },
+          { id: 'pa-rdv-clinic', label: 'Clinique / vétérinaire', type: 'text', placeholder: 'Clinique Vétérinaire du Parc' },
+          { id: 'pa-rdv-address', label: 'Adresse', type: 'text', placeholder: '12 Rue des Acacias...' },
+        ],
+        open: (index) => {
+          const list = petAllRdvs();
+          const r = index !== null && list[index] ? list[index] : {};
+          return { 'pa-rdv-at': r.at || '', 'pa-rdv-time': r.time || '', 'pa-rdv-title': r.title || '', 'pa-rdv-practitioner': r.practitioner || '', 'pa-rdv-clinic': r.clinic || '', 'pa-rdv-address': r.address || '' };
+        },
+        save: (v, index) => {
+          const list = petAllRdvs();
+          const existing = index !== null && list[index] ? list[index] : null;
+          const entry = {
+            id: existing ? existing.id : `r-${Date.now()}`,
+            at: v['pa-rdv-at'], time: (v['pa-rdv-time'] || '').trim().slice(0, 10),
+            title: (v['pa-rdv-title'] || '').trim().slice(0, 80), practitioner: (v['pa-rdv-practitioner'] || '').trim().slice(0, 60),
+            clinic: (v['pa-rdv-clinic'] || '').trim().slice(0, 80), address: (v['pa-rdv-address'] || '').trim().slice(0, 120),
+          };
+          if (existing) Object.assign(existing, entry); else list.push(entry);
+        },
+      },
+      sortie: {
+        title: '🐾 Sortie',
+        fields: [
+          { id: 'pa-sortie-at', label: 'Date', type: 'date' },
+          { id: 'pa-sortie-time', label: 'Heure', type: 'text', placeholder: '08:15' },
+          { id: 'pa-sortie-by', label: 'Qui promène ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
+          { id: 'pa-sortie-duration', label: 'Durée (minutes)', type: 'number', step: '1', placeholder: '30' },
+          { id: 'pa-sortie-type', label: 'Type de sortie', type: 'select', options: ['Quartier & Laisse', 'Parc & Nature', 'Forêt & Randonnée'] },
+          { id: 'pa-sortie-distance', label: 'Distance (km, optionnel)', type: 'number', step: '0.1', placeholder: '2.5' },
+          { id: 'pa-sortie-place', label: 'Lieu / parcours', type: 'text', placeholder: 'Parc des Lilas...', list: 'pet-lieux-datalist' },
+          { id: 'pa-sortie-note', label: 'Note', type: 'text', placeholder: 'Joué avec d’autres chiens...' },
+        ],
+        open: (index) => {
+          const list = Array.isArray(state.dog?.walks) ? state.dog.walks : [];
+          const w = index !== null && list[index] ? list[index] : {};
+          const dt = w.at ? new Date(w.at) : null;
+          return {
+            'pa-sortie-at': dt && !Number.isNaN(dt.getTime()) ? petLocalDayKey(dt) : '',
+            'pa-sortie-time': dt && !Number.isNaN(dt.getTime()) ? dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '',
+            'pa-sortie-by': w.by || 'Papa', 'pa-sortie-duration': w.duration || '', 'pa-sortie-type': w.type || 'Quartier & Laisse',
+            'pa-sortie-distance': w.distance || '', 'pa-sortie-place': w.place || '', 'pa-sortie-note': w.notes || '',
+          };
+        },
+        save: (v, index) => {
+          if (!Array.isArray(state.dog.walks)) state.dog.walks = [];
+          const existing = index !== null && state.dog.walks[index] ? state.dog.walks[index] : null;
+          const date = v['pa-sortie-at'] || todayISO();
+          const time = v['pa-sortie-time'] || '12:00';
+          const parsed = new Date(`${date}T${time}:00`);
+          const entry = {
+            id: existing ? existing.id || `w-${Date.now()}` : `w-${Date.now()}`,
+            at: Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString(),
+            by: v['pa-sortie-by'] || 'Papa',
+            duration: Math.max(0, Math.min(600, parseInt(v['pa-sortie-duration'], 10) || 0)),
+            type: v['pa-sortie-type'] || '',
+            distance: Math.max(0, parseFloat(v['pa-sortie-distance']) || 0),
+            place: (v['pa-sortie-place'] || '').trim().slice(0, 80),
+            notes: (v['pa-sortie-note'] || '').trim().slice(0, 120),
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.walks.unshift(entry);
+          state.dog.lastWalkAt = entry.at; state.dog.lastBy = entry.by;
+        },
+      },
+      traitement: {
+        title: '💊 Traitement',
+        fields: [
+          { id: 'pa-treat-name', label: 'Traitement', type: 'text', placeholder: 'Vermifuge, comprimé...', required: true },
+          { id: 'pa-treat-detail', label: 'Posologie', type: 'text', placeholder: '2×/jour, matin et soir...' },
+          { id: 'pa-treat-recurrence', label: 'Récurrence', type: 'select', options: ['Une fois', 'Quotidien', 'Hebdomadaire', 'Mensuel'] },
+          { id: 'pa-treat-by', label: 'Qui le donne ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
+          { id: 'pa-treat-next', label: 'Prochaine date', type: 'date' },
+          { id: 'pa-treat-time', label: 'Heure', type: 'text', placeholder: '20:00' },
+        ],
+        open: (index) => {
+          const list = Array.isArray(state.dog?.treatments) ? state.dog.treatments : [];
+          const t = index !== null && list[index] ? list[index] : {};
+          const recLabel = Object.keys({ once: 1, daily: 1, weekly: 1, monthly: 1 }).includes(t.recurrence)
+            ? { once: 'Une fois', daily: 'Quotidien', weekly: 'Hebdomadaire', monthly: 'Mensuel' }[t.recurrence] : 'Une fois';
+          return { 'pa-treat-name': t.name || '', 'pa-treat-detail': t.detail || '', 'pa-treat-recurrence': recLabel, 'pa-treat-by': t.by || 'Papa', 'pa-treat-next': t.nextAt || '', 'pa-treat-time': t.nextTime || '' };
+        },
+        save: (v, index) => {
+          if (!(v['pa-treat-name'] || '').trim()) return false;
+          if (!Array.isArray(state.dog.treatments)) state.dog.treatments = [];
+          const recMap = { 'Une fois': 'once', 'Quotidien': 'daily', 'Hebdomadaire': 'weekly', 'Mensuel': 'monthly' };
+          const existing = index !== null && state.dog.treatments[index] ? state.dog.treatments[index] : null;
+          const entry = {
+            id: existing ? existing.id : `t-${Date.now()}`,
+            name: (v['pa-treat-name'] || '').trim().slice(0, 60), detail: (v['pa-treat-detail'] || '').trim().slice(0, 80),
+            recurrence: recMap[v['pa-treat-recurrence']] || 'once', by: v['pa-treat-by'] || 'Papa',
+            nextAt: v['pa-treat-next'], nextTime: (v['pa-treat-time'] || '').trim().slice(0, 10),
+            done: existing ? !!existing.done : false, lastDoneAt: existing ? existing.lastDoneAt || '' : '', lastBy: existing ? existing.lastBy || '' : '',
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.treatments.push(entry);
+        },
+      },
+      vermifuge: {
+        title: '🛡 Suivi de prévention',
+        fields: [
+          { id: 'pa-vermi-last', label: 'Vermifuge : dernière prise', type: 'date' },
+          { id: 'pa-vermi-next', label: 'Vermifuge : prochaine prise', type: 'date' },
+          { id: 'pa-grooming-last', label: 'Toilettage : dernier rendez-vous', type: 'date' },
+          { id: 'pa-grooming-next', label: 'Toilettage : prochain rendez-vous', type: 'date' },
+        ],
+        open: () => ({ 'pa-vermi-last': state.dog?.vermifugeLast || '', 'pa-vermi-next': state.dog?.vermifugeNext || '', 'pa-grooming-last': state.dog?.groomingLast || '', 'pa-grooming-next': state.dog?.groomingNext || '' }),
+        save: (v) => {
+          state.dog.vermifugeLast = v['pa-vermi-last']; state.dog.vermifugeNext = v['pa-vermi-next'];
+          state.dog.groomingLast = v['pa-grooming-last']; state.dog.groomingNext = v['pa-grooming-next'];
+        },
+      },
+      antipuce: {
+        title: '🛡 Anti-puces / Tiques',
+        fields: [
+          { id: 'pa-antipuce-last', label: 'Dernière prise', type: 'date' },
+          { id: 'pa-antipuce-next', label: 'Prochaine prise', type: 'date' },
+        ],
+        open: () => ({ 'pa-antipuce-last': state.dog?.antipuceLast || '', 'pa-antipuce-next': state.dog?.antipuceNext || '' }),
+        save: (v) => { state.dog.antipuceLast = v['pa-antipuce-last']; state.dog.antipuceNext = v['pa-antipuce-next']; },
+      },
+      vaccin: {
+        title: '💉 Ajouter un vaccin',
+        fields: [
+          { id: 'pa-vaccin-name', label: 'Vaccin', type: 'text', placeholder: 'Rage (R), CHPP...', required: true },
+          { id: 'pa-vaccin-date', label: 'Date de validité', type: 'date' },
+        ],
+        open: (index) => {
+          const list = Array.isArray(state.dog?.vaccins) ? state.dog.vaccins : [];
+          const vaccin = index !== null && list[index] ? list[index] : {};
+          return { 'pa-vaccin-name': vaccin.name || '', 'pa-vaccin-date': vaccin.date || '' };
+        },
+        save: (v, index) => {
+          if (!(v['pa-vaccin-name'] || '').trim()) return false;
+          if (!Array.isArray(state.dog.vaccins)) state.dog.vaccins = [];
+          const existing = index !== null && state.dog.vaccins[index] ? state.dog.vaccins[index] : null;
+          const entry = { id: existing ? existing.id : `v-${Date.now()}`, name: (v['pa-vaccin-name'] || '').trim().slice(0, 60), date: v['pa-vaccin-date'] || '' };
+          if (existing) Object.assign(existing, entry); else state.dog.vaccins.unshift(entry);
+        },
+      },
+      consultation: {
+        title: '🩺 Consultation',
+        fields: [
+          { id: 'pa-consultation-at', label: 'Date', type: 'date' },
+          { id: 'pa-consultation-motif', label: 'Motif', type: 'text', placeholder: 'Visite de contrôle annuelle...', required: true },
+          { id: 'pa-consultation-practitioner', label: 'Praticien', type: 'text', placeholder: 'Dr. Martin' },
+          { id: 'pa-consultation-note', label: 'Note', type: 'text', placeholder: '31.8 kg • Tout va bien' },
+        ],
+        open: (index) => {
+          const list = Array.isArray(state.dog?.consultations) ? state.dog.consultations : [];
+          const c = index !== null && list[index] ? list[index] : {};
+          return { 'pa-consultation-at': c.at || '', 'pa-consultation-motif': c.motif || '', 'pa-consultation-practitioner': c.practitioner || '', 'pa-consultation-note': c.note || '' };
+        },
+        save: (v, index) => {
+          if (!(v['pa-consultation-motif'] || '').trim()) return false;
+          if (!Array.isArray(state.dog.consultations)) state.dog.consultations = [];
+          const existing = index !== null && state.dog.consultations[index] ? state.dog.consultations[index] : null;
+          const entry = {
+            id: existing ? existing.id : `c-${Date.now()}`,
+            at: v['pa-consultation-at'] || todayISO(), motif: (v['pa-consultation-motif'] || '').trim().slice(0, 80),
+            practitioner: (v['pa-consultation-practitioner'] || '').trim().slice(0, 60), note: (v['pa-consultation-note'] || '').trim().slice(0, 120),
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.consultations.push(entry);
+        },
+      },
+      document: {
+        title: '📄 Document',
+        fields: [
+          { id: 'pa-doc-name', label: 'Nom du document', type: 'text', placeholder: 'Ordonnance vaccins...', required: true },
+          { id: 'pa-doc-category', label: 'Catégorie', type: 'select', options: PET_DOC_CATEGORIES, staticOptions: true },
+          { id: 'pa-doc-date', label: 'Date', type: 'date' },
+          { id: 'pa-doc-amount', label: 'Montant (€, factures)', type: 'number', step: '0.01' },
+          { id: 'pa-doc-paid', label: 'Remboursé (€)', type: 'number', step: '0.01' },
+          { id: 'pa-doc-url', label: 'Lien (URL)', type: 'text', placeholder: 'https://...' },
+          { id: 'pa-doc-file', label: 'Fichier (PDF, photo...)', type: 'file', accept: '.pdf,image/*' },
+        ],
+        open: (index) => {
+          const list = Array.isArray(state.dog?.docs) ? state.dog.docs : [];
+          const doc = index !== null && list[index] ? list[index] : {};
+          return { 'pa-doc-name': doc.name || '', 'pa-doc-category': petDocCategory(doc), 'pa-doc-date': doc.date || '', 'pa-doc-amount': doc.amount ?? '', 'pa-doc-paid': doc.paid ?? '', 'pa-doc-url': doc.url || '' };
+        },
+        save: (v, index) => {
+          if (!(v['pa-doc-name'] || '').trim()) return false;
+          if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
+          const existing = index !== null && state.dog.docs[index] ? state.dog.docs[index] : null;
+          const entry = {
+            id: existing ? existing.id : `d-${Date.now()}`,
+            name: (v['pa-doc-name'] || '').trim().slice(0, 80),
+            category: PET_DOC_CATEGORIES.includes(v['pa-doc-category']) ? v['pa-doc-category'] : 'Autres',
+            date: v['pa-doc-date'] || '',
+            amount: v['pa-doc-amount'] === '' || v['pa-doc-amount'] === undefined ? '' : Math.max(0, Number(v['pa-doc-amount']) || 0),
+            paid: v['pa-doc-paid'] === '' || v['pa-doc-paid'] === undefined ? '' : Math.max(0, Number(v['pa-doc-paid']) || 0),
+            url: (v['pa-doc-url'] || '').trim().slice(0, 500),
+            data: v['pa-doc-fileData'] || (existing ? existing.data || '' : ''),
+          };
+          if (existing) Object.assign(existing, entry); else state.dog.docs.push(entry);
+        },
+      },
+      profil: {
+        title: '👤 Fiche de Pom Pom',
+        fields: [
+          { id: 'pa-profile-breed', label: 'Race', type: 'text' },
+          { id: 'pa-profile-sex', label: 'Sexe', type: 'select', options: ['Mâle', 'Femelle'], staticOptions: true },
+          { id: 'pa-profile-birth', label: 'Date de naissance', type: 'date' },
+          { id: 'pa-profile-weight', label: 'Poids cible (kg)', type: 'number', step: '0.1' },
+          { id: 'pa-profile-id', label: 'Identification / puce', type: 'text' },
+          { id: 'pa-profile-signs', label: 'Signes distinctifs', type: 'text' },
+        ],
+        open: () => ({
+          'pa-profile-breed': state.dog?.profileBreed || '', 'pa-profile-sex': state.dog?.profileSex || 'Mâle',
+          'pa-profile-birth': state.dog?.profileBirthDate || '', 'pa-profile-weight': state.dog?.profileWeightTarget || '',
+          'pa-profile-id': state.dog?.idNumber || '', 'pa-profile-signs': state.dog?.profileSigns || '',
+        }),
+        save: (v) => {
+          state.dog.profileBreed = (v['pa-profile-breed'] || '').trim().slice(0, 80);
+          state.dog.profileSex = v['pa-profile-sex'] || '';
+          state.dog.profileBirthDate = v['pa-profile-birth'] || '';
+          state.dog.profileWeightTarget = v['pa-profile-weight'] || '';
+          state.dog.idNumber = (v['pa-profile-id'] || '').trim().slice(0, 60);
+          state.dog.profileSigns = (v['pa-profile-signs'] || '').trim().slice(0, 160);
+        },
+      },
+      clinique: {
+        title: '🏥 Clinique & vétérinaire référent',
+        fields: [
+          { id: 'pa-clinic-name', label: 'Clinique', type: 'text' },
+          { id: 'pa-clinic-practitioner', label: 'Praticien', type: 'text' },
+          { id: 'pa-clinic-phone', label: 'Téléphone', type: 'text' },
+          { id: 'pa-clinic-emergency', label: 'Urgence 24h/24', type: 'text' },
+          { id: 'pa-clinic-address', label: 'Adresse', type: 'text' },
+        ],
+        open: () => ({
+          'pa-clinic-name': state.dog?.clinicName || '', 'pa-clinic-practitioner': state.dog?.clinicPractitioner || '',
+          'pa-clinic-phone': state.dog?.clinicPhone || '', 'pa-clinic-emergency': state.dog?.clinicEmergency || '',
+          'pa-clinic-address': state.dog?.clinicAddress || '',
+        }),
+        save: (v) => {
+          state.dog.clinicName = (v['pa-clinic-name'] || '').trim().slice(0, 100);
+          state.dog.clinicPractitioner = (v['pa-clinic-practitioner'] || '').trim().slice(0, 80);
+          state.dog.clinicPhone = (v['pa-clinic-phone'] || '').trim().slice(0, 40);
+          state.dog.clinicEmergency = (v['pa-clinic-emergency'] || '').trim().slice(0, 40);
+          state.dog.clinicAddress = (v['pa-clinic-address'] || '').trim().slice(0, 160);
+        },
+      },
+      assurance: {
+        title: '🛡 Assurance santé animale',
+        fields: [
+          { id: 'pa-insurance-provider', label: 'Assurance / assureur', type: 'text' },
+          { id: 'pa-insurance-contract', label: 'Numéro de contrat', type: 'text' },
+          { id: 'pa-insurance-coverage', label: 'Garantie / couverture', type: 'text' },
+          { id: 'pa-insurance-active', label: 'Statut', type: 'select', options: ['Actif', 'Inactif'], staticOptions: true },
+        ],
+        open: () => {
+          const insurance = { ...DEFAULT_STATE.dog.insurance, ...(state.dog?.insurance || {}) };
+          return { 'pa-insurance-provider': insurance.provider || '', 'pa-insurance-contract': insurance.contract || '', 'pa-insurance-coverage': insurance.coverage || '', 'pa-insurance-active': insurance.active === false ? 'Inactif' : 'Actif' };
+        },
+        save: (v) => {
+          state.dog.insurance = {
+            provider: (v['pa-insurance-provider'] || '').trim().slice(0, 100),
+            contract: (v['pa-insurance-contract'] || '').trim().slice(0, 80),
+            coverage: (v['pa-insurance-coverage'] || '').trim().slice(0, 160),
+            active: v['pa-insurance-active'] !== 'Inactif',
+          };
+        },
+      },
+      identification: {
+        title: '🆔 Numéro d’identification',
+        fields: [
+          { id: 'pa-id-number', label: 'N° de puce / identifiant', type: 'text', placeholder: 'FR1234567893' },
+        ],
+        open: () => ({ 'pa-id-number': state.dog?.idNumber || '' }),
+        save: (v) => { state.dog.idNumber = (v['pa-id-number'] || '').trim().slice(0, 60); },
+      },
+      poids: {
+        title: '⚖ Enregistrer une pesée',
+        fields: [
+          { id: 'pa-weight-date', label: 'Date', type: 'date' },
+          { id: 'pa-weight-kg', label: 'Poids (kg)', type: 'number', step: '0.1', placeholder: '32.4', required: true },
+          { id: 'pa-weight-who', label: 'Qui a pesé ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
+        ],
+        open: () => ({ 'pa-weight-date': todayISO() }),
+        save: (v) => {
+          const kg = parseFloat(v['pa-weight-kg']);
+          if (!kg || kg <= 0 || kg > 100) return false;
+          if (!Array.isArray(state.dog.weights)) state.dog.weights = [];
+          state.dog.weights.unshift({ at: v['pa-weight-date'] ? new Date(`${v['pa-weight-date']}T12:00:00`).toISOString() : new Date().toISOString(), kg, by: v['pa-weight-who'] || 'Papa' });
+        },
+      },
+    };
+    let petActionKey = null;
+    let petActionIndex = null;
+    let petConsultationsExpanded = false;
+    function openPetAction(key, index) {
+      const action = PET_ACTIONS[key];
+      if (!action) return;
+      petActionKey = key;
+      petActionIndex = (index === null || index === undefined || index === '') ? null : parseInt(index, 10);
+      if (!state.dog) state.dog = {};
+      document.getElementById('pet-action-title').textContent = action.title;
+      const names = ['Papa', 'Maman', 'Hugo', ...customNames()];
+      const values = action.open(petActionIndex) || {};
+      document.getElementById('pet-action-body').innerHTML = action.fields.map((f) => {
+        const value = values[f.id] || '';
+        const required = f.required ? ' required' : '';
+        let control;
+        if (f.type === 'select') {
+          const options = f.options.concat(f.staticOptions ? [] : names.filter((n) => !f.options.includes(n)));
+          control = `<select id="${f.id}" data-pet-field="${f.id}" class="pet-input">${options.map((o) => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+        } else if (f.type === 'file') {
+          control = `<input id="${f.id}" data-pet-field="${f.id}" type="file"${f.accept ? ` accept="${f.accept}"` : ''} class="pet-input" />`;
+        } else {
+          control = `<input id="${f.id}" data-pet-field="${f.id}" type="${f.type}"${f.step ? ` step="${f.step}"` : ''}${required} placeholder="${escapeHtml(f.placeholder || '')}"${f.list ? ` list="${f.list}"` : ''} value="${escapeHtml(value)}" class="pet-input" />`;
+        }
+        return `<div class="pet-field"><label class="pet-label" for="${f.id}">${f.label}</label>${control}</div>`;
+      }).join('');
+      if (key === 'sortie') {
+        const places = [...(Array.isArray(state.dog?.lieux) ? state.dog.lieux : []), ...(Array.isArray(state.dog?.parcours) ? state.dog.parcours : [])].map((x) => x.name).filter(Boolean);
+        document.getElementById('pet-action-body').insertAdjacentHTML('beforeend', `<datalist id="pet-lieux-datalist">${places.map((p) => `<option value="${escapeHtml(p)}">`).join('')}</datalist>`);
+      }
+      const modal = document.getElementById('pet-action-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function openPetDocument(category) {
+      openPetAction('document', null);
+      const select = document.querySelector('#pet-action-body [data-pet-field="pa-doc-category"]');
+      if (select && PET_DOC_CATEGORIES.includes(category)) select.value = category;
+    }
+    function renderPetRdvsList() {
+      const el = document.getElementById('pet-rdvs-list');
+      if (!el) return;
+      document.querySelectorAll('#pet-rdvs-modal .pet-name').forEach((n) => { n.textContent = petLabel(); });
+      const list = petAllRdvs();
+      el.innerHTML = list.length ? list.map((r, i) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>📅 ${r.at ? petFormatDate(r.at) : 'Date à définir'}${r.time ? ` à ${escapeHtml(r.time)}` : ''}</span><span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-pet-action="rdv" data-pet-index="${i}" aria-label="Modifier">✎</button><button type="button" data-pet-del="rdvs:${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></span></div><div class="pet-row-sub">${escapeHtml([r.title, r.clinic].filter(Boolean).join(' • ') || '—')}</div></div>`).join('') : '<p class="pet-empty">Aucun rendez-vous enregistré.</p>';
+    }
+    function openPetRdvsList() {
+      renderPetRdvsList();
+      const modal = document.getElementById('pet-rdvs-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+    function closePetRdvsList() {
+      const modal = document.getElementById('pet-rdvs-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    // ---------- Listes (parcours / lieux favoris) ----------
+    let petListKind = 'lieux';
+    function renderPetList() {
+      const title = document.getElementById('pet-list-title');
+      const items = document.getElementById('pet-list-items');
+      if (!title || !items) return;
+      const isParcours = petListKind === 'parcours';
+      title.textContent = isParcours ? '🗺 Parcours' : '📍 Lieux favoris';
+      const list = Array.isArray(state.dog?.[petListKind]) ? state.dog[petListKind] : [];
+      items.innerHTML = list.length ? list.map((x, i) => `<div class="pet-walk-row"><span>📍 ${escapeHtml(x.name)}</span><button type="button" data-pet-list-del="${i}" class="text-rose-300 text-xs font-bold cursor-pointer" aria-label="Supprimer">✕</button></div>`).join('') : '<p class="pet-empty">Aucun élément pour le moment.</p>';
+    }
+    function openPetList(kind) {
+      petListKind = kind === 'parcours' ? 'parcours' : 'lieux';
+      if (!state.dog) state.dog = {};
+      if (!Array.isArray(state.dog[petListKind])) state.dog[petListKind] = [];
+      renderPetList();
+      const modal = document.getElementById('pet-list-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+    function closePetList() {
+      const modal = document.getElementById('pet-list-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pet-list]');
+      if (btn) openPetList(btn.dataset.petList);
+      const del = e.target.closest('[data-pet-list-del]');
+      if (del) {
+        const list = state.dog?.[petListKind];
+        if (!Array.isArray(list)) return;
+        pushUndoSnapshot();
+        list.splice(parseInt(del.dataset.petListDel, 10), 1);
+        saveState(); renderPetList();
+      }
+    });
+    document.getElementById('pet-list-close')?.addEventListener('click', closePetList);
+    document.getElementById('pet-list-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-list-modal') closePetList(); });
+    document.getElementById('pet-list-add')?.addEventListener('click', () => {
+      const input = document.getElementById('pet-list-new');
+      const name = String(input?.value || '').trim().slice(0, 60);
+      if (!name) { showToast('Donne un nom'); return; }
+      pushUndoSnapshot();
+      if (!Array.isArray(state.dog[petListKind])) state.dog[petListKind] = [];
+      state.dog[petListKind].push({ name });
+      if (input) input.value = '';
+      saveState(); renderPetList(); showToast('Ajouté ✓');
+    });
+
+    // ---------- Chrono de balade ----------
+    const petChrono = { running: false, startedAt: 0, accumulated: 0, timer: null };
+    function petChronoElapsed() { return petChrono.accumulated + (petChrono.running ? Date.now() - petChrono.startedAt : 0); }
+    function petChronoRender() {
+      const el = document.getElementById('pet-chrono-display');
+      if (!el) return;
+      const totalSec = Math.floor(petChronoElapsed() / 1000);
+      el.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+    }
+    function petChronoOpen() {
+      petChrono.running = false; petChrono.accumulated = 0;
+      petChronoRender();
+      const modal = document.getElementById('pet-chrono-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+    function petChronoClose() {
+      if (petChrono.timer) { clearInterval(petChrono.timer); petChrono.timer = null; }
+      petChrono.running = false;
+      const modal = document.getElementById('pet-chrono-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    document.getElementById('pet-btn-chrono')?.addEventListener('click', petChronoOpen);
+    document.getElementById('pet-chrono-close')?.addEventListener('click', petChronoClose);
+    document.getElementById('pet-chrono-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-chrono-modal') petChronoClose(); });
+    document.getElementById('pet-chrono-start')?.addEventListener('click', () => {
+      if (petChrono.running) return;
+      petChrono.running = true; petChrono.startedAt = Date.now();
+      petChrono.timer = setInterval(petChronoRender, 500);
+    });
+    document.getElementById('pet-chrono-pause')?.addEventListener('click', () => {
+      if (!petChrono.running) return;
+      petChrono.accumulated = petChronoElapsed(); petChrono.running = false;
+      if (petChrono.timer) { clearInterval(petChrono.timer); petChrono.timer = null; }
+      petChronoRender();
+    });
+    document.getElementById('pet-chrono-stop')?.addEventListener('click', () => {
+      const mins = Math.max(1, Math.round(petChronoElapsed() / 60000));
+      petChronoClose();
+      openPetAction('sortie');
+      const setChronoField = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+      setChronoField('pa-sortie-duration', String(mins));
+      setChronoField('pa-sortie-at', todayISO());
+      setChronoField('pa-sortie-time', new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+    });
+
+    document.getElementById('pet-rdvs-close')?.addEventListener('click', closePetRdvsList);
+    document.getElementById('pet-rdvs-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-rdvs-modal') closePetRdvsList(); });
+    function closePetAction() {
+      const modal = document.getElementById('pet-action-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      petActionKey = null;
+    }
+    document.getElementById('pet-action-close')?.addEventListener('click', closePetAction);
+    document.getElementById('pet-action-cancel')?.addEventListener('click', closePetAction);
+    document.getElementById('pet-action-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-action-modal') closePetAction(); });
+    document.getElementById('pet-action-ok')?.addEventListener('click', async () => {
+      const action = PET_ACTIONS[petActionKey];
+      if (!action || !state.dog) return;
+      const values = {};
+      const fileJobs = [];
+      action.fields.forEach((f) => {
+        const el = document.getElementById(f.id);
+        if (f.type === 'file') {
+          const file = el && el.files ? el.files[0] : null;
+          if (file) {
+            fileJobs.push(new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => { values[`${f.id}Data`] = String(reader.result || ''); resolve(); };
+              reader.onerror = () => resolve();
+              reader.readAsDataURL(file);
+            }));
+          }
+        } else {
+          values[f.id] = el ? el.value : '';
+        }
+      });
+      await Promise.all(fileJobs);
+      const undoDepth = undoStack.length;
+      pushUndoSnapshot();
+      if (action.save(values, petActionIndex) === false) {
+        if (undoStack.length > undoDepth) undoStack.pop();
+        syncUndoButton();
+        showToast('Vérifie les champs renseignés'); return;
+      }
+      saveState(); closePetAction(); renderDashboard(); renderPetPage(); renderPetRdvsList(); showToast('Enregistré ✓');
+    });
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pet-action]');
+      if (btn) openPetAction(btn.dataset.petAction, btn.dataset.petIndex);
+    });
+    document.addEventListener('click', (e) => {
+      const docButton = e.target.closest('[data-pet-doc-new]');
+      if (docButton) openPetDocument(docButton.dataset.petDocNew);
+      if (e.target.closest('[data-pet-scan]')) document.getElementById('pet-doc-scan-input')?.click();
+    });
+    document.getElementById('pet-doc-scan-input')?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!state.dog) state.dog = {};
+        pushUndoSnapshot();
+        if (!Array.isArray(state.dog.docs)) state.dog.docs = [];
+        state.dog.docs.unshift({ id: `scan-${Date.now()}`, name: `Scan ${new Date().toLocaleDateString('fr-FR')}`, category: 'Autres', date: todayISO(), data: String(reader.result || '') });
+        saveState(); renderPetPage(); showToast('Document scanné et ajouté ✓');
+      };
+      reader.onerror = () => showToast('Impossible de lire ce fichier');
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-pet-notification]');
+      if (!button) return;
+      const key = button.dataset.petNotification;
+      if (!Object.keys(DEFAULT_STATE.dog.notifications).includes(key)) return;
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      state.dog.notifications = { ...DEFAULT_STATE.dog.notifications, ...(state.dog.notifications || {}) };
+      state.dog.notifications[key] = !state.dog.notifications[key];
+      saveState(); renderPetPage(); showToast('Notification mise à jour ✓');
+    });
+    document.getElementById('pet-rdv-details')?.addEventListener('click', () => openPetRdvsList());
+    document.getElementById('pet-accueil-rdv-details')?.addEventListener('click', () => openPetRdvsList());
+    document.getElementById('pet-weight-history-btn')?.addEventListener('click', () => {
+      const modal = document.getElementById('pet-weight-history-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    });
+    document.getElementById('pet-weight-history-close')?.addEventListener('click', () => {
+      const modal = document.getElementById('pet-weight-history-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    });
+    document.getElementById('pet-weight-history-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-weight-history-modal') e.target.classList.add('hidden'); });
+    document.getElementById('pet-demo-data')?.addEventListener('click', () => {
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      const now = new Date();
+      const mk = (daysAgo, kg, by) => { const dt = new Date(now); dt.setDate(dt.getDate() - daysAgo); return { at: dt.toISOString(), kg, by }; };
+      state.dog.weights = [mk(0, 32.4, 'Papa'), mk(30, 33.1, 'Maman'), mk(60, 33.8, 'Papa'), mk(90, 34.2, 'Maman'), mk(120, 34.6, 'Papa'), mk(150, 35.1, 'Maman')];
+      saveState(); renderPetPage(); showToast('Pesées de démonstration chargées ✓');
+    });
+    document.getElementById('pet-ideal-save')?.addEventListener('click', () => {
+      const min = parseFloat(document.getElementById('pet-ideal-min')?.value);
+      const max = parseFloat(document.getElementById('pet-ideal-max')?.value);
+      pushUndoSnapshot();
+      if (!state.dog) state.dog = {};
+      state.dog.weightIdealMin = Number.isFinite(min) ? min : '';
+      state.dog.weightIdealMax = Number.isFinite(max) ? max : '';
+      saveState(); renderPetPage(); showToast('Zone idéale enregistrée ✓');
+    });
+    document.getElementById('pet-consultations-toggle')?.addEventListener('click', () => {
+      petConsultationsExpanded = !petConsultationsExpanded;
+      renderPetPage();
+    });
+    document.getElementById('pet-page-modal')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pet-treat-done]');
+      if (!btn) return;
+      const i = parseInt(btn.dataset.petTreatDone, 10);
+      const list = state.dog?.treatments;
+      if (!Array.isArray(list) || !list[i]) return;
+      pushUndoSnapshot();
+      const t = list[i];
+      const now = new Date();
+      t.lastDoneAt = now.toISOString();
+      t.lastBy = t.by || 'Papa';
+      const rec = t.recurrence || 'once';
+      if (rec === 'once') {
+        t.done = true;
+      } else {
+        const base = t.nextAt ? new Date(`${t.nextAt}T12:00:00`) : now;
+        if (rec === 'daily') base.setDate(base.getDate() + 1);
+        if (rec === 'weekly') base.setDate(base.getDate() + 7);
+        if (rec === 'monthly') base.setMonth(base.getMonth() + 1);
+        t.nextAt = petLocalDayKey(base);
+        t.done = false;
+      }
+      saveState(); renderPetPage(); showToast(rec === 'once' ? 'Traitement marqué comme donné ✓' : `Dose donnée ✓ Prochain : ${petFormatDate(t.nextAt)}`);
+    });
+
+    function closeHomeProfileUniverse() {
+      const modal = document.getElementById('profile-universe-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    function openHomeProfileUniverse(key) {
+      if (key === 'Hugo') { openKidSpace(); return; }
+      if (key === 'Pom-Pom') { openPetPage(); return; }
+      const modal = document.getElementById('profile-universe-modal');
+      if (!modal) return;
+      const dog = key === 'Pom-Pom';
+      const label = dog ? petLabel() : profileLabel(key);
+      const icon = dog ? '🐶' : key === 'Maman' ? '👩' : '👨';
+      const iso = todayISO();
+      const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter((task) => getEffectiveTaskOwner(task, iso) === key);
+      const done = tasks.filter((task) => isTaskDoneForHome(task, iso)).length;
+      const events = (Array.isArray(state.agenda) ? state.agenda : []).filter((event) => event.who === key && matchesAgendaOnDate(event, iso)).length;
+      document.getElementById('profile-universe-icon').textContent = icon;
+      document.getElementById('profile-universe-title').textContent = `Espace ${label}`;
+      document.getElementById('profile-universe-subtitle').textContent = dog ? `Le coin de ${petLabel()}` : `Le coin de ${label}`;
+      document.getElementById('profile-universe-description').textContent = dog
+        ? `Retrouve les balades de ${petLabel()} et ses moments de calme à la maison.`
+        : `Retrouve les tâches et les rendez-vous de ${label} au même endroit.`;
+      const secondValue = dog ? (state.dog?.lastWalkAt ? '✓' : '—') : String(events);
+      const secondLabel = dog ? 'Dernière balade notée' : 'Rendez-vous aujourd’hui';
+      document.getElementById('profile-universe-stats').innerHTML = `<div class="rounded-xl bg-white/5 border border-white/10 p-3 text-center"><div class="text-2xl font-extrabold text-amber-300">${done}/${tasks.length}</div><div class="text-xs text-slate-400">tâches faites aujourd’hui</div></div><div class="rounded-xl bg-white/5 border border-white/10 p-3 text-center"><div class="text-2xl font-extrabold text-teal-300">${secondValue}</div><div class="text-xs text-slate-400">${secondLabel}</div></div>`;
+      const tasksButton = document.getElementById('profile-universe-tasks');
+      tasksButton.dataset.profileKey = key;
+      tasksButton.textContent = dog ? '🐾 Voir la maison & famille' : '✓ Voir ses tâches';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    const MOBILITE_TABS = ['accueil', 'vehicules', 'vehicule-detail', 'suivi', 'documents'];
+    let mobiliteCurrentView = 'accueil';
+    let mobiliteSuiviFilter = 'all';
+    let mobiliteVehiclesFilter = 'all';
+    let mobiliteSelectedVehicleId = '';
+    let mobiliteDocumentsCategoryFilter = 'all';
+    let mobiliteDocumentsVehicleFilter = 'all';
+    function mobiliteData() {
+      if (!state.mobilite || typeof state.mobilite !== 'object' || Array.isArray(state.mobilite)) state.mobilite = structuredClone(DEFAULT_STATE.mobilite);
+      ['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents', 'contacts'].forEach((key) => {
+        if (!Array.isArray(state.mobilite[key])) state.mobilite[key] = [];
+      });
+      return state.mobilite;
+    }
+    function mobiliteId(prefix) {
+      return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    }
+    function mobiliteNumber(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number : 0;
+    }
+    function mobiliteVehicle(id) {
+      return mobiliteData().vehicles.find((vehicle) => String(vehicle?.id || '') === String(id || ''));
+    }
+    function mobiliteVehicleLabel(id) {
+      const vehicle = mobiliteVehicle(id);
+      if (!vehicle) return 'Véhicule non assigné';
+      return `${vehicle.name || 'Véhicule'}${vehicle.owner ? ` (${vehicle.owner})` : ''}`;
+    }
+    function mobiliteDateLabel(value) {
+      return value ? petFormatDate(value) : 'Non renseignée';
+    }
+    function mobiliteEmpty(message) {
+      return `<p class="pet-empty">${escapeHtml(message)}</p>`;
+    }
+    function mobiliteRowActions(kind, index, action, allowDelete = true) {
+      return `<span class="pet-row-actions"><button type="button" class="pet-mini-btn" data-mobilite-action="${action}" data-mobilite-index="${index}" aria-label="Modifier">✎</button>${allowDelete ? `<button type="button" class="pet-mini-btn" data-mobilite-del="${kind}:${index}" aria-label="Supprimer">✕</button>` : ''}</span>`;
+    }
+    function mobiliteVehicleCard(vehicle, index, full) {
+      const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+      const visual = `<button type="button" class="mobilite-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photoSrc ? `<img class="mobilite-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : `<span class="mobilite-vehicle-photo-placeholder">🚗</span>`}</button>`;
+      const mileage = mobiliteNumber(vehicle.mileage);
+      const details = [
+        vehicle.owner,
+        vehicle.color,
+        vehicle.fuel,
+        full && vehicle.plate ? `Immat. ${vehicle.plate}` : '',
+        full && vehicle.year ? `Année ${vehicle.year}` : '',
+        full ? (mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné') : '',
+        full && vehicle.tank ? `Réservoir ${mobiliteNumber(vehicle.tank)}` : '',
+      ].filter(Boolean).map(escapeHtml).join(' • ');
+      return `<div class="mobilite-vehicle-card"><div class="mobilite-vehicle-head">${visual}<div class="mobilite-vehicle-meta"><div class="pet-row-main"><span>${escapeHtml(vehicle.name || 'Véhicule')}</span>${mobiliteRowActions('vehicles', index, 'vehicle', full)}</div><div class="pet-row-sub">${details || 'Informations à compléter'}</div></div></div>${full ? `<div class="pet-row-sub">Fiche véhicule · ${escapeHtml(vehicle.fuel || 'Énergie non renseignée')}</div>` : ''}</div>`;
+    }
+    function mobiliteVehicleListCard(vehicle, index) {
+      const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+      const photo = photoSrc ? `<img class="vehicule-row-photo-img" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="vehicule-row-photo-placeholder">🚗</span>';
+      const mileage = mobiliteNumber(vehicle.mileage);
+      const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
+      const nextDeadline = petObjectEntries(mobiliteData().deadlines).find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
+      const status = nextDeadline ? `${nextDeadline.type || 'Échéance'}${nextDeadline.date ? ` · ${mobiliteDateLabel(nextDeadline.date)}` : ''}` : 'Statut OK';
+      const details = [vehicle.color, vehicle.fuel, vehicle.year ? `Année ${vehicle.year}` : '', vehicle.plate ? `Immat. ${vehicle.plate}` : '', mileageLabel, status].filter(Boolean).join(' · ');
+      return `<div class="vehicule-row">
+        <div class="vehicule-row-photo">${photo}</div>
+        <div class="vehicule-row-main">
+          <div class="vehicule-row-title"><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><span class="vehicule-owner-badge">Principal : ${escapeHtml(vehicle.owner || 'Famille')}</span></div>
+          <div class="vehicule-row-details">${escapeHtml(details)}</div>
+        </div>
+        <div class="vehicule-row-actions">
+          <button type="button" class="pet-action-btn vehicule-action-primary" data-mobilite-vehicle-detail="${escapeHtml(String(vehicle.id || ''))}">Fiche véhicule →</button>
+          <button type="button" class="pet-action-btn" data-mobilite-action="vehicle" data-mobilite-index="${index}">✎ Modifier</button>
+          <button type="button" class="pet-action-btn" data-mobilite-suivi-filter="${escapeHtml(String(vehicle.id || ''))}">🔧 Suivi</button>
+        </div>
+      </div>`;
+    }
+    function mobiliteDeadlineBadge(deadline) {
+      const vehicle = mobiliteVehicle(deadline.vehicleId);
+      if (deadline.mileage !== '' && deadline.mileage !== null && deadline.mileage !== undefined && vehicle) {
+        if (mobiliteNumber(vehicle.mileage) >= mobiliteNumber(deadline.mileage)) return '<span class="pet-badge pet-badge-amber">Kilométrage atteint</span>';
+      }
+      if (!deadline.date) {
+        if (deadline.mileage !== '' && deadline.mileage !== null && deadline.mileage !== undefined && vehicle) {
+          const remaining = mobiliteNumber(deadline.mileage) - mobiliteNumber(vehicle.mileage);
+          if (remaining >= 0) return `<span class="pet-badge pet-badge-green">${remaining} km restants</span>`;
+        }
+        return '<span class="pet-badge pet-badge-grey">À planifier</span>';
+      }
+      const days = petDaysUntil(deadline.date);
+      if (days === null) return '<span class="pet-badge pet-badge-grey">Date à vérifier</span>';
+      if (days < 0) return `<span class="pet-badge pet-badge-amber">En retard de ${Math.abs(days)} j</span>`;
+      if (days <= 30) return `<span class="pet-badge pet-badge-amber">${escapeHtml(petDaysLabel(deadline.date))}</span>`;
+      return `<span class="pet-badge pet-badge-green">${escapeHtml(petFormatDate(deadline.date))}</span>`;
+    }
+    function mobiliteDeadlineRows(limit) {
+      const entries = petObjectEntries(mobiliteData().deadlines).sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune échéance enregistrée.');
+      return visible.map(({ value: deadline, index }) => {
+        const meta = [
+          mobiliteVehicleLabel(deadline.vehicleId),
+          deadline.date ? mobiliteDateLabel(deadline.date) : '',
+          deadline.mileage !== '' && deadline.mileage !== null && deadline.mileage !== undefined ? `${mobiliteNumber(deadline.mileage)} km` : '',
+          deadline.notes,
+        ].filter(Boolean).map(escapeHtml).join(' • ');
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>📅 ${escapeHtml(deadline.type || 'Échéance')}</span>${limit ? '' : mobiliteRowActions('deadlines', index, 'deadline')}</div><div class="pet-row-sub">${meta}</div><div>${mobiliteDeadlineBadge(deadline)}</div></div>`;
+      }).join('');
+    }
+    function mobiliteInsuranceRows(limit) {
+      const entries = petObjectEntries(mobiliteData().insurance);
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune assurance enregistrée.');
+      return visible.map(({ value: insurance, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>🛡 ${escapeHtml(insurance.provider || 'Assurance')}</span>${limit ? '' : mobiliteRowActions('insurance', index, 'insurance')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(insurance.vehicleId), insurance.contract, insurance.expiry ? `Échéance : ${mobiliteDateLabel(insurance.expiry)}` : ''].filter(Boolean).join(' • '))}</div><div><span class="pet-badge ${insurance.active === false ? 'pet-badge-grey' : 'pet-badge-green'}">${insurance.active === false ? 'Inactif' : 'Actif ✓'}</span></div></div>`).join('');
+    }
+    function mobiliteFineRows(limit) {
+      const entries = petObjectEntries(mobiliteData().fines).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune amende enregistrée.');
+      return visible.map(({ value: fine, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>⚠ ${escapeHtml(fine.reason || 'Amende')}</span>${limit ? '' : mobiliteRowActions('fines', index, 'fine')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(fine.vehicleId), fine.date ? mobiliteDateLabel(fine.date) : '', `${petMoney(fine.amount)} €`].filter(Boolean).join(' • '))}</div><div><span class="pet-badge ${fine.status === 'Payée' ? 'pet-badge-green' : 'pet-badge-amber'}">${escapeHtml(fine.status || 'À payer')}</span></div></div>`).join('');
+    }
+    function mobiliteFuelRows(limit) {
+      const entries = petObjectEntries(mobiliteData().fills).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucun plein enregistré.');
+      return visible.map(({ value: fill, index }) => {
+        const distance = mobiliteNumber(fill.distance);
+        const volume = mobiliteNumber(fill.volume);
+        const cost = mobiliteNumber(fill.cost);
+        const consumption = distance > 0 && volume > 0 ? `${(volume / distance * 100).toFixed(1)} /100 km` : 'Distance requise pour le calcul';
+        const costKm = distance > 0 && cost > 0 ? `${(cost / distance).toFixed(2)} €/km` : '';
+        return `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>⛽ ${escapeHtml(mobiliteVehicleLabel(fill.vehicleId))}</span>${limit ? '' : mobiliteRowActions('fills', index, 'fill')}</div><div class="pet-row-sub">${escapeHtml([mobiliteDateLabel(fill.date), `${volume} L/kWh`, `${distance} km`, `${petMoney(cost)} €`, fill.station].filter(Boolean).join(' • '))}</div><div class="pet-row-sub">${escapeHtml([consumption, costKm].filter(Boolean).join(' • '))}</div></div>`;
+      }).join('');
+    }
+    function mobiliteMaintenanceRows(limit) {
+      const entries = petObjectEntries(mobiliteData().maintenance).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucun entretien enregistré.');
+      return visible.map(({ value: item, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><span>🔧 ${escapeHtml(item.type || 'Entretien')}</span>${limit ? '' : mobiliteRowActions('maintenance', index, 'maintenance')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(item.vehicleId), mobiliteDateLabel(item.date), item.garage, `${petMoney(item.cost)} €`].filter(Boolean).join(' • '))}</div>${item.nextDate || item.nextMileage !== '' && item.nextMileage !== null && item.nextMileage !== undefined ? `<div class="pet-row-sub">Prochain : ${escapeHtml([item.nextDate ? mobiliteDateLabel(item.nextDate) : '', item.nextMileage !== '' && item.nextMileage !== null && item.nextMileage !== undefined ? `${mobiliteNumber(item.nextMileage)} km` : ''].filter(Boolean).join(' • '))}</div>` : ''}</div>`).join('');
+    }
+    function mobiliteDocumentRows(limit) {
+      const entries = petObjectEntries(mobiliteData().documents);
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucun document enregistré.');
+      return visible.map(({ value: doc, index }) => `<div class="pet-walk-row pet-row-col"><div class="pet-row-main"><button type="button" class="pet-doc-open" data-mobilite-doc-open="${index}">📄 ${escapeHtml(doc.name || 'Document')}</button>${limit ? '' : mobiliteRowActions('documents', index, 'document')}</div><div class="pet-row-sub">${escapeHtml([mobiliteVehicleLabel(doc.vehicleId), doc.category, mobiliteDateLabel(doc.date), doc.data || doc.url ? 'Fichier joint' : ''].filter(Boolean).join(' • '))}</div></div>`).join('');
+    }
+    function mobiliteRenderDashboard() {
+      const data = mobiliteData();
+      const setHTML = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+      const dated = petObjectEntries(data.deadlines).filter(({ value }) => value.date || (value.mileage !== '' && value.mileage !== null && value.mileage !== undefined)).sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')));
+      const next = dated[0]?.value;
+      const nextVehicle = next ? mobiliteVehicle(next.vehicleId) : null;
+      const nextLabel = next ? `${next.type || 'Échéance'} · ${next.date ? mobiliteDateLabel(next.date) : `${mobiliteNumber(next.mileage)} km`}${nextVehicle ? ` (${nextVehicle.name || 'Véhicule'})` : ''}` : 'À planifier';
+      const currentYear = new Date().getFullYear();
+      const vehicleExpensesTotal = data.maintenance.filter(({ value }) => String(value.date || '').startsWith(String(currentYear))).reduce((sum, { value }) => sum + Math.max(0, mobiliteNumber(value.cost)), 0);
+      setHTML('mobilite-stats', [
+        { label: '🚗 VÉHICULES', value: `${data.vehicles.length} Véhicule(s) enregistré(s)` },
+        { label: '📅 PROCHAINE ÉCHÉANCE', value: nextLabel },
+        { label: '💶 DÉPENSES VÉHICULES', value: `Budget ${currentYear} : ${fmtEUR(vehicleExpensesTotal)}`, badge: '<span class="pet-badge pet-badge-green">Synchro Budget ✓</span>' },
+      ].map(({ label, value, badge }) => `<div class="mobilite-stat"><div class="mobilite-stat-label">${escapeHtml(label)}</div><div class="mobilite-stat-value-row"><div class="mobilite-stat-value">${escapeHtml(value)}</div>${badge ? `<div class="mobilite-stat-badge">${badge}</div>` : ''}</div></div>`).join(''));
+      setHTML('mobilite-vehicle-count', `(${data.vehicles.length})`);
+      setHTML('mobilite-vehicles', data.vehicles.length ? data.vehicles.map((vehicle, index) => mobiliteDashboardVehicleRow(vehicle, index)).join('') : mobiliteEmpty('Ajoutez votre premier véhicule.'));
+      setHTML('mobilite-deadlines', mobiliteDashboardDeadlineRows(2));
+      setHTML('mobilite-insurance', mobiliteDashboardInsuranceRows(2));
+      setHTML('mobilite-fines', mobiliteDashboardFineRows(1));
+      setHTML('mobilite-maintenance-summary', mobiliteDashboardMaintenanceRows(4));
+    }
+    function mobiliteDashboardVehicleRow(vehicle, index) {
+      const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+      const photo = photoSrc ? `<img class="mobilite-dashboard-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="mobilite-dashboard-vehicle-photo-placeholder">🚗</span>';
+      const mileage = mobiliteNumber(vehicle.mileage);
+      const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
+      return `<div class="mobilite-dashboard-vehicle-row">
+        <div class="mobilite-dashboard-vehicle-photo">${photo}</div>
+        <div class="mobilite-dashboard-vehicle-main"><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml([vehicle.owner, vehicle.color, vehicle.fuel, mileageLabel].filter(Boolean).join(' · '))}</small></div>
+        <div class="mobilite-dashboard-vehicle-actions"><button type="button" class="pet-mini-btn" data-mobilite-suivi-filter="${escapeHtml(String(vehicle.id || ''))}" aria-label="Suivi">🔧</button><button type="button" class="pet-mini-btn" data-mobilite-action="vehicle" data-mobilite-index="${index}" aria-label="Modifier">✎</button></div>
+      </div>`;
+    }
+    function mobiliteDashboardDeadlineRows(limit) {
+      const entries = petObjectEntries(mobiliteData().deadlines).sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune échéance enregistrée.');
+      return visible.map(({ value: deadline }) => {
+        const vehicle = mobiliteVehicle(deadline.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(deadline.type || 'Échéance')}</strong><small>${escapeHtml([vehicleLabel, deadline.date ? mobiliteDateLabel(deadline.date) : '', deadline.mileage !== '' && deadline.mileage !== null && deadline.mileage !== undefined ? `${mobiliteNumber(deadline.mileage)} km` : ''].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges">${mobiliteDeadlineBadge(deadline)}</div></div>`;
+      }).join('');
+    }
+    function mobiliteDashboardInsuranceRows(limit) {
+      const entries = petObjectEntries(mobiliteData().insurance);
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune assurance enregistrée.');
+      return visible.map(({ value: insurance }) => {
+        const vehicle = mobiliteVehicle(insurance.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(insurance.provider || 'Assurance')}</strong><small>${escapeHtml([vehicleLabel, insurance.expiry ? `Échéance : ${mobiliteDateLabel(insurance.expiry)}` : ''].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges"><span class="pet-badge ${insurance.active === false ? 'pet-badge-grey' : 'pet-badge-green'}">${insurance.active === false ? 'Inactif' : 'À jour ✓'}</span></div></div>`;
+      }).join('');
+    }
+    function mobiliteDashboardFineRows(limit) {
+      const entries = petObjectEntries(mobiliteData().fines);
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune amende en cours.');
+      return visible.map(({ value: fine }) => {
+        const vehicle = mobiliteVehicle(fine.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(fine.reason || 'Amende')}</strong><small>${escapeHtml([vehicleLabel, fine.date ? mobiliteDateLabel(fine.date) : '', `${petMoney(fine.amount)} €`].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges"><span class="pet-badge ${fine.status === 'Payée' ? 'pet-badge-green' : 'pet-badge-amber'}">${escapeHtml(fine.status || 'À payer')}</span></div></div>`;
+      }).join('');
+    }
+    function mobiliteDashboardMaintenanceRows(limit) {
+      const entries = petObjectEntries(mobiliteData().maintenance).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucun entretien enregistré.');
+      return visible.map(({ value }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(mobiliteDateLabel(value.date))} · ${escapeHtml(vehicleLabel)}</strong><small>${escapeHtml([value.type, value.garage].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges"><span>${fmtEUR(mobiliteNumber(value.cost))}</span><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget>💰 Budget</button></div></div>`;
+      }).join('');
+    }
+    function mobiliteBudgetNote() {
+      return `<div class="mobilite-sync-note"><button type="button" class="pet-link-btn mobilite-budget-link" data-mobilite-budget title="Carburant, entretien et amendes synchronisés avec Budget">💶 Ouvrir Budget →</button></div>`;
+    }
+    function mobiliteDetailSection(title, body, action, actionLabel) {
+      return `<section class="panel-card pet-panel mobilite-detail-section"><div class="pet-subcard-title-row"><h4 class="pet-panel-title">${title}</h4><button type="button" class="pet-action-btn" data-mobilite-action="${action}">${actionLabel}</button></div>${body}</section>`;
+    }
+    function mobiliteRenderSuivi() {
+      const data = mobiliteData();
+      const vehicles = data.vehicles;
+      const filterButtons = [['all', 'Tous véhicules'], ...vehicles.map((vehicle) => [String(vehicle.id || ''), `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})`])]
+        .map(([value, label]) => `<button type="button" data-mobilite-suivi-filter="${escapeHtml(value)}" class="${mobiliteSuiviFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteSuiviFilter === value}">${escapeHtml(label)}</button>`).join('');
+      const filterVehicle = (item) => mobiliteSuiviFilter === 'all' || String(item.vehicleId || '') === mobiliteSuiviFilter;
+      const upcoming = [
+        ...petObjectEntries(data.deadlines).filter(({ value }) => filterVehicle(value)).map(({ value, index }) => ({ kind: 'deadline', deleteKind: 'deadlines', value, index })),
+        ...petObjectEntries(data.insurance).filter(({ value }) => filterVehicle(value)).map(({ value, index }) => ({ kind: 'insurance', deleteKind: 'insurance', value, index })),
+        ...petObjectEntries(data.fines).filter(({ value }) => filterVehicle(value)).map(({ value, index }) => ({ kind: 'fine', deleteKind: 'fines', value, index })),
+      ].sort((a, b) => String(a.value.date || a.value.expiry || '9999-12-31').localeCompare(String(b.value.date || b.value.expiry || '9999-12-31')));
+      const upcomingRows = upcoming.slice(0, 5).map(({ kind, deleteKind, value, index }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        let title = '';
+        let detail = '';
+        let action = '';
+        if (kind === 'deadline') {
+          title = value.type || 'Échéance';
+          detail = [vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', value.mileage !== '' && value.mileage !== null && value.mileage !== undefined ? `${mobiliteNumber(value.mileage)} km` : ''].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="deadline" data-mobilite-index="${index}">Prendre RDV</button>`;
+        } else if (kind === 'insurance') {
+          title = value.provider || 'Assurance';
+          detail = [vehicleLabel, value.contract, value.expiry ? `Échéance : ${mobiliteDateLabel(value.expiry)}` : ''].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="insurance" data-mobilite-index="${index}">Voir contrat</button>`;
+        } else {
+          title = value.reason || 'Amende';
+          detail = [vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', `${petMoney(value.amount)} €`].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="fine" data-mobilite-index="${index}">Voir amende</button>`;
+        }
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div><div class="suivi-row-actions">${action}<button type="button" class="pet-mini-btn" data-mobilite-del="${deleteKind}:${index}" aria-label="Supprimer">✕</button></div></div>`;
+      }).join('');
+      const maintenance = petObjectEntries(data.maintenance).filter(({ value }) => filterVehicle(value)).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const maintenanceRows = maintenance.slice(0, 5).map(({ value, index }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        const budgetId = `mobilite-budget-maintenance-${value.id || `maintenance-${index}`}`;
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.type || 'Entretien')}</strong><small>${escapeHtml([mobiliteDateLabel(value.date), vehicleLabel, value.garage, `${petMoney(value.cost)} €`].filter(Boolean).join(' · '))}</small></div><div class="suivi-row-actions"><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget data-mobilite-budget-id="${escapeHtml(budgetId)}">Budget</button><button type="button" class="pet-mini-btn" data-mobilite-action="maintenance" data-mobilite-index="${index}" aria-label="Modifier">✎</button><button type="button" class="pet-mini-btn" data-mobilite-del="maintenance:${index}" aria-label="Supprimer">✕</button></div></div>`;
+      }).join('');
+      const contactRows = petObjectEntries(data.contacts).slice(0, 5).map(({ value, index }) => {
+        const phone = value.phone || '';
+        const phoneLabel = phone || 'Téléphone à renseigner';
+        const callButton = phone
+          ? `<button type="button" class="pet-action-btn" data-mobilite-contact-phone="${escapeHtml(phone)}">Appeler</button>`
+          : '';
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(value.name || 'Contact')}</strong><small>${escapeHtml(phoneLabel)}</small></div><div class="suivi-row-actions">${callButton}<button type="button" class="pet-mini-btn" data-mobilite-action="contact" data-mobilite-index="${index}" aria-label="Modifier">✎</button><button type="button" class="pet-mini-btn" data-mobilite-del="contacts:${index}" aria-label="Supprimer">✕</button></div></div>`;
+      }).join('');
+      const budget = state.budget && Array.isArray(state.budget.depenses) ? state.budget : normalizeBudget(null, todayISO());
+      const budgetTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
+      return `<div class="suivi-page">
+        <div class="suivi-filterbar panel-card">
+          <div class="suivi-filters">${filterButtons}</div>
+          <div class="suivi-summary">${upcoming.length} échéance(s) à venir · Budget ${new Date().getFullYear()} : ${fmtEUR(budgetTotal)}</div>
+        </div>
+        <div class="suivi-grid">
+          <section class="panel-card suivi-card">
+            <h4 class="pet-panel-title">⚠ Échéances &amp; Alertes à venir</h4>
+            <div class="suivi-list">${upcomingRows || mobiliteEmpty('Aucune échéance à venir.')}</div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="deadline">＋ Planifier un rappel / alerte</button>
+          </section>
+          <section class="panel-card suivi-card">
+            <h4 class="pet-panel-title">🔧 Historique d’entretien</h4>
+            <div class="suivi-list">${maintenanceRows || mobiliteEmpty('Aucun entretien enregistré.')}</div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="maintenance">＋ Ajouter un entretien</button>
+          </section>
+          <section class="panel-card suivi-card">
+            <h4 class="pet-panel-title">📇 Garages &amp; Contacts utiles</h4>
+            <div class="suivi-list">${contactRows || mobiliteEmpty('Aucun garage ou contact enregistré.')}</div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="contact">＋ Ajouter un contact pro</button>
+          </section>
+        </div>
+      </div>`;
+    }
+    function mobiliteRenderVehicles() {
+      const data = mobiliteData();
+      const vehicles = data.vehicles;
+      const totalMileage = vehicles.reduce((sum, vehicle) => sum + Math.max(0, mobiliteNumber(vehicle.mileage)), 0);
+      const filterButtons = [['all', `Tous véhicules (${vehicles.length})`], ...vehicles.map((vehicle) => [String(vehicle.id || ''), `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})`])]
+        .map(([value, label]) => `<button type="button" data-mobilite-vehicules-filter="${escapeHtml(value)}" class="${mobiliteVehiclesFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteVehiclesFilter === value}">${escapeHtml(label)}</button>`).join('');
+      const filtered = mobiliteVehiclesFilter === 'all' ? vehicles : vehicles.filter((vehicle) => String(vehicle.id || '') === mobiliteVehiclesFilter);
+      const rows = filtered.map((vehicle) => {
+        const index = vehicles.findIndex((item) => String(item.id || '') === String(vehicle.id || ''));
+        return mobiliteVehicleListCard(vehicle, index);
+      }).join('');
+      return `<div class="vehicules-page">
+        <div class="vehicules-card panel-card">
+          <div class="vehicules-filterbar">
+            <div class="vehicules-filters">${filterButtons}</div>
+            <div class="vehicules-summary">${filtered.length} Véhicule(s) enregistré(s) · Kilométrage flotte : ${totalMileage.toLocaleString('fr-FR')} km</div>
+          </div>
+          <div class="vehicules-list">${rows || mobiliteEmpty('Aucun véhicule enregistré.')}</div>
+          <div class="vehicules-bottom-actions">
+            <button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Ajouter un véhicule</button>
+            <button type="button" class="pet-action-btn" data-mobilite-nav="documents">📄 Consulter les manuels &amp; fiches PDF</button>
+            <button type="button" class="pet-action-btn" data-mobilite-undo-page ${undoStack.length === 0 ? 'disabled' : ''}>↶ Annuler</button>
+          </div>
+        </div>
+      </div>`;
+    }
+    function mobiliteRenderVehicleDetail() {
+      const data = mobiliteData();
+      const vehicle = mobiliteVehicle(mobiliteSelectedVehicleId);
+      if (!vehicle) {
+        return `<div class="vehicule-detail-page"><button type="button" class="pet-action-btn" data-mobilite-nav="vehicules">← Retour aux véhicules</button>${mobiliteEmpty('Véhicule introuvable.')}</div>`;
+      }
+      const index = data.vehicles.findIndex((item) => String(item.id || '') === String(vehicle.id || ''));
+      const mileage = mobiliteNumber(vehicle.mileage);
+      const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
+      const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+      const photo = photoSrc ? `<img class="vehicule-detail-photo-img" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="vehicule-detail-photo-placeholder">🚗</span>';
+      const deadlines = petObjectEntries(data.deadlines).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
+      const insurances = petObjectEntries(data.insurance).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
+      const fines = petObjectEntries(data.fines).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
+      const maintenance = petObjectEntries(data.maintenance).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
+      const documents = petObjectEntries(data.documents).filter(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''));
+      const insurance = insurances[0]?.value;
+      const currentYear = new Date().getFullYear();
+      const totalMaintenance = maintenance.filter(({ value }) => String(value.date || '').startsWith(String(currentYear))).reduce((sum, { value }) => sum + Math.max(0, mobiliteNumber(value.cost)), 0);
+      const nextDeadline = deadlines.slice().sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')))[0]?.value;
+      const nextDeadlineLabel = nextDeadline ? `${nextDeadline.type || 'Échéance'}${nextDeadline.date ? ` · ${mobiliteDateLabel(nextDeadline.date)}` : ''}` : 'Aucune échéance';
+      const alertsCount = deadlines.length + insurances.length + fines.length;
+      const titleEl = document.getElementById('mobilite-page-title');
+      if (titleEl) titleEl.innerHTML = `🚘 FICHE VÉHICULE · ${escapeHtml(vehicle.name || 'Véhicule')} <span class="vehicule-owner-badge">Principal : ${escapeHtml(vehicle.owner || 'Famille')}</span>`;
+      const identity = `<section class="panel-card pet-panel vehicule-detail-column">
+        <h4 class="pet-panel-title">🚘 Identité &amp; Caractéristiques</h4>
+        <div class="vehicule-detail-identity">${photo}<div><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(vehicle.owner || 'Famille')}</small></div></div>
+        <div class="vehicule-detail-list">
+          <div><span>Modèle</span><strong>${escapeHtml(vehicle.name || '—')}</strong></div>
+          <div><span>Énergie</span><strong>${escapeHtml(vehicle.fuel || '—')}</strong></div>
+          <div><span>Couleur</span><strong>${escapeHtml(vehicle.color || '—')}</strong></div>
+          <div><span>Immatriculation</span><strong>${escapeHtml(vehicle.plate || '—')}</strong></div>
+          <div><span>Kilométrage actuel</span><strong>${escapeHtml(mileageLabel)}</strong></div>
+          <div><span>Conducteur principal</span><strong>${escapeHtml(vehicle.owner || 'Famille')}</strong></div>
+          <div><span>Assurance</span><strong>${insurance ? escapeHtml(insurance.provider || '—') : '—'}</strong></div>
+        </div>
+        <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="vehicle" data-mobilite-index="${index}">✎ Modifier les informations</button>
+      </section>`;
+      const suiviItems = [
+        ...deadlines.map(({ value }) => ({ kind: 'deadline', value })),
+        ...insurances.map(({ value }) => ({ kind: 'insurance', value })),
+        ...fines.map(({ value }) => ({ kind: 'fine', value })),
+      ].sort((a, b) => String(a.value.date || a.value.expiry || '9999-12-31').localeCompare(String(b.value.date || b.value.expiry || '9999-12-31')));
+      const suiviRows = suiviItems.slice(0, 5).map(({ kind, value }) => {
+        let title = '';
+        let detail = '';
+        let action = '';
+        if (kind === 'deadline') {
+          title = value.type || 'Échéance';
+          detail = [value.date ? mobiliteDateLabel(value.date) : '', value.mileage !== '' && value.mileage !== null && value.mileage !== undefined ? `${mobiliteNumber(value.mileage)} km` : ''].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="deadline">Prendre RDV</button>`;
+        } else if (kind === 'insurance') {
+          title = value.provider || 'Assurance';
+          detail = value.expiry ? `Échéance : ${mobiliteDateLabel(value.expiry)}` : 'Échéance non renseignée';
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="insurance">Voir contrat</button>`;
+        } else {
+          title = value.reason || 'Amende';
+          detail = [value.date ? mobiliteDateLabel(value.date) : '', `${petMoney(value.amount)} €`].filter(Boolean).join(' · ');
+          action = `<button type="button" class="pet-action-btn" data-mobilite-action="fine">Voir amende</button>`;
+        }
+        return `<div class="suivi-row"><div class="suivi-row-main"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></div>${action}</div>`;
+      }).join('');
+      const suivi = `<section class="panel-card pet-panel vehicule-detail-column">
+        <h4 class="pet-panel-title">📅 Prochaines échéances &amp; Suivi</h4>
+        <div class="vehicule-detail-alert">Suivi : ${alertsCount} alerte(s) imminente(s)</div>
+        <div class="suivi-list">${suiviRows || mobiliteEmpty('Aucune échéance pour ce véhicule.')}</div>
+        <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-action="deadline">＋ Programmer un rappel</button>
+      </section>`;
+      const historyRows = maintenance.slice(0, 5).map(({ value }) => `<div class="vehicule-history-row"><div><strong>${escapeHtml(mobiliteDateLabel(value.date))}</strong><small>${escapeHtml([value.type, value.garage].filter(Boolean).join(' · '))}</small></div><div class="vehicule-history-meta"><span>${fmtEUR(mobiliteNumber(value.cost))}</span><span class="pet-badge pet-badge-green">Effectué ✓</span><span class="pet-badge pet-badge-amber">Synchro Budget</span></div></div>`).join('');
+      const history = `<section class="panel-card pet-panel vehicule-detail-column">
+        <h4 class="pet-panel-title">🔧 Historique &amp; Budget lié</h4>
+        <div class="vehicule-detail-total-box"><div><span>Total entretien ${currentYear}</span><strong>${fmtEUR(totalMaintenance)}</strong></div><div class="vehicule-detail-sync">Synchro Budget : Active ✓</div></div>
+        <div class="suivi-list">${historyRows || mobiliteEmpty('Aucun entretien enregistré.')}</div>
+        <div class="vehicule-detail-docs"><strong>📄 ${documents.length} Document(s) enregistré(s)</strong><button type="button" class="pet-link-btn" data-mobilite-nav="documents">Voir les documents →</button></div>
+        <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-budget>⬇ Exporter le carnet (PDF)</button>
+      </section>`;
+      return `<div class="vehicule-detail-page">
+        <div class="vehicule-detail-subbar">
+          <button type="button" class="pet-back-btn" data-mobilite-nav="vehicules">← Retour aux véhicules</button>
+          <div class="vehicule-detail-summary">Kilométrage actuel : ${escapeHtml(mileageLabel)} · Prochaine échéance : ${escapeHtml(nextDeadlineLabel)} · Budget annuel : ${fmtEUR(totalMaintenance)}</div>
+        </div>
+        <div class="vehicule-detail-grid">${identity}${suivi}${history}</div>
+      </div>`;
+    }
+    function mobiliteDocumentCategoryGroup(category) {
+      const c = String(category || '').toLowerCase();
+      if (c.includes('facture') || c.includes('entretien') || c.includes('amende')) return 'invoice';
+      if (c.includes('assurance')) return 'insurance';
+      if (c.includes('carte grise') || c.includes('contrôle') || c.includes('administratif')) return 'admin';
+      if (c.includes('notice') || c.includes('manuel')) return 'manual';
+      return 'other';
+    }
+    function mobiliteRenderDocuments() {
+      const data = mobiliteData();
+      const documents = petObjectEntries(data.documents);
+      const categories = [
+        ['all', 'Tous'],
+        ['invoice', 'Factures'],
+        ['insurance', 'Assurances'],
+        ['admin', 'Administratif & CT'],
+        ['manual', 'Notices & Manuels'],
+      ];
+      const categoryButtons = categories.map(([key, label]) => {
+        const count = documents.filter(({ value }) => key === 'all' || mobiliteDocumentCategoryGroup(value.category) === key).length;
+        return `<button type="button" data-mobilite-doc-category="${key}" class="documents-filter-chip ${mobiliteDocumentsCategoryFilter === key ? 'active' : ''}" aria-pressed="${mobiliteDocumentsCategoryFilter === key}">${escapeHtml(label)} (${count})</button>`;
+      }).join('');
+      const vehicleButtons = [['all', 'Tous'], ...data.vehicles.map((vehicle) => [String(vehicle.id || ''), vehicle.name || 'Véhicule'])].map(([value, label]) => `<button type="button" data-mobilite-doc-vehicle="${escapeHtml(value)}" class="documents-vehicle-btn ${mobiliteDocumentsVehicleFilter === value ? 'active' : ''}" aria-pressed="${mobiliteDocumentsVehicleFilter === value}">${escapeHtml(label)}</button>`).join('');
+      const filtered = documents.filter(({ value }) => {
+        const categoryOk = mobiliteDocumentsCategoryFilter === 'all' || mobiliteDocumentCategoryGroup(value.category) === mobiliteDocumentsCategoryFilter;
+        const vehicleOk = mobiliteDocumentsVehicleFilter === 'all' || String(value.vehicleId || '') === mobiliteDocumentsVehicleFilter;
+        return categoryOk && vehicleOk;
+      });
+      const totalSizeMo = documents.reduce((sum, { value }) => sum + (value.data ? String(value.data).length : 0), 0) / 1024 / 1024;
+      const rows = filtered.map(({ value, index }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        const group = mobiliteDocumentCategoryGroup(value.category);
+        const icon = group === 'insurance' ? '🛡' : group === 'admin' ? '📜' : group === 'manual' ? '📘' : '📄';
+        const amount = value.amount ? fmtEUR(mobiliteNumber(value.amount)) : '';
+        const budgetBadge = value.source === 'mobilite' || value.mobiliteId ? '<span class="pet-badge pet-badge-amber">💰 Budget synchronisé</span>' : '';
+        return `<div class="document-row">
+          <div class="document-row-icon">${icon}</div>
+          <div class="document-row-main">
+            <strong>${escapeHtml(value.name || 'Document')}</strong>
+            <small>${escapeHtml([vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', value.category, amount].filter(Boolean).join(' · '))}</small>
+            ${budgetBadge}
+          </div>
+          <div class="document-row-actions">
+            <button type="button" class="pet-action-btn" data-mobilite-doc-open="${index}">👁 Ouvrir</button>
+            <button type="button" class="pet-action-btn" data-mobilite-action="document" data-mobilite-index="${index}">✎ Modifier</button>
+            <button type="button" class="pet-action-btn document-delete-btn" data-mobilite-del="documents:${index}">🗑 Supprimer</button>
+          </div>
+        </div>`;
+      }).join('');
+      const empty = `<div class="documents-empty">${mobiliteEmpty('Aucun document enregistré.')}<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter un document</button></div>`;
+      return `<div class="documents-page">
+        <div class="documents-card panel-card">
+          <div class="documents-filterbar">
+            <div class="documents-category-filters">${categoryButtons}</div>
+            <div class="documents-summary">${filtered.length} Document(s) enregistré(s) · Espace : ${totalSizeMo.toFixed(1)} Mo / 100 Mo</div>
+          </div>
+          <div class="documents-vehicle-filters">
+            <div class="documents-vehicle-buttons">${vehicleButtons}</div>
+          </div>
+          <div class="documents-list">${rows || empty}</div>
+          <div class="documents-bottom-actions">
+            <button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter un document</button>
+            <div class="documents-dropzone">Drag & Drop ou cliquez pour importer un fichier (PDF, JPEG, PNG · Max 10 Mo)</div>
+            <button type="button" class="pet-action-btn" data-mobilite-refresh-documents>↻ Actualiser la liste</button>
+          </div>
+        </div>
+      </div>`;
+    }
+    function mobiliteRenderDetail() {
+      const content = document.getElementById('mobilite-detail-content');
+      if (!content) return;
+      const data = mobiliteData();
+      let html = '';
+      if (mobiliteCurrentView === 'vehicules') {
+        html = mobiliteRenderVehicles();
+      } else if (mobiliteCurrentView === 'vehicule-detail') {
+        html = mobiliteRenderVehicleDetail();
+      } else if (mobiliteCurrentView === 'suivi') {
+        html = mobiliteRenderSuivi();
+      } else if (mobiliteCurrentView === 'documents') {
+        html = mobiliteRenderDocuments();
+      }
+      content.innerHTML = html;
+    }
+    function renderMobilitePage() {
+      const titles = {
+        accueil: '🚗 TABLEAU DE BORD MOBILITÉ',
+        vehicules: '🚘 VOS VÉHICULES',
+        'vehicule-detail': '🚘 FICHE VÉHICULE',
+        suivi: '🔧 SUIVI & RAPPELS',
+        documents: '📄 DOCUMENTS MOBILITÉ',
+      };
+      const subtitles = {
+        accueil: 'Maison & Famille · Véhicules, entretien et échéances',
+        vehicules: 'Maison & Famille · Gestion et fiches des véhicules de la famille',
+        'vehicule-detail': 'Maison & Famille · Détails, caractéristiques, suivi et échéances',
+        suivi: 'Carnet d’entretien, révisions, contrôles techniques et échéances',
+        documents: 'Maison & Famille · Factures, assurances, cartes grises et notices des véhicules',
+      };
+      const actions = {
+        accueil: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button><button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>`,
+        vehicules: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Ajouter un véhicule</button>`,
+        'vehicule-detail': `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Ajouter entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Planifier rappel</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
+        suivi: `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Alerte / Échéance</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
+        documents: `<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter un document</button>`,
+      };
+      const title = document.getElementById('mobilite-page-title');
+      if (title) title.textContent = titles[mobiliteCurrentView] || titles.accueil;
+      const subtitle = document.getElementById('mobilite-page-subtitle');
+      if (subtitle) subtitle.textContent = subtitles[mobiliteCurrentView] || subtitles.accueil;
+      const actionsBox = document.getElementById('mobilite-page-actions');
+      if (actionsBox) actionsBox.innerHTML = actions[mobiliteCurrentView] || actions.accueil;
+      const modal = document.getElementById('mobilite-page-modal');
+      if (modal) modal.dataset.view = mobiliteCurrentView;
+      mobiliteRenderDashboard();
+      if (mobiliteCurrentView !== 'accueil') mobiliteRenderDetail();
+    }
+    function openMobilitePage(view = 'accueil') {
+      const modal = document.getElementById('mobilite-page-modal');
+      if (!modal) return;
+      const closeButton = document.getElementById('mobilite-page-close');
+      if (closeButton) closeButton.textContent = state.activeTab === 'family' ? '← Retour à Maison & Famille' : '← Retour à la page principale';
+      showMobiliteView(view);
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function closeMobilitePage() {
+      const modal = document.getElementById('mobilite-page-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    function showMobiliteView(name) {
+      if (!MOBILITE_TABS.includes(name)) return;
+      mobiliteCurrentView = name;
+      const dashboard = document.getElementById('mobilite-view-accueil');
+      const detail = document.getElementById('mobilite-view-detail');
+      if (dashboard) dashboard.classList.toggle('hidden', name !== 'accueil');
+      if (detail) detail.classList.toggle('hidden', name === 'accueil');
+      const navTarget = name === 'vehicule-detail' ? 'vehicules' : name;
+      document.querySelectorAll('[data-mobilite-nav]').forEach((button) => button.classList.toggle('active', button.dataset.mobiliteNav === navTarget));
+      renderMobilitePage();
+      syncUndoButton();
+    }
+    let mobiliteUndoTimer = null;
+    function showMobiliteUndoBanner() {
+      const banner = document.getElementById('mobilite-undo-banner');
+      if (!banner) return;
+      banner.classList.remove('hidden');
+      clearTimeout(mobiliteUndoTimer);
+      mobiliteUndoTimer = setTimeout(() => banner.classList.add('hidden'), 6000);
+    }
+    function mobiliteAfterChange(message = 'Enregistré ✓ · Budget à jour') {
+      saveState();
+      renderMobilitePage();
+      renderDashboard();
+      renderAgenda();
+      if (state.activeTab === 'budget') renderBudget();
+      if (state.activeTab === 'family') renderFamilyHub();
+      showToast(message);
+      showMobiliteUndoBanner();
+    }
+    function mobiliteBudgetSync() {
+      if (!state.budget) state.budget = normalizeBudget(null, todayISO());
+      if (!Array.isArray(state.budget.depenses)) state.budget.depenses = [];
+      const data = mobiliteData();
+      state.budget.depenses = state.budget.depenses.filter((entry) => !entry || (entry.source !== 'mobilite' && entry.source !== 'maison' && !entry.mobiliteId));
+      const categories = Array.isArray(state.budget.categories) ? state.budget.categories : [];
+      const category = categories.some((cat) => cat?.id === 'autres') ? 'autres' : categories[0]?.id || 'autres';
+      const entries = [];
+      const add = (kind, item, index, amount, label, date) => {
+        const value = Math.max(0, mobiliteNumber(amount));
+        if (!item || value <= 0) return;
+        const isHome = kind === 'home-maintenance';
+        const vehicle = isHome ? null : mobiliteVehicle(item.vehicleId);
+        const owner = isHome ? 'Famille' : vehicle?.owner || 'Famille';
+        const key = String(item.id || `${kind}-${index}`);
+        entries.push({
+          id: `mobilite-budget-${kind}-${key}`,
+          montant: value,
+          categorie: category,
+          date: date || todayISO(),
+          qui: owner,
+          type: owner === 'Famille' ? 'familiale' : 'personnelle',
+          note: `[${isHome ? 'Maison' : 'Mobilité'}] ${label} — ${isHome ? item.name || 'Maison' : vehicle?.name || 'Véhicule'}`.slice(0, 120),
+          source: isHome ? 'maison' : 'mobilite',
+          mobiliteKind: kind,
+          mobiliteId: key,
+          vehicleId: String(item.vehicleId || ''),
+        });
+      };
+      data.fills.forEach((item, index) => add('fill', item, index, item?.cost, `Carburant${item?.station ? ` · ${item.station}` : ''}`, item?.date));
+      data.documents.forEach((item, index) => add('document', item, index, item?.amount, `Document${item?.category ? ` · ${item.category}` : ''}${item?.name ? ` · ${item.name}` : ''}`, item?.date));
+      data.maintenance.forEach((item, index) => add('maintenance', item, index, item?.cost, `Entretien${item?.type ? ` · ${item.type}` : ''}`, item?.date));
+      data.fines.forEach((item, index) => add('fine', item, index, item?.amount, `Amende${item?.reason ? ` · ${item.reason}` : ''}`, item?.date));
+      familyHubList('maintenance').forEach((item, index) => add('home-maintenance', item, index, item?.cost, `Entretien maison${item?.name ? ` · ${item.name}` : ''}`, item?.lastService));
+      state.budget.depenses.push(...entries);
+    }
+    function mobiliteRebuildSync() {
+      const data = mobiliteData();
+      if (!Array.isArray(state.agenda)) state.agenda = [];
+      if (!Array.isArray(state.tasks)) state.tasks = [];
+      state.agenda = state.agenda.filter((event) => !String(event.id || '').startsWith('mobilite-'));
+      state.tasks = state.tasks.filter((task) => !String(task.id || '').startsWith('mobilite-task-'));
+      data.deadlines.forEach((deadline, index) => {
+        if (!deadline?.date) return;
+        const key = deadline.id || `deadline-${index}`;
+        const title = `🚗 ${deadline.type || 'Échéance'} (${mobiliteVehicleLabel(deadline.vehicleId)})`;
+        state.agenda.push({ id: `mobilite-deadline-${key}`, title, date: deadline.date, time: '', who: 'Famille', category: 'mobilite' });
+        state.tasks.push({ id: `mobilite-task-${key}`, title, owner: 'Famille', moment: 'jour', recurrence: 'once', done: false, createdDate: deadline.date, dueDate: deadline.date });
+      });
+    }
+    function mobiliteDelete(kind, index) {
+      const data = mobiliteData();
+      const list = data[kind];
+      const i = Number(index);
+      if (!Array.isArray(list) || !Number.isInteger(i) || i < 0 || i >= list.length) return;
+      pushUndoSnapshot();
+      const vehicle = kind === 'vehicles' ? list[i] : null;
+      list.splice(i, 1);
+      if (vehicle) {
+        ['fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents'].forEach((key) => {
+          data[key] = data[key].filter((item) => String(item?.vehicleId || '') !== String(vehicle.id || ''));
+        });
+      }
+      mobiliteAfterChange('Élément supprimé ✓ · Budget à jour');
+    }
+    function mobiliteOpenDocument(index) {
+      const doc = mobiliteData().documents[Number(index)];
+      if (!doc) return;
+      const target = doc.data || doc.url;
+      if (target) window.open(target, '_blank', 'noopener');
+      else showToast('Aucun fichier ou lien joint à ce document');
+    }
+
+    function mobiliteOwnerOptions() {
+      return [...new Set(['Papa', 'Maman', 'Hugo', 'Famille', ...customNames()])];
+    }
+    function mobiliteVehicleField(id) {
+      return { id, label: 'Véhicule', type: 'select', vehicleSelect: true, required: true };
+    }
+    function mobiliteActionItem(key, index, defaults = {}) {
+      const list = mobiliteData()[key];
+      const item = index === null || index === undefined ? defaults : list[index] || defaults;
+      return { ...defaults, ...item };
+    }
+    function mobiliteUpsert(key, index, values) {
+      const list = mobiliteData()[key];
+      const existing = index !== null && index !== undefined && list[index] && typeof list[index] === 'object' ? list[index] : null;
+      const record = { ...(existing || {}), ...values, id: existing?.id || mobiliteId(key) };
+      if (existing) Object.assign(existing, record);
+      else list.push(record);
+      return record;
+    }
+    const MOBILITE_ACTIONS = {
+      vehicle: {
+        title: '🚘 Véhicule',
+        fields: [
+          { id: 'ma-vehicle-name', label: 'Modèle', type: 'text', required: true, placeholder: 'MG ZS Hybrid+ Luxury' },
+          { id: 'ma-vehicle-owner', label: 'Utilisateur', type: 'select', options: mobiliteOwnerOptions },
+          { id: 'ma-vehicle-color', label: 'Couleur', type: 'text', placeholder: 'Blanche' },
+          { id: 'ma-vehicle-fuel', label: 'Énergie', type: 'select', options: ['Essence', 'Diesel', 'Hybrid+', 'Rechargeable', 'Électrique'] },
+          { id: 'ma-vehicle-plate', label: 'Immatriculation', type: 'text', placeholder: 'AA-123-BB' },
+          { id: 'ma-vehicle-year', label: 'Année', type: 'number', step: '1', placeholder: '2024' },
+          { id: 'ma-vehicle-mileage', label: 'Kilométrage', type: 'number', step: '1', placeholder: '0' },
+          { id: 'ma-vehicle-tank', label: 'Capacité réservoir', type: 'number', step: '0.1', placeholder: '50' },
+          { id: 'ma-vehicle-photo', label: 'Photo', type: 'file', accept: 'image/*' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('vehicles', index, { owner: 'Papa', color: '', fuel: 'Essence' });
+          return { 'ma-vehicle-name': item.name || '', 'ma-vehicle-owner': item.owner || 'Papa', 'ma-vehicle-color': item.color || '', 'ma-vehicle-fuel': item.fuel || 'Essence', 'ma-vehicle-plate': item.plate || '', 'ma-vehicle-year': item.year || '', 'ma-vehicle-mileage': item.mileage ?? '', 'ma-vehicle-tank': item.tank ?? '' };
+        },
+        save: (values, index) => {
+          const name = String(values['ma-vehicle-name'] || '').trim();
+          if (!name) return false;
+          const photo = values['ma-vehicle-photoData'];
+          const mileage = values['ma-vehicle-mileage'] === '' || values['ma-vehicle-mileage'] === null || values['ma-vehicle-mileage'] === undefined ? '' : mobiliteNumber(values['ma-vehicle-mileage']);
+          const tank = values['ma-vehicle-tank'] === '' || values['ma-vehicle-tank'] === null || values['ma-vehicle-tank'] === undefined ? '' : mobiliteNumber(values['ma-vehicle-tank']);
+          mobiliteUpsert('vehicles', index, {
+            name: name.slice(0, 80), owner: values['ma-vehicle-owner'] || 'Famille', color: String(values['ma-vehicle-color'] || '').trim().slice(0, 40),
+            fuel: values['ma-vehicle-fuel'] || 'Essence', plate: String(values['ma-vehicle-plate'] || '').trim().slice(0, 30),
+            year: values['ma-vehicle-year'] ? mobiliteNumber(values['ma-vehicle-year']) : '', mileage, tank,
+            ...(photo ? { photo } : {}),
+          });
+        },
+      },
+      fill: {
+        title: '⛽ Plein / consommation',
+        fields: [
+          mobiliteVehicleField('ma-fill-vehicle'),
+          { id: 'ma-fill-date', label: 'Date', type: 'date', required: true },
+          { id: 'ma-fill-distance', label: 'Distance depuis le dernier plein (km)', type: 'number', step: '0.1', placeholder: '500' },
+          { id: 'ma-fill-volume', label: 'Volume / énergie (L ou kWh)', type: 'number', step: '0.01', required: true, placeholder: '40' },
+          { id: 'ma-fill-cost', label: 'Coût (€)', type: 'number', step: '0.01', placeholder: '70' },
+          { id: 'ma-fill-station', label: 'Station / source', type: 'text', placeholder: 'Total, borne domicile...' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('fills', index, { date: todayISO() });
+          return { 'ma-fill-vehicle': item.vehicleId || mobiliteData().vehicles[0]?.id || '', 'ma-fill-date': item.date || todayISO(), 'ma-fill-distance': item.distance ?? '', 'ma-fill-volume': item.volume ?? '', 'ma-fill-cost': item.cost ?? '', 'ma-fill-station': item.station || '' };
+        },
+        save: (values, index) => {
+          if (!values['ma-fill-vehicle'] || !values['ma-fill-date'] || mobiliteNumber(values['ma-fill-volume']) <= 0) return false;
+          mobiliteUpsert('fills', index, { vehicleId: values['ma-fill-vehicle'], date: values['ma-fill-date'], distance: mobiliteNumber(values['ma-fill-distance']), volume: mobiliteNumber(values['ma-fill-volume']), cost: mobiliteNumber(values['ma-fill-cost']), station: String(values['ma-fill-station'] || '').trim().slice(0, 100) });
+        },
+      },
+      maintenance: {
+        title: '🔧 Entretien',
+        fields: [
+          mobiliteVehicleField('ma-maint-vehicle'),
+          { id: 'ma-maint-date', label: 'Date', type: 'date', required: true },
+          { id: 'ma-maint-type', label: 'Type d’intervention', type: 'text', required: true, placeholder: 'Vidange, freins, pneus...' },
+          { id: 'ma-maint-garage', label: 'Garage / source', type: 'text', placeholder: 'Garage Dupont' },
+          { id: 'ma-maint-cost', label: 'Coût (€)', type: 'number', step: '0.01', placeholder: '248' },
+          { id: 'ma-maint-next-date', label: 'Prochaine échéance (date)', type: 'date' },
+          { id: 'ma-maint-next-mileage', label: 'Prochaine échéance (km)', type: 'number', step: '1' },
+          { id: 'ma-maint-notes', label: 'Notes', type: 'textarea', placeholder: 'Pièces, factures, remarques...' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('maintenance', index, { date: todayISO() });
+          return { 'ma-maint-vehicle': item.vehicleId || mobiliteData().vehicles[0]?.id || '', 'ma-maint-date': item.date || todayISO(), 'ma-maint-type': item.type || '', 'ma-maint-garage': item.garage || '', 'ma-maint-cost': item.cost ?? '', 'ma-maint-next-date': item.nextDate || '', 'ma-maint-next-mileage': item.nextMileage ?? '', 'ma-maint-notes': item.notes || '' };
+        },
+        save: (values, index) => {
+          const type = String(values['ma-maint-type'] || '').trim();
+          if (!values['ma-maint-vehicle'] || !values['ma-maint-date'] || !type) return false;
+          mobiliteUpsert('maintenance', index, { vehicleId: values['ma-maint-vehicle'], date: values['ma-maint-date'], type: type.slice(0, 80), garage: String(values['ma-maint-garage'] || '').trim().slice(0, 100), cost: mobiliteNumber(values['ma-maint-cost']), nextDate: values['ma-maint-next-date'] || '', nextMileage: values['ma-maint-next-mileage'] === '' ? '' : mobiliteNumber(values['ma-maint-next-mileage']), notes: String(values['ma-maint-notes'] || '').trim().slice(0, 300) });
+        },
+      },
+      deadline: {
+        title: '📅 Échéance',
+        fields: [
+          mobiliteVehicleField('ma-deadline-vehicle'),
+          { id: 'ma-deadline-type', label: 'Type', type: 'select', options: ['Contrôle technique', 'Révision', 'Vidange', 'Assurance', 'Autre'] },
+          { id: 'ma-deadline-date', label: 'Date', type: 'date' },
+          { id: 'ma-deadline-mileage', label: 'Ou kilométrage', type: 'number', step: '1' },
+          { id: 'ma-deadline-notes', label: 'Notes', type: 'textarea' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('deadlines', index);
+          return { 'ma-deadline-vehicle': item.vehicleId || mobiliteData().vehicles[0]?.id || '', 'ma-deadline-type': item.type || 'Contrôle technique', 'ma-deadline-date': item.date || '', 'ma-deadline-mileage': item.mileage ?? '', 'ma-deadline-notes': item.notes || '' };
+        },
+        save: (values, index) => {
+          const hasDate = Boolean(values['ma-deadline-date']);
+          const hasMileage = values['ma-deadline-mileage'] !== '' && values['ma-deadline-mileage'] !== undefined;
+          if (!values['ma-deadline-vehicle'] || (!hasDate && !hasMileage)) return false;
+          mobiliteUpsert('deadlines', index, { vehicleId: values['ma-deadline-vehicle'], type: values['ma-deadline-type'] || 'Autre', date: values['ma-deadline-date'] || '', mileage: hasMileage ? mobiliteNumber(values['ma-deadline-mileage']) : '', notes: String(values['ma-deadline-notes'] || '').trim().slice(0, 300) });
+        },
+      },
+      insurance: {
+        title: '🛡 Assurance',
+        fields: [
+          mobiliteVehicleField('ma-ins-vehicle'),
+          { id: 'ma-ins-provider', label: 'Assureur', type: 'text', required: true, placeholder: 'MAIF, AXA...' },
+          { id: 'ma-ins-contract', label: 'Contrat', type: 'text', placeholder: 'Tous risques' },
+          { id: 'ma-ins-expiry', label: 'Date d’échéance', type: 'date' },
+          { id: 'ma-ins-active', label: 'Statut', type: 'select', options: ['Actif', 'Inactif'] },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('insurance', index, { active: true });
+          return { 'ma-ins-vehicle': item.vehicleId || mobiliteData().vehicles[0]?.id || '', 'ma-ins-provider': item.provider || '', 'ma-ins-contract': item.contract || '', 'ma-ins-expiry': item.expiry || '', 'ma-ins-active': item.active === false ? 'Inactif' : 'Actif' };
+        },
+        save: (values, index) => {
+          if (!values['ma-ins-vehicle'] || !String(values['ma-ins-provider'] || '').trim()) return false;
+          mobiliteUpsert('insurance', index, { vehicleId: values['ma-ins-vehicle'], provider: String(values['ma-ins-provider'] || '').trim().slice(0, 100), contract: String(values['ma-ins-contract'] || '').trim().slice(0, 100), expiry: values['ma-ins-expiry'] || '', active: values['ma-ins-active'] !== 'Inactif' });
+        },
+      },
+      fine: {
+        title: '⚠ Amende',
+        fields: [
+          mobiliteVehicleField('ma-fine-vehicle'),
+          { id: 'ma-fine-date', label: 'Date', type: 'date' },
+          { id: 'ma-fine-reason', label: 'Motif', type: 'text', required: true, placeholder: 'Excès de vitesse' },
+          { id: 'ma-fine-amount', label: 'Montant (€)', type: 'number', step: '0.01' },
+          { id: 'ma-fine-status', label: 'Statut', type: 'select', options: ['À payer', 'Payée', 'Contestée'] },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('fines', index, { status: 'À payer' });
+          return { 'ma-fine-vehicle': item.vehicleId || mobiliteData().vehicles[0]?.id || '', 'ma-fine-date': item.date || '', 'ma-fine-reason': item.reason || '', 'ma-fine-amount': item.amount ?? '', 'ma-fine-status': item.status || 'À payer' };
+        },
+        save: (values, index) => {
+          if (!values['ma-fine-vehicle'] || !String(values['ma-fine-reason'] || '').trim()) return false;
+          mobiliteUpsert('fines', index, { vehicleId: values['ma-fine-vehicle'], date: values['ma-fine-date'] || '', reason: String(values['ma-fine-reason'] || '').trim().slice(0, 120), amount: mobiliteNumber(values['ma-fine-amount']), status: values['ma-fine-status'] || 'À payer' });
+        },
+      },
+      document: {
+        title: '📄 Document Mobilité',
+        fields: [
+          mobiliteVehicleField('ma-doc-vehicle'),
+          { id: 'ma-doc-name', label: 'Nom du document', type: 'text', required: true, placeholder: 'Carte grise, facture...' },
+          { id: 'ma-doc-category', label: 'Catégorie', type: 'select', options: ['Carte grise', 'Contrôle technique', 'Assurance', 'Facture', 'Entretien', 'Amende', 'Autre'] },
+          { id: 'ma-doc-date', label: 'Date', type: 'date' },
+          { id: 'ma-doc-url', label: 'Lien du document', type: 'text', placeholder: 'https://...' },
+          { id: 'ma-doc-file', label: 'Ou fichier', type: 'file', accept: '.pdf,image/*' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('documents', index, { date: todayISO() });
+          return { 'ma-doc-vehicle': item.vehicleId || mobiliteData().vehicles[0]?.id || '', 'ma-doc-name': item.name || '', 'ma-doc-category': item.category || 'Autre', 'ma-doc-date': item.date || todayISO(), 'ma-doc-url': item.url || '' };
+        },
+        save: (values, index) => {
+          const name = String(values['ma-doc-name'] || '').trim();
+          if (!values['ma-doc-vehicle'] || !name) return false;
+          const current = index !== null && index !== undefined ? mobiliteData().documents[index] : null;
+          mobiliteUpsert('documents', index, { vehicleId: values['ma-doc-vehicle'], name: name.slice(0, 100), category: values['ma-doc-category'] || 'Autre', date: values['ma-doc-date'] || '', url: String(values['ma-doc-url'] || '').trim().slice(0, 500), data: values['ma-doc-fileData'] || current?.data || '' });
+        },
+      },
+      contact: {
+        title: '📇 Contact professionnel',
+        fields: [
+          { id: 'ma-contact-name', label: 'Nom', type: 'text', required: true, placeholder: 'Garage Dupont' },
+          { id: 'ma-contact-type', label: 'Type', type: 'select', options: ['Garage', 'Assurance', 'Concessionnaire', 'Contrôle technique', 'Autre'] },
+          { id: 'ma-contact-phone', label: 'Téléphone', type: 'text', placeholder: '03 27 XX XX XX' },
+          { id: 'ma-contact-notes', label: 'Notes', type: 'textarea' },
+        ],
+        open: (index) => {
+          const item = mobiliteActionItem('contacts', index, {});
+          return { 'ma-contact-name': item.name || '', 'ma-contact-type': item.type || 'Garage', 'ma-contact-phone': item.phone || '', 'ma-contact-notes': item.notes || '' };
+        },
+        save: (values, index) => {
+          const name = String(values['ma-contact-name'] || '').trim();
+          if (!name) return false;
+          mobiliteUpsert('contacts', index, { name: name.slice(0, 100), type: values['ma-contact-type'] || 'Autre', phone: String(values['ma-contact-phone'] || '').trim().slice(0, 40), notes: String(values['ma-contact-notes'] || '').trim().slice(0, 300) });
+        },
+      },
+    };
+    let mobiliteActionKey = null;
+    let mobiliteActionIndex = null;
+    function openMobiliteAction(key, index) {
+      if (!MOBILITE_ACTIONS[key]) return;
+      if (key !== 'vehicle' && !mobiliteData().vehicles.length) {
+        showToast('Ajoute d’abord un véhicule');
+        key = 'vehicle'; index = null;
+      }
+      mobiliteActionKey = key;
+      mobiliteActionIndex = index === null || index === undefined || index === '' || Number.isNaN(parseInt(index, 10)) ? null : parseInt(index, 10);
+      const action = MOBILITE_ACTIONS[mobiliteActionKey];
+      const values = action.open(mobiliteActionIndex) || {};
+      const title = document.getElementById('mobilite-action-title');
+      if (title) title.textContent = action.title;
+      const body = document.getElementById('mobilite-action-body');
+      if (body) body.innerHTML = action.fields.map((field) => {
+        const value = values[field.id] ?? '';
+        const required = field.required ? ' required' : '';
+        let control;
+        if (field.vehicleSelect) {
+          control = `<select id="${field.id}" class="pet-input">${mobiliteData().vehicles.map((vehicle) => `<option value="${escapeHtml(vehicle.id)}"${String(vehicle.id) === String(value) ? ' selected' : ''}>${escapeHtml(`${vehicle.name || 'Véhicule'} — ${vehicle.owner || ''}`)}</option>`).join('')}</select>`;
+        } else if (field.type === 'select') {
+          const options = typeof field.options === 'function' ? field.options() : field.options || [];
+          control = `<select id="${field.id}" class="pet-input">${options.map((option) => `<option value="${escapeHtml(option)}"${String(option) === String(value) ? ' selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select>`;
+        } else if (field.type === 'file') {
+          control = `<input id="${field.id}" type="file" accept="${escapeHtml(field.accept || '')}" class="pet-input" />`;
+        } else if (field.type === 'textarea') {
+          control = `<textarea id="${field.id}" class="pet-textarea" placeholder="${escapeHtml(field.placeholder || '')}">${escapeHtml(value)}</textarea>`;
+        } else {
+          control = `<input id="${field.id}" type="${field.type || 'text'}"${field.step ? ` step="${field.step}"` : ''}${required} placeholder="${escapeHtml(field.placeholder || '')}" value="${escapeHtml(value)}" class="pet-input" />`;
+        }
+        return `<div class="pet-field"><label class="pet-label" for="${field.id}">${escapeHtml(field.label)}</label>${control}</div>`;
+      }).join('');
+      const modal = document.getElementById('mobilite-action-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+    function closeMobiliteAction() {
+      const modal = document.getElementById('mobilite-action-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      mobiliteActionKey = null;
+      mobiliteActionIndex = null;
+    }
+    document.getElementById('mobilite-page-close')?.addEventListener('click', closeMobilitePage);
+    document.getElementById('btn-mobilite-undo')?.addEventListener('click', performUndo);
+    document.getElementById('mobilite-undo-action')?.addEventListener('click', () => {
+      performUndo();
+      document.getElementById('mobilite-undo-banner')?.classList.add('hidden');
+    });
+    document.getElementById('mobilite-page-modal')?.addEventListener('click', (event) => { if (event.target.id === 'mobilite-page-modal') closeMobilitePage(); });
+    document.getElementById('mobilite-action-close')?.addEventListener('click', closeMobiliteAction);
+    document.getElementById('mobilite-action-cancel')?.addEventListener('click', closeMobiliteAction);
+    document.getElementById('mobilite-action-modal')?.addEventListener('click', (event) => { if (event.target.id === 'mobilite-action-modal') closeMobiliteAction(); });
+    document.getElementById('mobilite-action-ok')?.addEventListener('click', async () => {
+      const action = MOBILITE_ACTIONS[mobiliteActionKey];
+      if (!action) return;
+      const values = {};
+      const fileJobs = [];
+      action.fields.forEach((field) => {
+        const el = document.getElementById(field.id);
+        if (field.type === 'file') {
+          const file = el && el.files ? el.files[0] : null;
+          if (file) {
+            fileJobs.push(new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => { values[`${field.id}Data`] = String(reader.result || ''); resolve(); };
+              reader.onerror = () => resolve();
+              reader.readAsDataURL(file);
+            }));
+          }
+        } else values[field.id] = el ? el.value : '';
+      });
+      await Promise.all(fileJobs);
+      const undoDepth = undoStack.length;
+      pushUndoSnapshot();
+      if (action.save(values, mobiliteActionIndex) === false) {
+        if (undoStack.length > undoDepth) undoStack.pop();
+        syncUndoButton();
+        showToast('Vérifie les champs renseignés');
+        return;
+      }
+      closeMobiliteAction();
+      mobiliteAfterChange('Enregistré ✓ · Budget à jour');
+    });
+    document.addEventListener('click', (event) => {
+      const photoButton = event.target.closest('[data-mobilite-photo]');
+      if (photoButton) {
+        const vehicle = mobiliteVehicle(photoButton.dataset.mobilitePhoto);
+        if (!vehicle) return;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const src = String(reader.result || '');
+            if (!normalizeFamilyPhoto(src)) { showToast('Photo invalide'); return; }
+            openCropModal(src, (dataUrl) => {
+              const photo = normalizeFamilyPhoto(dataUrl);
+              if (!photo) { showToast('Photo invalide'); return; }
+              pushUndoSnapshot();
+              vehicle.photo = photo;
+              saveState();
+              renderMobilitePage();
+              if (state.activeTab === 'family') renderFamilyHub();
+              showToast('Photo mise à jour ✓');
+              showMobiliteUndoBanner();
+            });
+          };
+          reader.readAsDataURL(file);
+        };
+        input.click();
+        return;
+      }
+      const suiviFilter = event.target.closest('[data-mobilite-suivi-filter]');
+      if (suiviFilter) {
+        mobiliteSuiviFilter = suiviFilter.dataset.mobiliteSuiviFilter || 'all';
+        renderMobilitePage();
+        return;
+      }
+      const vehiculesFilter = event.target.closest('[data-mobilite-vehicules-filter]');
+      if (vehiculesFilter) {
+        mobiliteVehiclesFilter = vehiculesFilter.dataset.mobiliteVehiculesFilter || 'all';
+        renderMobilitePage();
+        return;
+      }
+      const vehicleDetail = event.target.closest('[data-mobilite-vehicle-detail]');
+      if (vehicleDetail) {
+        mobiliteSelectedVehicleId = vehicleDetail.dataset.mobiliteVehicleDetail || '';
+        showMobiliteView('vehicule-detail');
+        return;
+      }
+      const contactCall = event.target.closest('[data-mobilite-contact-call]');
+      if (contactCall) {
+        showToast(`Appeler ${contactCall.dataset.mobiliteContactCall} : téléphone à renseigner`);
+        return;
+      }
+      const contactPhone = event.target.closest('[data-mobilite-contact-phone]');
+      if (contactPhone) {
+        const phone = String(contactPhone.dataset.mobiliteContactPhone || '').replace(/\D/g, '');
+        if (phone) window.location.href = `tel:${phone}`;
+        return;
+      }
+      const undoPage = event.target.closest('[data-mobilite-undo-page]');
+      if (undoPage) {
+        performUndo();
+        renderMobilitePage();
+        return;
+      }
+      const budgetLink = event.target.closest('[data-mobilite-budget]');
+      if (budgetLink) {
+        if (state.appMode === 'essentiel') { showToast('Le Budget est disponible en mode Complet'); return; }
+        budgetHighlightId = budgetLink.dataset.mobiliteBudgetId || '';
+        closeMobilitePage();
+        state.activeTab = 'budget';
+        saveState(); renderNavigation();
+        if (budgetHighlightId) {
+          setTimeout(() => {
+            const el = document.querySelector('.budget-highlight');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            budgetHighlightId = '';
+          }, 120);
+        }
+        return;
+      }
+      const nav = event.target.closest('[data-mobilite-nav]');
+      if (nav) { showMobiliteView(nav.dataset.mobiliteNav); return; }
+      const goto = event.target.closest('[data-mobilite-goto]');
+      if (goto) { showMobiliteView(goto.dataset.mobiliteGoto); return; }
+      const action = event.target.closest('[data-mobilite-action]');
+      if (action) { openMobiliteAction(action.dataset.mobiliteAction, action.dataset.mobiliteIndex); return; }
+      const remove = event.target.closest('[data-mobilite-del]');
+      if (remove) {
+        const [kind, index] = String(remove.dataset.mobiliteDel || '').split(':');
+        if (['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents', 'contacts'].includes(kind)) mobiliteDelete(kind, index);
+        return;
+      }
+      const docCat = event.target.closest('[data-mobilite-doc-category]');
+      if (docCat) { mobiliteDocumentsCategoryFilter = docCat.dataset.mobiliteDocCategory; mobiliteRenderDetail(); return; }
+      const docVeh = event.target.closest('[data-mobilite-doc-vehicle]');
+      if (docVeh) { mobiliteDocumentsVehicleFilter = docVeh.dataset.mobiliteDocVehicle; mobiliteRenderDetail(); return; }
+      const docRefresh = event.target.closest('[data-mobilite-refresh-documents]');
+      if (docRefresh) { mobiliteRenderDetail(); showToast('Liste des documents actualisée'); return; }
+      const doc = event.target.closest('[data-mobilite-doc-open]');
+      if (doc) mobiliteOpenDocument(doc.dataset.mobiliteDocOpen);
+    });
+
     // ---------- Météo du jour (Open-Meteo, Lille) ----------
     const WEATHER_CACHE_KEY = 'DASHBOARD_TABLETTE_FAMILLE_WEATHER';
     const WMO_INFO = {
@@ -8373,6 +11272,8 @@
       return { ...DEFAULT_STATE.weatherPlace };
     }
     function applyWeather(data) {
+      currentHomeWeather = { ...data };
+      renderHomeScene();
       const chip = document.getElementById('weather-chip');
       if (!chip) return;
       const [icon, label, tip] = weatherInfo(data.code);
@@ -8496,6 +11397,25 @@
     renderNotes();
     renderAgendaMonth();
     refreshWeather();
+    window.addEventListener('online', () => refreshWeather());
+    document.getElementById('home-family-avatars')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-home-profile]');
+      if (button) openHomeProfileUniverse(button.dataset.homeProfile);
+    });
+    ['profile-universe-close', 'profile-universe-cancel'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('click', closeHomeProfileUniverse);
+    });
+    document.getElementById('profile-universe-tasks')?.addEventListener('click', (event) => {
+      const key = event.currentTarget.dataset.profileKey;
+      closeHomeProfileUniverse();
+      if (key && key !== 'Pom-Pom') currentFilter = key;
+      state.activeTab = key === 'Pom-Pom' ? 'family' : 'tasks';
+      saveState();
+      renderNavigation();
+      if (state.activeTab === 'tasks') renderAllTasksPage();
+      if (state.activeTab === 'family') { familyHubTab = 'bord'; renderFamilyHub(); }
+    });
+    setInterval(() => { if (navigator.onLine !== false) refreshWeather(); }, 3600000);
     checkAgendaReminders();
     const todayEventsCount = (Array.isArray(state.agenda) ? state.agenda : []).filter((ev) => matchesAgendaOnDate(ev, todayISO())).length;
     if (todayEventsCount) setTimeout(() => showToast(`📅 ${todayEventsCount} rendez-vous aujourd'hui — les rappels s'affichent quand l'appli est ouverte`), 1500);
@@ -8518,7 +11438,8 @@
         const now = new Date();
         document.getElementById('clock-hm').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
         document.getElementById('ss-clock').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        applyThemeAndPrefs();
+        renderHomeScene(now);
+          applyThemeAndPrefs();
         renderTomorrow();
         renderStockAlert();
         syncNightWakeLock();

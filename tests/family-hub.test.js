@@ -3,10 +3,14 @@ const { ROOT, fs, path, createSandbox, runApp, assert, assertEqual } = require('
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const js = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
 assert(html.includes('id="tab-family"'), 'Le nouvel onglet Maison & famille doit exister');
+assert(!html.includes('id="btn-open-family"'), 'Le bouton maison de l’en-tête doit être retiré');
+assert(!html.includes('id="btn-open-mobilite"'), 'Le raccourci direct Mobilité doit être retiré de l’en-tête');
 assert(html.includes('data-tab="family"'), 'Le bouton de navigation Maison & famille doit exister');
 assert(html.includes('id="family-entry-modal"'), 'La modale des carnets doit exister');
 assert(!html.includes('family-print-sheet'), 'L’impression du planning doit être supprimée');
 assert(!js.includes('printFamilyPlanning'), 'Le code d’impression doit être supprimé');
+assert(js.includes("tab === 'mobilite'") && js.includes("openMobilitePage('accueil')"), 'Le sous-menu Mobilité doit ouvrir directement son tableau de bord');
+assert(js.includes('button.dataset.homeProfile') && js.includes('openHomeProfileUniverse(button.dataset.homeProfile)'), 'Les pastilles Maison & famille doivent utiliser les liens du dashboard principal');
 assert(html.includes('meals-lower-grid'), 'La page Repas doit avoir une structure réorganisée');
 assert(html.includes('id="dish-steps"') && html.includes('id="dish-photo"'), 'Les recettes doivent avoir des étapes et une photo dans Repas');
 assert((html.match(/<details open class="panel-card settings-disclosure"/g) || []).length >= 7, 'Les blocs des réglages doivent être ouverts');
@@ -19,7 +23,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     maintenance: Array.isArray(state.familyHub.maintenance),
   }))()`);
   assertEqual(result.keys, 'bills,birthdays,contacts,health,maintenance', 'Les cinq carnets restants doivent être initialisés');
-  assertEqual(result.groups, 'bord,maison,famille', 'Maison & famille doit avoir un tableau de bord puis deux onglets');
+  assertEqual(result.groups, 'bord,maison,famille,mobilite', 'Maison & famille doit avoir le tableau de bord, Maison, Foyer et Mobilité');
   assert(result.maintenance, 'Une ancienne sauvegarde doit recevoir un carnet d’entretien vide');
 }
 
@@ -151,6 +155,7 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
     });
     const stats = familyDashboardStats();
     const html = familyDashboardHtml();
+    const shortcutsHtml = familyProfileShortcutsHtml();
     return {
       defaultTab: familyHubTab,
       bills: stats.bills.length,
@@ -162,6 +167,19 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       overdue: html.includes('family-overdue'),
       escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
       quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
+      profileShortcuts: shortcutsHtml.includes('data-home-profile="Hugo"') && shortcutsHtml.includes('data-home-profile="Pom-Pom"') && shortcutsHtml.includes('data-family-add-profile="1"'),
+      profileMarkup: shortcutsHtml.includes('home-profile-button') && shortcutsHtml.includes('home-profile-photo') && shortcutsHtml.includes('home-add-member'),
+      noFilterState: typeof familyDashboardProfileFilter === 'undefined',
+      budgetAction: html.includes('data-family-jump="budget"'),
+      mobiliteAction: html.includes('data-family-open-mobilite="accueil"'),
+      plainRows: !html.includes('data-family-edit="bills"'),
+      budgetSync: !html.includes('Budget synchronisé'),
+      noIsolatedEdit: !html.includes('aria-label="Ouvrir l’entretien véhicules"'),
+      removedLabels: !html.includes('Liaison Budget active') && !html.includes('Sauvegardé sur cette tablette'),
+      singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
+      singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
+      emergency: html.includes('112 / SAMU'),
+      maintenanceDetail: html.includes('entrées') && html.includes('à prévoir'),
       nextYear: familyNextBirthday('2000-01-01', '2026-12-31'),
     };
   })()`);
@@ -175,5 +193,82 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.overdue, 'Une échéance dépassée doit être visible');
   assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
   assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
+  assert(result.profileShortcuts, 'Les pastilles Hugo, Pom-Pom et le bouton + doivent reprendre les raccourcis du dashboard');
+  assert(result.profileMarkup, 'Les pastilles doivent utiliser le markup et les classes du dashboard principal');
+  assert(result.noFilterState, 'Le filtre du tableau de bord doit être retiré');
+  assert(result.budgetAction, 'Le bouton Budget doit ouvrir la section Budget');
+  assert(result.mobiliteAction, 'Le bouton Mobilité doit ouvrir l’écran Mobilité');
+  assert(result.plainRows, 'Les lignes du tableau de bord doivent rester simples, sans bouton Ouvrir répété');
+  assert(result.budgetSync, 'La mention de synchronisation Budget ne doit plus être affichée comme texte dans le tableau de bord');
+  assert(result.noIsolatedEdit, 'Le carnet commun ne doit pas afficher de petite icône d’édition isolée');
+  assert(result.removedLabels, 'Les mentions Hors ligne et Liaison Budget active doivent être supprimées');
+  assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
+  assert(result.singleMobiliteLink, 'Le tableau de bord ne doit pas dupliquer le lien Mobilité');
+  assert(result.emergency, 'Le contact d’urgence 112 / SAMU doit être visible');
+  assert(result.maintenanceDetail, 'Le carnet commun doit distinguer le total et les entretiens à prévoir');
   assertEqual(result.nextYear, '2027-01-01', 'Un anniversaire passé doit être reporté à l’année suivante');
+}
+
+{
+  const { sandbox, localStorage } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({ maintenance: [{ id: 'home-1', name: 'Chaudière', category: 'Chauffage', cost: '120', lastService: '2026-01-01', nextService: '2026-02-01' }] });
+    state.mobilite.maintenance = [{ id: 'vehicle-1', vehicleId: 'veh-clio', type: 'Vidange', date: '2026-01-02', cost: '248', garage: 'Garage' }];
+    const entries = familySharedMaintenanceEntries();
+    familySharedMaintenanceFilter = 'vehicle';
+    const vehicleHtml = familySharedMaintenanceCard();
+    familySharedMaintenanceFilter = 'home';
+    const homeHtml = familySharedMaintenanceCard();
+    mobiliteBudgetSync();
+    mobiliteBudgetSync();
+    saveState();
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const normalized = normalizeImportedState(saved);
+    const linked = state.budget.depenses.filter((entry) => entry.source === 'mobilite' || entry.source === 'maison');
+    return {
+      count: entries.length,
+      vehicleOnly: vehicleHtml.includes('Vidange') && !vehicleHtml.includes('Chaudière'),
+      homeOnly: homeHtml.includes('Chaudière') && !homeHtml.includes('Vidange'),
+      hub: familyUniverseHtml().includes('pas de pages séparées') && familyUniverseHtml().includes('data-family-open-mobilite="vehicules"'),
+      linked: linked.length,
+      total: linked.reduce((sum, entry) => sum + entry.montant, 0),
+      homeSource: linked.find((entry) => entry.source === 'maison')?.source,
+      vehicleSource: linked.find((entry) => entry.source === 'mobilite')?.source,
+      savedCount: saved.budget.depenses.filter((entry) => entry.source === 'maison' || entry.source === 'mobilite').length,
+      normalizedCount: normalized.budget.depenses.filter((entry) => entry.source === 'maison' || entry.source === 'mobilite').length,
+    };
+  })()`);
+  assertEqual(result.count, 2, 'Le carnet commun doit rassembler Maison et Véhicules');
+  assert(result.vehicleOnly, 'Le filtre Véhicules doit masquer l’entretien de la maison');
+  assert(result.homeOnly, 'Le filtre Maison doit masquer l’entretien du véhicule');
+  assert(result.hub, 'Mobilité doit être un sous-menu de l’espace commun, sans page par membre');
+  assertEqual(result.linked, 2, 'Les deux entretiens doivent être synchronisés sans doublon');
+  assertEqual(result.total, 368, 'Le Budget doit additionner les deux sources');
+  assertEqual(result.homeSource, 'maison', 'L’entretien de la maison doit garder sa source');
+  assertEqual(result.vehicleSource, 'mobilite', 'L’entretien du véhicule doit garder sa source');
+  assertEqual(result.savedCount, 2, 'Les sources doivent être conservées dans la sauvegarde');
+  assertEqual(result.normalizedCount, 2, 'Les sources doivent survivre à la réimportation');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'bord';
+    renderFamilyHub();
+    const dashboard = root.innerHTML;
+    familyHubTab = 'mobilite';
+    renderFamilyHub();
+    return {
+      dashboardShortcuts: dashboard.includes('family-profile-shortcuts') && dashboard.includes('data-home-profile="Hugo"'),
+      mobilityShortcuts: root.innerHTML.includes('family-profile-shortcuts') && root.innerHTML.includes('data-family-jump="settings"'),
+      filterRemoved: !root.innerHTML.includes('data-family-dashboard-profile') && !root.innerHTML.includes('family-dashboard-filter'),
+      intermediatePage: root.innerHTML.includes('family-universe-grid'),
+    };
+  })()`);
+  assert(result.dashboardShortcuts, 'Les raccourcis profils doivent être visibles sur le tableau de bord');
+  assert(result.mobilityShortcuts, 'Les raccourcis profils et le bouton + doivent rester dans la barre Maison & famille');
+  assert(result.filterRemoved, 'Le filtre doit être entièrement retiré de la barre Maison & famille');
+  assertEqual(result.intermediatePage, false, 'L’ancienne page intermédiaire Foyer/Mobilité ne doit plus être rendue');
 }

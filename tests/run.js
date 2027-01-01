@@ -1,4 +1,4 @@
-const suites = ['load.test.js', 'backup.test.js', 'budget.test.js', 'comfort.test.js', 'crypto.test.js', 'css.test.js', 'dom.test.js', 'occurrence.test.js', 'phone.test.js', 'reminders.test.js', 'season.test.js', 'settings.test.js', 'stock-camera.test.js', 'stock-lot.test.js', 'stock-reconciliation.test.js', 'split-task.test.js', 'family-stars.test.js', 'family-hub.test.js'];
+const suites = ['load.test.js', 'backup.test.js', 'budget.test.js', 'comfort.test.js', 'crypto.test.js', 'css.test.js', 'dom.test.js', 'occurrence.test.js', 'phone.test.js', 'reminders.test.js', 'season.test.js', 'settings.test.js', 'stock-camera.test.js', 'stock-lot.test.js', 'stock-reconciliation.test.js', 'split-task.test.js', 'family-stars.test.js', 'family-hub.test.js', 'home-scene.test.js', 'mobilite.test.js'];
 
 (async () => {
   let failed = 0;

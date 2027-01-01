@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v6-25)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.4)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="kiosk p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-h-screen">
+<body class="kiosk home-active p-3.5 sm:p-5 flex flex-col justify-between gap-4 min-h-screen">
 <div id="season-decor" class="season-decor" aria-hidden="true"></div>
   <div id="toast-box" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
   <input id="import-json-input" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
@@ -111,6 +111,608 @@
       <div class="grid grid-cols-2 gap-2" id="ra-owners"></div>
       <div id="ra-note" class="text-xs text-slate-400"></div>
       <button id="ra-reset" type="button" class="hidden w-full min-h-[46px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer"></button>
+    </div>
+  </div>
+
+  <div id="crop-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black p-4" role="dialog" aria-modal="true" aria-label="Recadrer la photo">
+    <div class="panel-card w-full max-w-sm p-5 space-y-3 pop-in">
+      <h3 class="font-display text-lg font-extrabold text-white">✂ Recadrer la photo</h3>
+      <div id="crop-frame" class="relative mx-auto overflow-hidden rounded-2xl bg-black/40" style="width:100%;max-width:260px;aspect-ratio:1/1;">
+        <img id="crop-image" alt="" class="absolute select-none" style="will-change:transform;" draggable="false" />
+        <div class="absolute inset-0 rounded-full border-2 border-amber-300/80 pointer-events-none" style="inset:6%;"></div>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-400">Zoom <input id="crop-zoom" type="range" min="1" max="3" step="0.05" value="1" class="w-full accent-amber-400 cursor-pointer" /></label>
+        <label class="block text-xs font-bold text-slate-400">Horizontal <input id="crop-x" type="range" min="-100" max="100" step="1" value="0" class="w-full accent-amber-400 cursor-pointer" /></label>
+        <label class="block text-xs font-bold text-slate-400">Vertical <input id="crop-y" type="range" min="-100" max="100" step="1" value="0" class="w-full accent-amber-400 cursor-pointer" /></label>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="crop-cancel" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+        <button id="crop-confirm" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Valider ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIVERS ANIMAL DE COMPAGNIE -->
+  <div id="pet-page-modal" class="fixed inset-0 z-[60] hidden flex-col pet-universe" role="dialog" aria-modal="true" aria-label="Univers de l'animal de compagnie">
+    <div class="pet-universe-scroll custom-scroll">
+      <div class="pet-universe-topbar">
+        <div class="pet-topbar-left">
+          <button id="pet-page-close" type="button" class="pet-back-btn">← Retour à la page principale</button>
+          <button id="btn-pet-undo" type="button" class="pet-back-btn" disabled title="Annuler la dernière action">↶ Annuler</button>
+        </div>
+        <div class="pet-topbar-right">
+          <a class="pet-urgences" href="tel:+33142587690">🚑 Urgences : Clinique Vétérinaire - 01 42 58 76 90</a>
+        </div>
+      </div>
+
+      <div id="pet-view-accueil" class="pet-view">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🐾 TABLEAU DE BORD DE <span id="pet-page-title" class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button id="pet-btn-walk" type="button" class="pet-action-btn">＋ Sortie</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="repas">＋ Repas</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Soin / Médoc</button>
+                <button type="button" class="pet-action-btn" data-pet-action="poids">＋ Pesée</button>
+                <button type="button" class="pet-action-btn" data-pet-goto="sante">＋ Véto</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ROUTINE DU JOUR</h4>
+            <div class="pet-subcard pet-col-today">
+              <div class="pet-subcard-title">🐾 Sortie du jour</div>
+              <div id="pet-accueil-today-summary" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-accueil-today-bar" class="pet-progress-fill"></div></div>
+              <div id="pet-accueil-today-list" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard pet-col-treatments">
+              <div class="pet-subcard-title pet-subcard-title-row">💊 Soins &amp; Traitements <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
+              <div id="pet-accueil-treatments" class="pet-walks-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">SANTÉ &amp; VÉTÉRINAIRE</h4>
+            <div class="pet-subcard pet-rdv-card">
+              <div class="pet-subcard-title">📅 Prochain Rendez-vous</div>
+              <div id="pet-accueil-rdv" class="pet-info-list"></div>
+              <button id="pet-accueil-rdv-details" type="button" class="pet-action-btn pet-btn-block">📅 Voir tous les RDV</button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🛡 Prévention &amp; Antiparasitaires</div>
+              <div id="pet-accueil-prevention" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard pet-col-weight">
+              <div class="pet-subcard-title pet-subcard-title-row">⚖ Courbe de poids <button id="pet-weight-history-btn" type="button" class="pet-mini-btn" aria-label="Historique des pesées">📊</button></div>
+              <div id="pet-weight-current" class="pet-walks-summary"></div>
+              <div id="pet-weight-chart"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ACTIVITÉ, ÉTAT &amp; CHRONOLOGIE</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🔥 Activité de la semaine</div>
+              <div id="pet-accueil-activity-chart" class="pet-chart"></div>
+            </div>
+            <div class="pet-subcard pet-col-activities">
+              <div class="pet-subcard-title">🕐 Dernières activités</div>
+              <div id="pet-accueil-activities" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard pet-col-docs">
+              <div class="pet-subcard-title">📄 Documents &amp; Rappels</div>
+              <div class="pet-doc-grid">
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Passeport"><span class="pet-doc-tile-icon">🛂</span><span>Passeport</span></button>
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Assurance"><span class="pet-doc-tile-icon">🛡</span><span>Assurance</span></button>
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Ordonnances"><span class="pet-doc-tile-icon">📄</span><span>Ordonnances</span></button>
+                <button type="button" class="pet-doc-tile" data-pet-doc-tile="Photos"><span class="pet-doc-tile-icon">📷</span><span>Photos</span></button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-sorties" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🐾 SORTIES DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-action="sortie">＋ Nouvelle Sortie</button>
+                <button type="button" id="pet-btn-chrono" class="pet-action-btn">＋ Lancer Chrono</button>
+                <button type="button" class="pet-action-btn" data-pet-list="parcours">＋ Ajouter Parcours</button>
+                <button type="button" class="pet-action-btn" data-pet-list="lieux">＋ Lieux favoris</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">SUIVI DU JOUR</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Sorties du jour</div>
+              <div id="pet-sorties-today-summary" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-sorties-today-bar" class="pet-progress-fill"></div></div>
+              <div id="pet-sorties-today-list" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📊 Statistiques Hebdomadaires</div>
+              <div id="pet-sorties-week-stats" class="pet-info-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTOGRAMME &amp; ANALYSE</h4>
+            <div class="pet-subcard pet-col-chart">
+              <div class="pet-subcard-title">📅 Durée des balades (7 derniers jours)</div>
+              <div id="pet-sorties-chart" class="pet-chart"></div>
+            </div>
+            <div class="pet-subcard pet-col-types">
+              <div class="pet-subcard-title">🗺 Types de sorties</div>
+              <div id="pet-sorties-types"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTORIQUE &amp; JOURNAL</h4>
+            <div class="pet-subcard pet-col-hist">
+              <div class="pet-subcard-title">🐾 Historique récent des balades</div>
+              <div id="pet-walks-history" class="pet-walks-list custom-scroll"></div>
+            </div>
+            <div class="pet-subcard pet-col-note">
+              <div class="pet-subcard-title">📝 Notes &amp; Observations</div>
+              <textarea id="pet-walk-notes" class="pet-textarea" rows="4" placeholder="Comportement, besoins, observations..."></textarea>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-repas" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🍖 REPAS &amp; EAU DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-meal-form">＋ Servir Repas</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-kibble-form">＋ Peser Croquettes</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-water-form">＋ Remplir Eau</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-treat-form">＋ Friandise</button>
+                <button type="button" class="pet-action-btn" data-pet-scroll="pet-kibble-form">＋ Suivi Stock</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ROUTINE DU JOUR &amp; HYDRATATION</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🍽 Repas du Jour</div>
+              <div id="pet-meals-today" class="pet-walks-list"></div>
+              <div id="pet-meal-form" class="pet-form-grid">
+                <select id="pet-meal-moment" class="pet-select" aria-label="Moment du repas">
+                  <option>Matin</option><option>Soir</option>
+                </select>
+                <select id="pet-meal-who" class="pet-select" aria-label="Qui sert le repas ?"></select>
+                <button id="pet-meal-add" type="button" class="pet-action-btn">Servir ✓</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🦴 Friandises / Snacks</div>
+              <div id="pet-treats-today" class="pet-walks-list"></div>
+              <div id="pet-treat-form" class="pet-form-grid">
+                <select id="pet-treat-who" class="pet-select" aria-label="Qui donne la friandise ?"></select>
+                <button id="pet-treat-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">💧 Hydratation (Eau)</div>
+              <div id="pet-water-today" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-water-bar" class="pet-progress-fill pet-progress-fill-blue"></div></div>
+              <div id="pet-water-form" class="pet-form-grid">
+                <input id="pet-water-liters" type="number" min="0.05" max="3" step="0.05" value="0.5" class="pet-input" aria-label="Litres d'eau" />
+                <select id="pet-water-who" class="pet-select" aria-label="Qui remplit l'eau ?"></select>
+                <button id="pet-water-add" type="button" class="pet-action-btn">Remplir</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PORTIONS &amp; STOCK DE CROQUETTES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">⚖ Ration Quotidienne Recommandée</div>
+              <div id="pet-ration" class="pet-walks-summary"></div>
+              <div id="pet-ration-form" class="pet-form-grid">
+                <input id="pet-ration-grams" type="number" min="50" max="2000" step="50" class="pet-input" aria-label="Ration en grammes" />
+                <button id="pet-ration-save" type="button" class="pet-action-btn">Enregistrer</button>
+              </div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🥣 État du Stock de Croquettes</div>
+              <div id="pet-kibble-stock" class="pet-walks-summary"></div>
+              <div class="pet-progress"><div id="pet-kibble-bar" class="pet-progress-fill pet-progress-fill-teal"></div></div>
+              <div id="pet-kibble-form" class="pet-form-grid">
+                <input id="pet-kibble-grams" type="number" min="0" max="20000" step="100" class="pet-input" aria-label="Stock en grammes" />
+                <button id="pet-kibble-save" type="button" class="pet-action-btn">Mettre à jour</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTORIQUE RÉCENT &amp; NOTES DE DIÈTE</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🕐 Historique des Repas (Dernières 24h)</div>
+              <div id="pet-meals-history" class="pet-walks-list custom-scroll"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🤢 Notes de Digestion &amp; Appétit</div>
+              <textarea id="pet-diet-notes" class="pet-textarea" rows="4" placeholder="Appétit, digestion, rappels..."></textarea>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-sante" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">🏥 SANTÉ &amp; VÉTÉRINAIRE DE <span class="pet-name">POM POM</span> 🐾</h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-action="rdv">＋ Nouveau RDV</button>
+                <button type="button" class="pet-action-btn" data-pet-action="traitement">＋ Traitement</button>
+                <button type="button" class="pet-action-btn" data-pet-action="vermifuge">＋ Vermifuge</button>
+                <button type="button" class="pet-action-btn" data-pet-action="poids">＋ Poids</button>
+                <button type="button" class="pet-action-btn" data-pet-action="document">＋ Document</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PROCHAIN RDV &amp; TRAITEMENTS</h4>
+            <div class="pet-subcard pet-rdv-card">
+              <div class="pet-subcard-title">📅 Prochain Rendez-vous</div>
+              <div id="pet-rdv" class="pet-info-list"></div>
+              <button id="pet-rdv-details" type="button" class="pet-action-btn pet-btn-block">📅 Voir tous les RDV</button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">💊 Traitements Actuels <button type="button" class="pet-mini-btn" data-pet-action="traitement" aria-label="Ajouter un traitement">＋</button></div>
+              <div id="pet-treatments" class="pet-walks-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PRÉVENTION &amp; VACCINS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🛡 Prévention &amp; Antiparasitaires</div>
+              <div id="pet-prevention" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">💉 Calendrier des Vaccins <button type="button" class="pet-mini-btn" data-pet-action="vaccin" aria-label="Ajouter un vaccin">＋</button></div>
+              <div id="pet-vaccins-list" class="pet-walks-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">HISTORIQUE &amp; ORDONNANCES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🩺 Dernières Consultations <button type="button" class="pet-mini-btn" data-pet-action="consultation" aria-label="Ajouter une consultation">＋</button></div>
+              <div id="pet-consultations" class="pet-walks-list"></div>
+              <button id="pet-consultations-toggle" type="button" class="pet-link-btn hidden"></button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📄 Ordonnances &amp; Documents</div>
+              <div id="pet-docs" class="pet-walks-list"></div>
+              <div id="pet-identification" class="pet-info-list"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-documents" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">📄 DOCUMENTS &amp; ARCHIVES DE <span class="pet-name">POM POM</span></h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Autres">＋ Ajouter</button>
+                <button type="button" class="pet-action-btn" data-pet-scan>＋ Scanner</button>
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Factures">＋ Facture</button>
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Ordonnances">＋ Ordonnance</button>
+                <button type="button" class="pet-action-btn" data-pet-doc-new="Analyses">＋ Photo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <input id="pet-doc-scan-input" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Scanner un document" />
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">CARNET DE SANTÉ &amp; IDENTITÉ</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🛂 Papiers Officiels &amp; Identité <button type="button" class="pet-mini-btn" data-pet-doc-new="Identité" aria-label="Ajouter un document d’identité">＋</button></div>
+              <div id="pet-archive-identity" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">💉 Certificats de Vaccination</div>
+              <div id="pet-archive-vaccins" class="pet-walks-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-doc-new="Vaccins">＋ Scanner nouveau vaccin</button>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="vaccin">＋ Ajouter un vaccin</button>
+            </div>
+            <div id="pet-archive-others-card" class="pet-subcard hidden">
+              <div class="pet-subcard-title pet-subcard-title-row">📎 Autres documents <button type="button" class="pet-mini-btn" data-pet-doc-new="Autres" aria-label="Ajouter un document">＋</button></div>
+              <div id="pet-archive-others" class="pet-walks-list"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ASSURANCE &amp; FACTURES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🛡 Assurance Santé Animale <button type="button" class="pet-mini-btn" data-pet-action="assurance" aria-label="Modifier l’assurance">✎</button></div>
+              <div id="pet-archive-insurance" class="pet-info-list"></div>
+              <div id="pet-archive-insurance-docs" class="pet-walks-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-doc-new="Assurance">＋ Ajouter une attestation</button>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="assurance">Gérer l’assurance</button>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🧾 Dernières Factures Clinique <button type="button" class="pet-mini-btn" data-pet-doc-new="Factures" aria-label="Ajouter une facture">＋</button></div>
+              <div id="pet-archive-invoices" class="pet-walks-list"></div>
+              <div id="pet-archive-invoice-total" class="pet-walks-summary"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">ORDONNANCES &amp; ANALYSES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">📄 Ordonnances Médicales <button type="button" class="pet-mini-btn" data-pet-doc-new="Ordonnances" aria-label="Ajouter une ordonnance">＋</button></div>
+              <div id="pet-archive-prescriptions" class="pet-walks-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🔬 Analyses &amp; Imagerie <button type="button" class="pet-mini-btn" data-pet-doc-new="Analyses" aria-label="Ajouter une analyse">＋</button></div>
+              <div id="pet-archive-analyses" class="pet-walks-list"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="pet-view-reglages" class="pet-view hidden">
+        <div class="pet-title-zone">
+          <img src="assets/pet-mascot.png" alt="" class="pet-mascot" aria-hidden="true" />
+          <div class="panel-card pet-title-card">
+            <div class="pet-title-row">
+              <h3 class="font-display pet-title">⚙ RÉGLAGES &amp; CONFIGURATION DE <span class="pet-name">POM POM</span></h3>
+              <div class="pet-actions">
+                <button type="button" class="pet-action-btn" data-pet-action="profil">Modifier Profil</button>
+                <button type="button" class="pet-action-btn" data-pet-action="clinique">Clinique</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-universe-grid">
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">PROFIL DE POM POM</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🐾 Profil de l’Animal</div>
+              <div id="pet-settings-profile" class="pet-info-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="profil">Modifier la fiche de Pom Pom</button>
+            </div>
+            <details class="pet-settings-tools">
+              <summary>Suivi &amp; outils</summary>
+              <div class="pet-subcard">
+                <div class="pet-subcard-title">⚖ Zone idéale de poids</div>
+                <div class="pet-form-grid">
+                  <input id="pet-ideal-min" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Min (kg)" aria-label="Poids idéal minimum" />
+                  <input id="pet-ideal-max" type="number" min="1" max="100" step="0.1" class="pet-input" placeholder="Max (kg)" aria-label="Poids idéal maximum" />
+                  <button id="pet-ideal-save" type="button" class="pet-action-btn">Enregistrer</button>
+                </div>
+                <button id="pet-demo-data" type="button" class="pet-action-btn pet-btn-block">Charger des pesées de démonstration</button>
+              </div>
+            </details>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">CLINIQUE &amp; VÉTÉRENTAIRE RÉFÉRENT</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title pet-subcard-title-row">🏥 Coordonnées vétérinaires <button type="button" class="pet-mini-btn" data-pet-action="clinique" aria-label="Modifier la clinique">✎</button></div>
+              <div id="pet-settings-clinic" class="pet-info-list"></div>
+              <div id="pet-settings-clinic-actions" class="pet-form-grid"></div>
+            </div>
+          </section>
+          <section class="panel-card pet-panel">
+            <h4 class="pet-panel-title">NOTIFICATIONS &amp; OBJECTIFS</h4>
+            <div id="pet-notifications-card" class="pet-subcard">
+              <div class="pet-subcard-title">🔔 Notifications &amp; Alertes</div>
+              <div id="pet-settings-notifications" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🥣 Alimentation &amp; Objectifs</div>
+              <div id="pet-settings-diet" class="pet-info-list"></div>
+              <button type="button" class="pet-action-btn pet-btn-block" data-pet-goto="repas">Modifier l’alimentation</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+    </div>
+        <nav class="pet-bottomnav" aria-label="Navigation univers animal">
+          <button type="button" class="pet-nav-btn active" data-pet-nav="accueil">🐾 Accueil</button>
+          <span>•</span>
+          <button type="button" class="pet-nav-btn" data-pet-nav="sorties">🦮 Sorties</button>
+          <span>•</span>
+          <button type="button" class="pet-nav-btn" data-pet-nav="repas">🍖 Repas</button>
+          <span>•</span>
+          <button type="button" class="pet-nav-btn" data-pet-nav="sante">🏥 Santé &amp; Veto</button>
+          <span>•</span>
+          <button type="button" class="pet-nav-btn" data-pet-nav="documents">📄 Documents</button>
+          <span>•</span>
+          <button type="button" class="pet-nav-btn" data-pet-nav="reglages">⚙ Réglages</button>
+        </nav>
+  </div>
+
+  <div id="mobilite-page-modal" class="fixed inset-0 z-[60] hidden flex-col mobilite-universe" role="dialog" aria-modal="true" aria-label="Univers Mobilité">
+    <div class="pet-universe-scroll custom-scroll mobilite-scroll">
+      <div class="pet-universe-topbar">
+        <div class="pet-topbar-left mobilite-topbar-left">
+          <button id="mobilite-page-close" type="button" class="pet-back-btn">← Retour à la page principale</button>
+          <button id="btn-mobilite-undo" type="button" class="pet-back-btn" disabled title="Annuler la dernière action Mobilité et Budget">↶ Annuler</button>
+        </div>
+        <div class="pet-topbar-right">
+          <span class="mobilite-topbar-label">🚗 Maison &amp; Famille · Mobilité</span>
+        </div>
+      </div>
+
+      <div class="pet-title-zone mobilite-title-zone">
+        <img src="assets/mobilite-mascot.png" alt="" class="pet-mascot mobilite-mascot" aria-hidden="true" />
+        <div class="panel-card pet-title-card mobilite-title-card">
+          <div class="pet-title-row">
+            <div>
+              <h3 id="mobilite-page-title" class="font-display pet-title">🚗 TABLEAU DE BORD MOBILITÉ</h3>
+              <p id="mobilite-page-subtitle" class="mobilite-title-subtitle">Maison &amp; Famille · Véhicules, entretien et échéances</p>
+            </div>
+            <div id="mobilite-page-actions" class="pet-actions">
+              <button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button>
+              <button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button>
+              <button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="mobilite-view-accueil" class="pet-view">
+        <div id="mobilite-stats" class="mobilite-stats"></div>
+        <div class="mobilite-dashboard-grid">
+          <section class="panel-card pet-panel mobilite-dashboard-column">
+            <h4 class="pet-panel-title">🚗 VÉHICULES <span id="mobilite-vehicle-count"></span></h4>
+            <div id="mobilite-vehicles" class="mobilite-dashboard-vehicles"></div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="vehicules">Gérer les véhicules</button>
+          </section>
+          <section class="panel-card pet-panel mobilite-dashboard-column">
+            <h4 class="pet-panel-title">⚠ ALERTES &amp; ÉCHÉANCES</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">📅 Prochaines échéances</div>
+              <div id="mobilite-deadlines" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🛡 Assurances &amp; Amendes</div>
+              <div id="mobilite-insurance" class="pet-info-list"></div>
+              <div id="mobilite-fines" class="pet-info-list"></div>
+            </div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="suivi">Voir le suivi &amp; rappels</button>
+          </section>
+          <section class="panel-card pet-panel mobilite-dashboard-column">
+            <h4 class="pet-panel-title">🔧 ENTRETIEN &amp; DOCUMENTS</h4>
+            <div class="pet-subcard">
+              <div class="pet-subcard-title">🛠 Derniers entretiens</div>
+              <div id="mobilite-maintenance-summary" class="pet-info-list"></div>
+            </div>
+            <div class="pet-subcard mobilite-documents-subcard">
+              <div class="mobilite-doc-actions">
+                <button type="button" class="pet-action-btn" data-mobilite-goto="documents">📄 Factures</button>
+                <button type="button" class="pet-action-btn" data-mobilite-goto="documents">🛡 Assurances</button>
+                <button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter document</button>
+              </div>
+            </div>
+            <button type="button" class="pet-action-btn pet-btn-block" data-mobilite-goto="documents">Ouvrir documents &amp; factures</button>
+          </section>
+        </div>
+      </div>
+
+      <div id="mobilite-view-detail" class="pet-view hidden">
+        <div id="mobilite-detail-content" class="mobilite-detail-content"></div>
+      </div>
+    </div>
+    <div id="mobilite-undo-banner" class="mobilite-undo-banner hidden">
+      <span>Action effectuée</span>
+      <button type="button" id="mobilite-undo-action">Annuler</button>
+    </div>
+    <nav class="pet-bottomnav mobilite-bottomnav" aria-label="Navigation univers Mobilité">
+      <button type="button" class="pet-nav-btn active" data-mobilite-nav="accueil">🚗 Accueil</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="vehicules">🚘 Véhicules</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="suivi">🔧 Suivi &amp; Rappels</button>
+      <span>•</span>
+      <button type="button" class="pet-nav-btn" data-mobilite-nav="documents">📄 Documents</button>
+    </nav>
+  </div>
+
+  <div id="mobilite-action-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Action Mobilité">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 id="mobilite-action-title" class="font-display text-lg font-extrabold text-white"></h3>
+        <button id="mobilite-action-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="mobilite-action-body" class="space-y-3 mobilite-action-body"></div>
+      <div class="flex gap-2 pt-2">
+        <button id="mobilite-action-cancel" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+        <button id="mobilite-action-ok" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE ACTION UNIVERS ANIMAL -->
+  <div id="pet-action-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Action animal de compagnie">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 id="pet-action-title" class="font-display text-lg font-extrabold text-white"></h3>
+        <button id="pet-action-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-action-body" class="space-y-3"></div>
+      <div class="flex gap-2 pt-2">
+        <button id="pet-action-cancel" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Annuler</button>
+        <button id="pet-action-ok" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Enregistrer ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE LISTE DES RDV ANIMAL -->
+  <div id="pet-rdvs-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Tous les rendez-vous de l'animal">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">📅 Tous les RDV de <span class="pet-name">POM POM</span></h3>
+        <button id="pet-rdvs-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-rdvs-list" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
+      <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="rdv">＋ Nouveau RDV</button>
+    </div>
+  </div>
+
+  <!-- MODALE LISTES (parcours / lieux favoris) -->
+  <div id="pet-list-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Liste">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 id="pet-list-title" class="font-display text-lg font-extrabold text-white"></h3>
+        <button id="pet-list-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-list-items" class="pet-walks-list custom-scroll" style="max-height:40vh"></div>
+      <div class="pet-form-grid">
+        <input id="pet-list-new" type="text" maxlength="60" placeholder="Nom..." class="pet-input" />
+        <button id="pet-list-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE CHRONO DE BALADE -->
+  <div id="pet-chrono-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Chrono de balade">
+    <div class="panel-card w-full max-w-sm p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">⏱ Chrono de balade</h3>
+        <button id="pet-chrono-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-chrono-display" class="pet-chrono-display">00:00</div>
+      <div class="flex gap-2">
+        <button id="pet-chrono-start" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Démarrer</button>
+        <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
+      </div>
+      <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block">🏁 Terminer et noter la sortie</button>
+    </div>
+  </div>
+
+  <!-- MODALE HISTORIQUE DES PESÉES -->
+  <div id="pet-weight-history-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Historique des pesées">
+    <div class="panel-card w-full max-w-md p-5 space-y-3 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <h3 class="font-display text-lg font-extrabold text-white">📊 Historique des pesées</h3>
+        <button id="pet-weight-history-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="pet-weights" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
     </div>
   </div>
 
@@ -578,7 +1180,7 @@
         <section class="panel-card px-3.5 py-2 flex flex-col justify-between gap-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span id="kid-mission-badge" class="text-[13px] font-extrabold uppercase tracking-wider text-teal-300 truncate">⚡ Mission du jour (+1 ⭐)</span>
+              <span id="kid-mission-badge" class="text-[13px] font-extrabold uppercase tracking-wider text-teal-300 truncate">⚡ Mission du jour · étoiles au choix</span>
               <button id="kid-mission-next" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-bold text-white cursor-pointer" title="Mission suivante">↷</button>
               <button id="kid-mission-reset" type="button" class="min-h-[28px] px-2 rounded-lg bg-white/10 text-xs font-extrabold text-amber-200 cursor-pointer" title="Réinitialiser la mission du jour">↻ Reset</button>
             </div>
@@ -928,7 +1530,7 @@
         <div><label for="kid-cfg-reward" class="block text-xs font-bold text-slate-400 mb-1">Récompense finale</label><input id="kid-cfg-reward" type="text" maxlength="60" class="w-full min-h-[46px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-white" /></div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div><label for="kid-cfg-mission-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles — Mission du jour</label><select id="kid-cfg-mission-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
+        <div><label for="kid-cfg-mission-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles par défaut — Mission du jour</label><select id="kid-cfg-mission-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
         <div><label for="kid-cfg-flash-stars" class="block text-xs font-bold text-slate-400 mb-1">Étoiles — Défi éclair</label><select id="kid-cfg-flash-stars" class="w-full min-h-[46px] px-3 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"><option value="1">+1 ⭐</option><option value="2">+2 ⭐</option><option value="3">+3 ⭐</option></select></div>
       </div>
       <details id="kid-cfg-shop" class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -983,8 +1585,9 @@
 
   <!-- ENVELOPPE PRINCIPALE -->
   <div id="app-shell" class="w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-between gap-4">
-    <header class="flex flex-wrap items-center justify-between gap-3 px-1">
-      <div class="flex items-center gap-3.5">
+    <header id="app-header" class="home-header px-1">
+      <div id="home-scene" data-period="nuit" data-weather="auto" data-lights="on"></div>
+      <div class="home-hero-clock">
         <div id="clock-hm" class="text-3xl sm:text-[2.6rem] font-extrabold tracking-tight text-white tabular-nums leading-none">--:--</div>
         <div class="leading-tight">
           <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-200 capitalize">Chargement...</div>
@@ -996,35 +1599,36 @@
             <span>🎯</span><span id="family-challenge-label" class="tabular-nums"></span>
           </div>
         </div>
+        <div class="home-header-actions">
+          <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
+          <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
+          <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
+          <button id="btn-undo-global" type="button" disabled title="Annuler la dernière action" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer disabled:opacity-40">↶ Annuler</button>
+          <button id="btn-cycle-theme" type="button" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
+            <span id="theme-btn-label">🌙 Nuit</span>
+          </button>
+          <button id="btn-open-ss" type="button" title="Mode veille" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">💤 Veille</button>
+          <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
+            <span id="fullscreen-btn-label">⛶ Plein écran</span>
+          </button>
+          <button id="btn-home-settings" type="button" data-jump-tab="settings" title="Réglages" aria-label="Réglages" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">⚙</button>
+        </div>
       </div>
 
-      <div class="hidden md:block text-center">
-        <div class="text-xs sm:text-sm font-extrabold uppercase tracking-[0.15em] text-slate-300">Tableau de la Maison</div>
-        <div class="text-xs text-slate-500">Commandes &amp; vie quotidienne</div>
-      </div>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="btn-backup-reminder" type="button" title="Sauvegarde conseillée" class="hidden bg-amber-500/20 border border-amber-400/40 text-amber-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer">💾 Sauvegarde conseillée</button>
-        <button id="btn-stock-alert" type="button" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 h-11 px-4 rounded-full items-center justify-center text-xs font-bold cursor-pointer"></button>
-        <button id="btn-open-bilan" type="button" title="Bilan de la semaine" class="bg-white/5 border border-white/10 hover:bg-white/10 text-amber-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">📊 Bilan</button>
-        <button id="btn-undo-global" type="button" disabled title="Annuler la dernière action" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer disabled:opacity-40">↶ Annuler</button>
-        <button id="btn-cycle-theme" type="button" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
-          <span id="theme-btn-label">🌙 Nuit</span>
-        </button>
-        <button id="btn-open-ss" type="button" title="Mode veille" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">💤 Veille</button>
-        <button id="btn-toggle-fullscreen" type="button" title="Plein écran" class="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 h-11 px-4 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer">
-          <span id="fullscreen-btn-label">⛶ Plein écran</span>
-        </button>
+      <div class="home-hero-family">
+        <div id="home-family-avatars" class="home-family-avatars"></div>
+        <button id="btn-home-add-member" type="button" data-jump-tab="settings" title="Gérer les profils famille" aria-label="Gérer les profils famille" class="home-add-member min-h-[44px] min-w-[44px] rounded-full bg-white/5 border border-white/10 text-white text-xl font-bold cursor-pointer">＋</button>
       </div>
     </header>
 
-    <main id="tab-home" class="tab-section grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch flex-1">
-      <section class="panel-card lg:col-span-5 p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
+    <main id="tab-home" class="tab-section flex-1">
+      <section class="panel-card home-tasks-card p-4 sm:p-5 h-full flex flex-col justify-between gap-3.5">
+        <img src="assets/home-mascot.png" alt="" class="home-mascot" aria-hidden="true" />
         <div class="flex flex-col gap-3 flex-1 min-h-0">
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 flex items-center gap-2 flex-wrap">
-                <span>✓ Tâches du jour</span>
+                <span class="home-task-heading"><span class="home-task-check">✓</span>Tâches du jour</span>
                 <span id="home-vacation-chip" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[13px] font-extrabold normal-case">🏖 Vacances</span>
                 <span id="tasks-pct" class="text-xs sm:text-sm text-slate-400 normal-case font-semibold">(0/0 • 0%)</span>
                 <button id="home-overdue-badge" type="button" title="Voir les tâches en retard" class="hidden px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-[13px] font-extrabold normal-case cursor-pointer hover:bg-rose-500/30 transition">0 en retard</button>
@@ -1037,15 +1641,21 @@
                 <button type="button" data-filter="Hugo" class="px-2.5 py-1 rounded-lg bg-amber-950/80 text-amber-300 hover:bg-amber-900 cursor-pointer">Hugo</button>
               </div>
             </div>
-            <div id="moment-filter-pills" class="flex flex-wrap items-center gap-1.5 text-[13px] font-extrabold">
-              <span class="text-slate-500 mr-0.5">Moment :</span>
-              <button type="button" data-moment-filter="all" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 cursor-pointer">Tout</button>
-              <button type="button" data-moment-filter="matin" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">🌅 Matin</button>
-              <button type="button" data-moment-filter="jour" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">☀️ Jour</button>
-              <button type="button" data-moment-filter="soir" class="px-2.5 py-1 rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer">🌙 Soir</button>
-            </div>
           </div>
-          <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
+          <section id="mission-card" class="mission-line">
+            <button id="mission-check" type="button" class="mission-check" aria-label="Marquer la mission comme faite">✓</button>
+            <span class="mission-bolt" aria-hidden="true">⚡</span>
+            <span id="mission-title" class="mission-label">Dégager le canapé &amp; ranger le salon</span>
+            <button id="mission-play" type="button" class="mission-play" aria-label="Lancer ou pause le chrono de la mission">▶</button>
+            <div id="mission-clock" class="mission-timer">⏱️ 07:00</div>
+            <p id="mission-tip" class="hidden">Panier de tri ou sa place, sans chercher la perfection.</p>
+            <button id="mission-btn-start" type="button" class="hidden">Démarrer</button>
+            <button id="mission-btn-reset" type="button" class="hidden">↺</button>
+            <button id="mission-btn-done" type="button" class="hidden">Terminé ✓</button>
+            <button id="mission-next" type="button" class="hidden">Changer ↷</button>
+            <button id="tomorrow-open" type="button" class="hidden">🌙 Demain</button>
+          </section>
+          <div class="hidden w-full h-2 bg-white/5 rounded-full overflow-hidden shrink-0">
             <div id="tasks-bar" class="h-full bg-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div>
           </div>
           <div id="tasks-container" class="divide-y divide-white/[0.06] flex-1 min-h-[120px] overflow-y-auto custom-scroll pr-1"></div>
@@ -1055,8 +1665,17 @@
         </div>
       </section>
 
-      <div class="lg:col-span-4 flex flex-col gap-3.5">
-        <section id="reminders-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(251,191,36,.45)"></section>
+      <div class="flex flex-col gap-3.5">
+        <section class="panel-card home-agenda-card p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.06]">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 truncate">📅 Agenda du jour</h2>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-jump-tab="agenda" class="text-[13px] text-amber-400 hover:underline font-bold cursor-pointer whitespace-nowrap">Complet →</button>
+              <button id="btn-home-open-agenda-modal" type="button" aria-label="Ajouter un rendez-vous" title="Nouveau RDV" class="w-7 h-7 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 font-black text-sm flex items-center justify-center cursor-pointer transition">+</button>
+            </div>
+          </div>
+          <div id="agenda-container" class="space-y-1.5 max-h-[126px] overflow-y-auto custom-scroll pr-1"></div>
+        </section>
         <section id="tomorrow-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(129,140,248,.45)">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-indigo-200">🌙 Demain</h2>
@@ -1065,42 +1684,22 @@
           </div>
           <div id="tomorrow-body" class="space-y-1 max-h-[115px] overflow-y-auto custom-scroll pr-1 text-sm text-slate-100"></div>
         </section>
-        <section id="mission-card" class="panel-card p-4 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-400">
-            <span class="truncate">⚡ Mission anti-bazar</span>
-            <button id="tomorrow-open" type="button" class="hidden min-h-[36px] px-2.5 rounded-lg bg-white/10 text-indigo-200 text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">🌙 Demain</button>
-            <button id="mission-next" type="button" class="min-h-[36px] px-2.5 text-slate-400 hover:text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap">Changer ↷</button>
-          </div>
-          <div class="space-y-1">
-            <div id="mission-title" class="text-base sm:text-lg font-extrabold text-white leading-snug">Dégager le canapé &amp; ranger le salon</div>
-            <p id="mission-tip" class="text-xs text-slate-400 leading-snug">Panier de tri ou sa place, sans chercher la perfection.</p>
-          </div>
-          <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-            <div class="flex items-center gap-1.5 flex-1 min-w-[180px]">
-              <button id="mission-btn-start" type="button" class="flex-1 bg-amber-600/20 border border-amber-500/40 hover:bg-amber-600/30 text-amber-300 h-10 px-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap">Démarrer</button>
-              <button id="mission-btn-reset" type="button" title="Réinitialiser le chrono" class="bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 h-10 px-3 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shrink-0">↺</button>
-              <button id="mission-btn-done" type="button" class="flex-1 bg-white/5 hover:bg-white/10 text-white h-10 px-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap">Terminé ✓</button>
-            </div>
-            <div id="mission-clock" class="text-xl sm:text-2xl font-extrabold text-amber-400 tracking-tight tabular-nums shrink-0 pl-1">⏱️ 07:00</div>
-          </div>
-        </section>
-
-        <section class="panel-card p-4 flex flex-col gap-2.5">
+        <section class="panel-card home-meals-card p-4 flex flex-col gap-2.5">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 whitespace-nowrap">🍽️ Repas du jour</h2>
             <button type="button" data-jump-tab="meals" class="text-xs text-amber-400 hover:underline font-bold whitespace-nowrap cursor-pointer">Semaine →</button>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            <div class="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 min-w-0">
+            <div class="meal-slot meal-lunch">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-[13px] font-bold text-amber-400 uppercase tracking-wider">☀️ Midi</span>
+                <span class="meal-slot-label">☀️ Midi</span>
                 <button id="btn-home-lunch-to-grocery" type="button" title="Ajouter aux courses" class="text-[13px] px-1.5 py-0.5 rounded bg-teal-600/20 hover:bg-teal-600/40 text-teal-200 cursor-pointer">🛒+</button>
               </div>
               <input id="meal-lunch" type="text" value="Pâtes &amp; légumes rôtis" class="w-full bg-transparent text-xs sm:text-sm text-white font-semibold outline-none pt-0.5" />
             </div>
-            <div class="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 min-w-0">
+            <div class="meal-slot meal-dinner">
               <div class="flex items-center justify-between gap-1">
-                <span class="text-[13px] font-bold text-amber-400 uppercase tracking-wider">🌙 Soir</span>
+                <span class="meal-slot-label">🌙 Soir</span>
                 <button id="btn-home-dinner-to-grocery" type="button" title="Ajouter aux courses" class="text-[13px] px-1.5 py-0.5 rounded bg-teal-600/20 hover:bg-teal-600/40 text-teal-200 cursor-pointer">🛒+</button>
               </div>
               <input id="meal-dinner" type="text" value="Soupe maison &amp; tartines" class="w-full bg-transparent text-xs sm:text-sm text-white font-semibold outline-none pt-0.5" />
@@ -1112,7 +1711,7 @@
           </div>
         </section>
 
-        <section class="panel-card p-4 flex-1 flex flex-col justify-between gap-2.5 min-h-[150px]">
+        <section class="panel-card home-groceries-card p-4 flex-1 flex flex-col justify-between gap-2.5 min-h-[150px]">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 whitespace-nowrap">🛒 Courses</h2>
             <span id="groceries-count" class="text-xs text-slate-400">0 article</span>
@@ -1126,24 +1725,15 @@
         </section>
       </div>
 
-      <div class="lg:col-span-3 flex flex-col gap-3.5">
-        <section class="panel-card p-3.5 flex flex-col gap-2">
-          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.06]">
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 truncate">📅 Agenda du jour</h2>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" data-jump-tab="agenda" class="text-[13px] text-amber-400 hover:underline font-bold cursor-pointer whitespace-nowrap">Complet →</button>
-              <button id="btn-home-open-agenda-modal" type="button" aria-label="Ajouter un rendez-vous" title="Nouveau RDV" class="w-7 h-7 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-200 font-black text-sm flex items-center justify-center cursor-pointer transition">+</button>
-            </div>
-          </div>
-          <div id="agenda-container" class="space-y-1.5 max-h-[126px] overflow-y-auto custom-scroll pr-1"></div>
-        </section>
+      <div class="flex flex-col gap-3.5">
+        <section id="reminders-card" class="panel-card p-3.5 hidden flex-col gap-1.5 shrink-0" style="border-color:rgba(251,191,36,.45)"></section>
 
-        <section class="panel-card p-3.5 flex-1 flex flex-col gap-2 min-h-[105px]">
+        <section class="panel-card home-notes-card p-3.5 flex-1 flex flex-col gap-2 min-h-[105px]">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">📝 Notes famille</h2>
             <span class="text-[13px] text-slate-500">Partagées</span>
           </div>
-          <div id="notes-list" class="flex-1 space-y-1.5 overflow-y-auto custom-scroll pr-1 max-h-[180px]"></div>
+          <div id="notes-list" class="flex-1 space-y-1.5 overflow-y-auto custom-scroll pr-1"></div>
           <form id="note-form" class="flex items-center gap-1.5">
             <input id="note-text" type="text" maxlength="140" required placeholder="Ajouter une note…" class="flex-1 min-w-0 min-h-[40px] px-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs sm:text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500/40" />
             <select id="note-author" aria-label="Auteur de la note" class="min-h-[40px] px-2 rounded-xl bg-[#182428] border border-white/10 text-xs font-bold text-white"></select>
@@ -1151,7 +1741,7 @@
           </form>
         </section>
 
-        <section class="panel-card p-3.5 flex flex-col justify-between gap-2">
+        <section class="panel-card home-dog-card p-3.5 flex flex-col justify-between gap-2">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 whitespace-nowrap">🐾 Balade du chien</h2>
             <button id="btn-dog-undo" type="button" class="hidden text-[13px] font-bold text-rose-300 hover:underline cursor-pointer shrink-0">Annuler</button>
@@ -1523,15 +2113,20 @@
         </div>
         </div>
       </details>
-      <details open class="panel-card settings-disclosure" data-settings-group="famille">
+      <details open class="panel-card settings-disclosure" id="settings-profiles" data-settings-group="famille">
         <summary class="settings-summary font-display text-xl font-extrabold text-white cursor-pointer">👥 Profils famille</summary>
         <div class="settings-body space-y-3">
         <p class="text-xs text-slate-400">Papa, Maman et Hugo peuvent être renommés sans perdre les tâches ni l’historique. Ajoutez aussi d'autres membres (grand-parents, etc.) avec leur couleur.</p>
         <div id="profiles-fixed" class="flex flex-wrap gap-1.5"></div>
         <div id="profiles-custom" class="space-y-2"></div>
+        <div class="pt-2 border-t border-white/10">
+          <p class="text-xs font-bold text-slate-400 mb-2">Ordre des profils sur la page d’accueil</p>
+          <div id="profile-order-list" class="space-y-2"></div>
+        </div>
         <div class="flex flex-wrap items-end gap-2 pt-2 border-t border-white/10">
           <div class="flex-1 min-w-[140px]"><label for="profile-new-name" class="block text-xs font-bold text-slate-400 mb-1">Nom</label><input id="profile-new-name" type="text" maxlength="20" placeholder="Ex. Mamie" class="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white" /></div>
           <div><label for="profile-new-color" class="block text-xs font-bold text-slate-400 mb-1">Couleur</label><input id="profile-new-color" type="color" value="#0D9488" class="w-14 h-11 bg-white/5 border border-white/10 rounded-xl cursor-pointer" /></div>
+          <div><label for="profile-new-photo" class="block text-xs font-bold text-slate-400 mb-1">Photo</label><input id="profile-new-photo" type="file" accept="image/*" class="min-h-[44px] px-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white cursor-pointer" /></div>
           <button id="btn-add-profile" type="button" class="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">＋ Ajouter</button>
         </div>
         </div>
@@ -1577,7 +2172,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v6.25</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.4</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -1600,7 +2195,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v6.25</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.4</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
@@ -1612,24 +2207,73 @@
     </section>
 
     <footer id="bottom-nav" class="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs sm:text-sm text-slate-400">
-      <button type="button" data-tab="today" class="min-h-[44px] px-2 text-white font-bold cursor-pointer">Aujourd'hui</button>
+      <button type="button" data-tab="today" class="min-h-[44px] px-2 text-white font-bold cursor-pointer">🏠 Accueil</button>
       <span>•</span>
-      <button type="button" data-tab="tasks" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Toutes les tâches</button>
+      <button type="button" data-tab="tasks" class="min-h-[44px] px-2 hover:text-white cursor-pointer">✓ Tâches</button>
       <span>•</span>
-      <button type="button" data-tab="meals" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Repas</button>
+      <button type="button" data-tab="meals" class="min-h-[44px] px-2 hover:text-white cursor-pointer">🍽 Repas</button>
       <span>•</span>
-      <button type="button" data-tab="agenda" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Agenda</button>
+      <button type="button" data-tab="agenda" class="min-h-[44px] px-2 hover:text-white cursor-pointer">📅 Agenda</button>
       <span>•</span>
-      <button type="button" data-tab="stock" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Stock</button>
+      <button type="button" data-tab="stock" class="min-h-[44px] px-2 hover:text-white cursor-pointer">📦 Stock</button>
       <span>•</span>
       <button type="button" data-tab="budget" class="min-h-[44px] px-2 hover:text-white cursor-pointer">💶 Budget</button>
       <span>•</span>
-      <button type="button" data-tab="timers" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Chronos</button>
+      <button type="button" data-tab="timers" class="min-h-[44px] px-2 hover:text-white cursor-pointer">⏱ Chronos</button>
       <span>•</span>
-      <button type="button" data-tab="family" class="min-h-[44px] px-2 hover:text-white cursor-pointer">🏠 Maison &amp; famille</button>
+      <button type="button" data-tab="family" class="min-h-[44px] px-2 hover:text-white cursor-pointer">👥 Maison &amp; famille</button>
       <span>•</span>
-      <button type="button" data-tab="settings" class="min-h-[44px] px-2 hover:text-white cursor-pointer">Réglages</button>
+      <button type="button" data-tab="settings" class="min-h-[44px] px-2 hover:text-white cursor-pointer">⚙ Réglages</button>
     </footer>
+  </div>
+
+  <div id="profile-universe-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="profile-universe-title">
+    <div class="panel-card w-full max-w-md p-5 space-y-4 pop-in">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div class="flex items-center gap-3">
+          <div id="profile-universe-icon" class="text-4xl" aria-hidden="true">👤</div>
+          <div>
+            <h2 id="profile-universe-title" class="font-display text-xl font-extrabold text-white">Espace famille</h2>
+            <p id="profile-universe-subtitle" class="text-xs text-slate-400"></p>
+          </div>
+        </div>
+        <button id="profile-universe-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="profile-universe-stats" class="grid grid-cols-2 gap-2"></div>
+      <p id="profile-universe-description" class="text-sm text-slate-300"></p>
+      <div class="flex gap-2 pt-2 border-t border-white/10">
+        <button id="profile-universe-tasks" type="button" class="flex-1 min-h-[46px] rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">✓ Voir les tâches</button>
+        <button id="profile-universe-cancel" type="button" class="flex-1 min-h-[46px] rounded-xl bg-white/10 text-white font-extrabold text-xs cursor-pointer">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mission-completion-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="mission-completion-title">
+    <div class="panel-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="mission-completion-title" class="font-display text-lg font-extrabold text-white">Valider la mission</h3>
+        <button id="mission-completion-close" type="button" aria-label="Fermer" class="min-h-[48px] min-w-[48px] rounded-xl bg-white/10 text-white font-black cursor-pointer">✕</button>
+      </div>
+      <p id="mission-completion-mission" class="rounded-xl bg-white/5 border border-white/10 p-3 text-sm font-bold text-slate-100"></p>
+      <div class="space-y-2">
+        <p class="text-sm font-extrabold text-slate-200">Qui a fait la mission ?</p>
+        <p class="text-xs text-slate-400">Sélectionne une ou plusieurs personnes.</p>
+        <div id="mission-completion-participants" class="grid grid-cols-2 gap-2"></div>
+      </div>
+      <div id="mission-completion-stars-row" class="hidden rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-2">
+        <label for="mission-completion-stars" class="block text-sm font-extrabold text-amber-100">Étoiles pour Hugo</label>
+        <select id="mission-completion-stars" class="family-input min-h-[48px]">
+          <option value="1">+1 ⭐</option>
+          <option value="2">+2 ⭐</option>
+          <option value="3">+3 ⭐</option>
+        </select>
+      </div>
+      <p id="mission-completion-hint" class="text-xs text-slate-400">Les étoiles Hugo sont attribuées uniquement si Hugo est sélectionné : choisis 1, 2 ou 3.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="mission-completion-cancel" type="button" class="family-small-button min-h-[48px]">Annuler</button>
+        <button id="mission-completion-confirm" type="button" class="min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm cursor-pointer">Valider ✓</button>
+      </div>
+    </div>
   </div>
 
   <div id="family-entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="family-entry-title">

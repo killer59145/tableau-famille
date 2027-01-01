@@ -4,6 +4,9 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const js = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
 assert(html.includes('<option value="0">Sans étoiles</option>'), 'Le planificateur doit proposer Sans étoiles');
 assert(js.includes('function hasFamilyHugoStars'), 'La règle étoiles Famille doit être presente');
+assert(html.includes('id="mission-completion-modal"'), 'La validation de mission doit avoir sa modale');
+assert(html.includes('id="mission-completion-participants"'), 'La sélection multiple des participants doit exister');
+assert(!js.includes('Mission réussie • +${mStars}'), 'L’ancienne attribution automatique doit être retirée');
 
 {
   const { sandbox } = createSandbox();
@@ -163,4 +166,48 @@ assert(js.includes('function hasFamilyHugoStars'), 'La règle étoiles Famille d
   assertEqual(result.tasks, 0, 'La suppression doit retirer la tâche');
   assertEqual(result.stars, 0, 'Supprimer une tâche terminée doit retirer ses étoiles');
   assertEqual(result.total, 0, 'Le total des étoiles doit aussi être corrigé');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.missionCompletions = []; state.missionIndex = 0;
+    state.hugo.stars = 0; state.hugo.totalStars = 0; state.hugo.wallet = 0;
+    spawnStars = () => {}; showToast = () => {}; saveState = () => true; pushUndoSnapshot = () => {};
+    renderDashboard = () => {}; renderKidSpace = () => {};
+    const empty = completeMission([], 3, 'test');
+    const withoutHugo = completeMission(['Papa', 'Maman'], 3, 'test');
+    const afterWithoutHugo = state.hugo.stars;
+    const withHugo = completeMission(['Papa', 'Hugo'], 3, 'test');
+    return {
+      empty, withoutHugo, withHugo, afterWithoutHugo,
+      stars: state.hugo.stars,
+      total: state.hugo.totalStars,
+      count: state.missionCompletions.length,
+      participants: withHugo.participants,
+    };
+  })()`);
+  assertEqual(result.empty, null, 'Une mission sans participant ne doit pas être validée');
+  assertEqual(result.withoutHugo.hugoStars, 0, 'Hugo absent ne doit recevoir aucune étoile');
+  assertEqual(result.afterWithoutHugo, 0, 'Une mission sans Hugo ne doit pas créditer son compteur');
+  assertEqual(result.withHugo.hugoStars, 3, 'Hugo présent doit pouvoir recevoir trois étoiles');
+  assertEqual(result.stars, 3, 'Les étoiles choisies doivent être créditées');
+  assertEqual(result.total, 3, 'Le total des étoiles doit suivre le choix');
+  assertEqual(result.count, 2, 'Seules les validations valides doivent être enregistrées');
+  assertEqual(result.participants.length, 2, 'La mission doit conserver plusieurs participants');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    const copy = normalizeImportedState({ missionCompletions: [
+      { participants: ['Papa'], hugoStars: 3 },
+      { participants: ['Hugo'], hugoStars: 9 },
+      null,
+    ] });
+    return copy.missionCompletions.map((entry) => ({ participants: entry.participants, stars: entry.hugoStars }));
+  })()`);
+  assertEqual(result.length, 2, 'Les entrées invalides doivent être ignorées');
+  assertEqual(result[0].stars, 0, 'Une sauvegarde sans Hugo ne doit pas lui attribuer d’étoiles');
+  assertEqual(result[1].stars, 3, 'Les étoiles Hugo doivent être bornées entre zéro et trois');
 }
