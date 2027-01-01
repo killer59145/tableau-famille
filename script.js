@@ -10387,21 +10387,72 @@
       const setHTML = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
       const dated = petObjectEntries(data.deadlines).filter(({ value }) => value.date || (value.mileage !== '' && value.mileage !== null && value.mileage !== undefined)).sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')));
       const next = dated[0]?.value;
-      const vehicleExpensesTotal = data.fills.reduce((sum, item) => sum + Math.max(0, mobiliteNumber(item?.cost)), 0)
-        + data.maintenance.reduce((sum, item) => sum + Math.max(0, mobiliteNumber(item?.cost)), 0)
-        + data.fines.reduce((sum, item) => sum + Math.max(0, mobiliteNumber(item?.amount)), 0);
-      const nextValue = next ? `${next.type || 'Échéance'} • ${next.date ? petFormatDate(next.date) : `${mobiliteNumber(next.mileage)} km`}` : 'À planifier';
+      const nextVehicle = next ? mobiliteVehicle(next.vehicleId) : null;
+      const nextLabel = next ? `${next.type || 'Échéance'} · ${next.date ? mobiliteDateLabel(next.date) : `${mobiliteNumber(next.mileage)} km`}${nextVehicle ? ` (${nextVehicle.name || 'Véhicule'})` : ''}` : 'À planifier';
+      const currentYear = new Date().getFullYear();
+      const vehicleExpensesTotal = data.maintenance.filter(({ value }) => String(value.date || '').startsWith(String(currentYear))).reduce((sum, { value }) => sum + Math.max(0, mobiliteNumber(value.cost)), 0);
       setHTML('mobilite-stats', [
-        ['🚗 VÉHICULES', String(data.vehicles.length)],
-        ['📅 PROCHAINE ÉCHÉANCE', nextValue],
-        ['💶 DÉPENSES VÉHICULES', `${petMoney(vehicleExpensesTotal)} €`],
+        ['🚗 VÉHICULES', `${data.vehicles.length} Véhicule(s) enregistré(s)`],
+        ['📅 PROCHAINE ÉCHÉANCE', nextLabel],
+        ['💶 DÉPENSES VÉHICULES', `Budget ${currentYear} : ${fmtEUR(vehicleExpensesTotal)} · Synchro Budget ✓`],
       ].map(([label, value]) => `<div class="mobilite-stat"><div class="mobilite-stat-label">${escapeHtml(label)}</div><div class="mobilite-stat-value">${escapeHtml(value)}</div></div>`).join(''));
       setHTML('mobilite-vehicle-count', `(${data.vehicles.length})`);
-      setHTML('mobilite-vehicles', data.vehicles.length ? data.vehicles.map((vehicle, index) => mobiliteVehicleCard(vehicle, index, false)).join('') : mobiliteEmpty('Ajoutez votre premier véhicule.'));
-      setHTML('mobilite-deadlines', mobiliteDeadlineRows(2));
-      setHTML('mobilite-insurance', mobiliteInsuranceRows(1));
-      setHTML('mobilite-fines', mobiliteFineRows(1));
-      setHTML('mobilite-maintenance-summary', mobiliteMaintenanceRows(1));
+      setHTML('mobilite-vehicles', data.vehicles.length ? data.vehicles.map((vehicle, index) => mobiliteDashboardVehicleRow(vehicle, index)).join('') : mobiliteEmpty('Ajoutez votre premier véhicule.'));
+      setHTML('mobilite-deadlines', mobiliteDashboardDeadlineRows(2));
+      setHTML('mobilite-insurance', mobiliteDashboardInsuranceRows(2));
+      setHTML('mobilite-fines', mobiliteDashboardFineRows(1));
+      setHTML('mobilite-maintenance-summary', mobiliteDashboardMaintenanceRows(4));
+    }
+    function mobiliteDashboardVehicleRow(vehicle, index) {
+      const photoSrc = normalizeFamilyPhoto(vehicle.photo);
+      const photo = photoSrc ? `<img class="mobilite-dashboard-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="mobilite-dashboard-vehicle-photo-placeholder">🚗</span>';
+      const mileage = mobiliteNumber(vehicle.mileage);
+      const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
+      return `<div class="mobilite-dashboard-vehicle-row">
+        <div class="mobilite-dashboard-vehicle-photo">${photo}</div>
+        <div class="mobilite-dashboard-vehicle-main"><strong>${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml([vehicle.owner, vehicle.color, vehicle.fuel, mileageLabel].filter(Boolean).join(' · '))}</small></div>
+        <div class="mobilite-dashboard-vehicle-actions"><button type="button" class="pet-mini-btn" data-mobilite-suivi-filter="${escapeHtml(String(vehicle.id || ''))}" aria-label="Suivi">🔧</button><button type="button" class="pet-mini-btn" data-mobilite-action="vehicle" data-mobilite-index="${index}" aria-label="Modifier">✎</button></div>
+      </div>`;
+    }
+    function mobiliteDashboardDeadlineRows(limit) {
+      const entries = petObjectEntries(mobiliteData().deadlines).sort((a, b) => String(a.value.date || '9999-12-31').localeCompare(String(b.value.date || '9999-12-31')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune échéance enregistrée.');
+      return visible.map(({ value: deadline }) => {
+        const vehicle = mobiliteVehicle(deadline.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(deadline.type || 'Échéance')}</strong><small>${escapeHtml([vehicleLabel, deadline.date ? mobiliteDateLabel(deadline.date) : '', deadline.mileage !== '' && deadline.mileage !== null && deadline.mileage !== undefined ? `${mobiliteNumber(deadline.mileage)} km` : ''].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges">${mobiliteDeadlineBadge(deadline)}</div></div>`;
+      }).join('');
+    }
+    function mobiliteDashboardInsuranceRows(limit) {
+      const entries = petObjectEntries(mobiliteData().insurance);
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune assurance enregistrée.');
+      return visible.map(({ value: insurance }) => {
+        const vehicle = mobiliteVehicle(insurance.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(insurance.provider || 'Assurance')}</strong><small>${escapeHtml([vehicleLabel, insurance.expiry ? `Échéance : ${mobiliteDateLabel(insurance.expiry)}` : ''].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges"><span class="pet-badge ${insurance.active === false ? 'pet-badge-grey' : 'pet-badge-green'}">${insurance.active === false ? 'Inactif' : 'À jour ✓'}</span></div></div>`;
+      }).join('');
+    }
+    function mobiliteDashboardFineRows(limit) {
+      const entries = petObjectEntries(mobiliteData().fines);
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucune amende en cours.');
+      return visible.map(({ value: fine }) => {
+        const vehicle = mobiliteVehicle(fine.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(fine.reason || 'Amende')}</strong><small>${escapeHtml([vehicleLabel, fine.date ? mobiliteDateLabel(fine.date) : '', `${petMoney(fine.amount)} €`].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges"><span class="pet-badge ${fine.status === 'Payée' ? 'pet-badge-green' : 'pet-badge-amber'}">${escapeHtml(fine.status || 'À payer')}</span></div></div>`;
+      }).join('');
+    }
+    function mobiliteDashboardMaintenanceRows(limit) {
+      const entries = petObjectEntries(mobiliteData().maintenance).sort((a, b) => String(b.value.date || '').localeCompare(String(a.value.date || '')));
+      const visible = limit ? entries.slice(0, limit) : entries;
+      if (!visible.length) return mobiliteEmpty('Aucun entretien enregistré.');
+      return visible.map(({ value }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        return `<div class="mobilite-dashboard-row"><div class="mobilite-dashboard-row-main"><strong>${escapeHtml(mobiliteDateLabel(value.date))} · ${escapeHtml(vehicleLabel)}</strong><small>${escapeHtml([value.type, value.garage].filter(Boolean).join(' · '))}</small></div><div class="mobilite-dashboard-row-badges"><span>${fmtEUR(mobiliteNumber(value.cost))}</span><span class="pet-badge pet-badge-green">Effectué ✓</span><button type="button" class="pet-link-btn" data-mobilite-budget>💰 Budget</button></div></div>`;
+      }).join('');
     }
     function mobiliteBudgetNote() {
       return `<div class="mobilite-sync-note"><button type="button" class="pet-link-btn mobilite-budget-link" data-mobilite-budget title="Carburant, entretien et amendes synchronisés avec Budget">💶 Ouvrir Budget →</button></div>`;
