@@ -4419,3 +4419,46 @@ html[data-theme="light"] .family-urgences-bar { background: #FEF2F2; border-colo
 }
 .family-project-hint { background: rgba(251,191,36,.08); border-color: rgba(251,191,36,.30); color: #FCD34D; margin-bottom: 6px; }
 html[data-theme="light"] .family-project-hint { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+
+/* ===== Refonte modales de fiches : compartiments, grille tablette ===== */
+.family-modal { max-height: 92dvh; overflow-y: auto; scrollbar-width: none; }
+.family-modal::-webkit-scrollbar { display: none; width: 0; }
+.family-modal-form { display: flex; flex-direction: column; gap: 12px; }
+.family-form-fields { display: flex; flex-direction: column; gap: 12px; }
+.family-modal-section {
+  border: 1px solid rgba(148,163,184,.18);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(148,163,184,.05);
+}
+.family-modal-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #FCD34D;
+  margin-bottom: 10px;
+}
+.family-modal-section-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.family-modal .family-field-label { display: block; font-size: 11px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+.family-modal .family-input { min-height: 48px; }
+.family-modal .family-textarea { min-height: 72px; }
+.family-sync-hint {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(20,184,166,.08);
+  border: 1px solid rgba(20,184,166,.25);
+  color: #5EEAD4;
+  line-height: 1.5;
+}
+html[data-theme="light"] .family-sync-hint { background: #F0FDFA; border-color: #99F6E4; color: #0F766E; }
+html[data-theme="light"] .family-modal-section { background: #F8FAFC; border-color: rgba(15,23,42,.10); }
+html[data-theme="light"] .family-modal-section-title { color: #92400E; }
+html[data-theme="light"] .family-modal .family-field-label { color: #475569; }
+@media (min-width: 640px) {
+  .family-modal-section-grid { grid-template-columns: 1fr 1fr; }
+  .family-modal-section-grid .family-field-wide { grid-column: 1 / -1; }
+}
+.family-modal-footer { padding-top: 4px; border-top: 1px solid rgba(148,163,184,.15); padding-top: 12px; }
+
+.mr-auto { margin-right: auto; }

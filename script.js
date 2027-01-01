@@ -696,19 +696,20 @@
         <div class="family-entry-actions">${toggle}<button type="button" class="family-small-button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Modifier</button><button type="button" class="family-danger-button" data-family-delete="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Supprimer</button></div>
       </article>`;
     }
-    function familyFieldHtml(field, entry) {
+    function familyFieldHtml(field, entry, wide = false) {
       const value = entry[field.key] ?? '';
       const id = `family-field-${field.key}`;
       const required = field.required ? 'required' : '';
       const label = `<label class="family-field-label" for="${id}">${escapeHtml(field.label)}${field.required ? ' *' : ''}</label>`;
-      if (field.type === 'checkbox') return `<label class="family-check" for="${id}"><input id="${id}" data-family-field="${field.key}" type="checkbox" ${value ? 'checked' : ''} /><span>${escapeHtml(field.label)}</span></label>`;
-      if (field.type === 'textarea') return `<div class="family-field">${label}<textarea id="${id}" data-family-field="${field.key}" class="family-input family-textarea" maxlength="${field.max || 3000}" ${required}>${escapeHtml(value)}</textarea></div>`;
-      if (field.type === 'select') return `<div class="family-field"${field.conditional ? ` data-conditional-field="${escapeHtml(field.conditional)}"` : ''}>${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
-      if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="${field.key === 'document' ? 'image/*,.pdf' : 'image/*'}" class="family-input" /></div>`;
+      const wideClass = wide ? ' family-field-wide' : '';
+      if (field.type === 'checkbox') return `<label class="family-check${wideClass}" for="${id}"><input id="${id}" data-family-field="${field.key}" type="checkbox" ${value ? 'checked' : ''} /><span>${escapeHtml(field.label)}</span></label>`;
+      if (field.type === 'textarea') return `<div class="family-field${wideClass}">${label}<textarea id="${id}" data-family-field="${field.key}" class="family-input family-textarea" maxlength="${field.max || 3000}" ${required}>${escapeHtml(value)}</textarea></div>`;
+      if (field.type === 'select') return `<div class="family-field${wideClass}"${field.conditional ? ` data-conditional-field="${escapeHtml(field.conditional)}"` : ''}>${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
+      if (field.type === 'file') return `<div class="family-field${wideClass}">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="${field.key === 'document' ? 'image/*,.pdf' : 'image/*'}" class="family-input" /></div>`;
       const min = field.min !== undefined ? `min="${escapeHtml(field.min)}"` : '';
       const step = field.step !== undefined ? `step="${escapeHtml(field.step)}"` : '';
       const placeholder = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
-      return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="${field.type}" value="${escapeHtml(value)}" maxlength="${field.max || 200}" ${min} ${step} ${placeholder} class="family-input" ${required} /></div>`;
+      return `<div class="family-field${wideClass}">${label}<input id="${id}" data-family-field="${field.key}" type="${field.type}" value="${escapeHtml(value)}" maxlength="${field.max || 200}" ${min} ${step} ${placeholder} class="family-input" ${required} /></div>`;
     }
     function familyNextBirthday(value, fromIso = todayISO()) {
       const iso = String(value || '');
@@ -952,6 +953,31 @@
       box.innerHTML = `${familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : ''}${familyEditorDocument ? `<span class="family-doc-badge">📎 ${familyEditorDocument.startsWith('data:application/pdf') ? 'PDF joint' : 'Scan joint'}</span>` : ''}`;
       box.classList.toggle('hidden', !familyEditorPhoto && !familyEditorDocument);
     }
+    const FAMILY_FIELD_SECTIONS = [
+      { key: 'infos', icon: '', label: 'Informations', wide: ['name', 'person'] },
+      { key: 'planning', icon: '📅', label: 'Planification & rappels', wide: [] },
+      { key: 'details', icon: '🔎', label: 'Détails', wide: ['gift'] },
+      { key: 'flags', icon: '✅', label: 'Statuts', wide: [] },
+      { key: 'notes', icon: '📝', label: 'Notes & précisions', wide: ['notes'] },
+      { key: 'pieces', icon: '📎', label: 'Photos & pièces jointes', wide: ['photo', 'document'] },
+    ];
+    const FAMILY_FIELD_SECTION_OF = {
+      name: 'infos', person: 'infos', category: 'infos', status: 'infos',
+      lastService: 'planning', nextService: 'planning', dueDate: 'planning', date: 'planning', time: 'planning',
+      warranty: 'details', cost: 'details', estimate: 'details', amount: 'details', phone: 'details', contact: 'details', gift: 'details',
+      paid: 'flags', bought: 'flags',
+      notes: 'notes',
+      photo: 'pieces', document: 'pieces',
+    };
+    function familyFieldsSectionsHtml(config, entry) {
+      return FAMILY_FIELD_SECTIONS.map((section) => {
+        const fields = config.fields.filter((field) => (FAMILY_FIELD_SECTION_OF[field.key] || 'details') === section.key);
+        if (!fields.length) return '';
+        const wideSet = new Set(section.wide);
+        const fieldsHtml = fields.map((field) => familyFieldHtml(field, entry || {}, wideSet.has(field.key))).join('');
+        return `<section class="family-modal-section"><h4 class="family-modal-section-title">${section.icon ? `${section.icon} ` : ''}${escapeHtml(section.label)}</h4><div class="family-modal-section-grid">${fieldsHtml}</div></section>`;
+      }).join('');
+    }
     function syncFamilyEntryConditional() {
       const form = document.getElementById('family-entry-fields');
       if (!form) return;
@@ -980,7 +1006,7 @@
       document.getElementById('family-entry-id').value = entry?.id || '';
       document.getElementById('family-entry-title').textContent = `${entry ? 'Modifier' : 'Ajouter'} : ${config.title}`;
       document.getElementById('family-entry-submit').textContent = entry ? 'Enregistrer les modifications ✓' : 'Ajouter au carnet ✓';
-      document.getElementById('family-entry-fields').innerHTML = config.fields.map((field) => familyFieldHtml(field, entry || {})).join('');
+      document.getElementById('family-entry-fields').innerHTML = familyFieldsSectionsHtml(config, entry);
       syncFamilyEntryConditional();
       familyEntrySyncHint(moduleKey);
       familyEditorPhoto = entry?.photo || '';
