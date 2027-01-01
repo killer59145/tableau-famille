@@ -3733,6 +3733,7 @@
     function renderNavigation() {
       try { renderTimerPill(); } catch {}
       document.body.classList.toggle('home-active', state.activeTab === 'home');
+      document.body.classList.toggle('agenda-active', state.activeTab === 'agenda');
       enforceAppMode();
       const budgetNavBtn = document.querySelector('#bottom-nav [data-tab="budget"]');
       if (budgetNavBtn) budgetNavBtn.classList.toggle('hidden', state.appMode === 'essentiel');
@@ -4233,14 +4234,6 @@
     document.getElementById('stock-import').addEventListener('change', closeStockModal);
     document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; closeStockModal(); if (stockEditId) { stockEditId = ''; renderStock(); } });
     setStockView('bord');
-    // Agenda : saisie, calendrier et liste tiennent sur un écran en paysage
-    function sizeAgenda() {
-      const page = document.getElementById('tab-agenda'); const nav = document.getElementById('bottom-nav');
-      if (!page?.offsetParent || !nav) return;
-      const h = pageRoom(page, nav);
-      const fits = window.innerWidth > window.innerHeight && window.innerWidth >= 900 && h > 300;
-      page.classList.toggle('ag-fit', fits); page.style.height = fits ? `${h}px` : '';
-    }
     // Tâches : une page sans défilement en paysage, tableau de bord à chaque retour
     function sizeTasks() {
       const page = document.getElementById('tab-tasks'); const nav = document.getElementById('bottom-nav');
@@ -4260,8 +4253,6 @@
       const c = e.target.closest('[data-tk-check]'); if (!c) return;
       const t = state.tasks.find((x) => String(x.id) === c.dataset.tkCheck); if (t) toggleTaskCheck(t, e);
     });
-    window.addEventListener('resize', sizeAgenda);
-    document.addEventListener('click', (e) => { if (e.target.closest('#bottom-nav, [data-jump-tab]')) setTimeout(sizeAgenda, 0); });
     window.addEventListener('resize', sizeMealsDash);
     // Recalcule quand la page devient visible
     document.getElementById('bottom-nav').addEventListener('click', () => setTimeout(sizeMealsDash, 0));
