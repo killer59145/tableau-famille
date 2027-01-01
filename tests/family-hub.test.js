@@ -335,3 +335,80 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.zeroBadges, 'Les badges de statut doivent afficher 0 à prévoir / 0 à payer à vide');
   assert(result.zeroFooter, 'Les bandeaux doivent afficher 0 révision programmée et 0 document');
 }
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({
+      contacts: [
+        { id: 'c1', name: 'Dr Martin', category: 'Médecins', phone: '0102030405' },
+        { id: 'c2', name: 'Mamie', category: 'Famille & Proches', phone: '0601020304' },
+      ],
+      birthdays: [
+        { id: 'a1', person: 'Wendy', date: '1990-01-18', gift: 'Livre', bought: false },
+        { id: 'a2', person: 'Flavy', date: '1999-07-28', gift: '', bought: true },
+      ],
+      health: [{ id: 'h1', person: 'Papa', name: 'RDV', date: '2026-02-01' }],
+    });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'famille';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    familyFoyerFilters.birthdays = 'bought';
+    renderFamilyHub();
+    const boughtOnly = root.innerHTML;
+    familyFoyerFilters.birthdays = 'all';
+    familyFoyerFilters.contacts = 'Médecins';
+    renderFamilyHub();
+    const doctorsOnly = root.innerHTML;
+    return {
+      contactsTitle: all.includes('Carnet d&#x27;adresses') || all.includes("Carnet d'adresses"),
+      birthdaysTitle: all.includes('Anniversaires &amp; Cadeaux'),
+      noHealth: !all.includes('Santé de la famille'),
+      contactsBadge: all.includes('2 enregistrés'),
+      birthdaysBadge: all.includes('2 à venir'),
+      contactFilters: ['Tous', 'Famille &amp; Proches', 'Médecins', 'Artisans', 'Urgences'].every((label) => all.includes(label)),
+      birthdayFilters: ['À venir', 'Idées cadeaux', 'Achetés'].every((label) => all.includes(label)),
+      urgencesBar: all.includes('Urgences : 112 (SAMU/Secours) · Centre Anti-poison · Médecin de garde'),
+      budgetBar: all.includes('synchronisés avec l’onglet Budget ✓'),
+      birthdayCard: all.includes('family-birthday-card') && all.includes('data-family-open-edit="birthdays"'),
+      birthdayMeta: all.includes('(37 ans)') && all.includes('Prochain : 18/01/2027'),
+      birthdayStatus: all.includes('Cadeau à prévoir') && all.includes('Cadeau acheté'),
+      buyButton: all.includes('Marquer acheté'),
+      noPermanentEditDelete: !all.includes('family-birthday-card') || !/family-birthday-card[\\s\\S]*?data-family-delete="birthdays"/.test(all.split('family-birthday-card')[1] || ''),
+      addButtons: (all.match(/data-family-add=/g) || []).length === 2,
+      boughtFilterWorks: boughtOnly.includes('Flavy') && !boughtOnly.includes('Wendy'),
+      contactFilterWorks: doctorsOnly.includes('Dr Martin') && !doctorsOnly.includes('>Mamie<'),
+    };
+  })()`);
+  assert(result.contactsTitle && result.birthdaysTitle, 'Les cartes Carnet d’adresses et Anniversaires & Cadeaux doivent être présentes');
+  assert(result.noHealth, 'Le bloc Santé de la famille doit être supprimé de l’onglet Foyer');
+  assert(result.contactsBadge && result.birthdaysBadge, 'Les badges de statut dynamique doivent être affichés');
+  assert(result.contactFilters && result.birthdayFilters, 'Les filtres des deux cartes doivent être présents');
+  assert(result.urgencesBar, 'Le bandeau Urgences 112 / anti-poison / médecin de garde doit être affiché');
+  assert(result.budgetBar, 'Le bandeau de synchronisation Budget cadeaux doit être affiché');
+  assert(result.birthdayCard && result.birthdayMeta && result.birthdayStatus && result.buyButton, 'Les fiches anniversaire doivent être allègées (nom, âge, prochain, état, Marquer acheté)');
+  assert(result.noPermanentEditDelete, 'Les fiches anniversaire ne doivent pas afficher Modifier/Supprimer en permanence');
+  assert(result.addButtons, 'Chaque carte Foyer doit avoir son bouton + Ajouter');
+  assert(result.boughtFilterWorks && result.contactFilterWorks, 'Les filtres par catégorie/statut doivent filtrer les entrées');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({ contacts: [], birthdays: [] });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'famille';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    return {
+      emptyContacts: all.includes('Aucun contact enregistré'),
+      emptyBirthdays: all.includes('Aucun anniversaire enregistré'),
+      zeroBadge: all.includes('0 enregistré') && all.includes('0 à venir'),
+    };
+  })()`);
+  assert(result.emptyContacts && result.emptyBirthdays, 'Les états vides Clairs doivent être affichés');
+  assert(result.zeroBadge, 'Les badges doivent afficher 0 enregistré / 0 à venir à vide');
+}

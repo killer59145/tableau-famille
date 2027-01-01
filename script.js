@@ -488,10 +488,10 @@
         ],
       },
       contacts: {
-        icon: '📇', title: "Carnet d'adresses", description: 'Médecins, artisans, famille et numéros utiles.',
+        icon: '📇', title: "Carnet d'adresses", description: 'Numéros et adresses utiles du quotidien.',
         fields: [
           { key: 'name', label: 'Nom / cabinet', type: 'text', required: true, max: 100 },
-          { key: 'category', label: 'Catégorie', type: 'select', options: ['Médecin', 'Plombier', 'Famille', 'Autre'] },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Famille & Proches', 'Médecins', 'Artisans', 'Urgences'] },
           { key: 'phone', label: 'Téléphone', type: 'tel', max: 40, placeholder: 'Ex. 06 12 34 56 78' },
           { key: 'notes', label: 'Notes', type: 'textarea', max: 800 },
         ],
@@ -522,7 +522,7 @@
     const FAMILY_HUB_GROUPS = [
       { id: 'bord', label: '📊 Tableau de bord', keys: [] },
       { id: 'maison', label: '🏠 Maison', keys: ['maintenance', 'bills'] },
-      { id: 'famille', label: '👥 Foyer', keys: ['contacts', 'birthdays', 'health'] },
+      { id: 'famille', label: '👥 Foyer', keys: ['contacts', 'birthdays'] },
       { id: 'mobilite', label: '🚗 Mobilité', keys: [] },
     ];
 
@@ -871,13 +871,66 @@
     function familyMaisonView() {
       return `<div class="family-grid family-maison-grid">${familyMaisonCard('maintenance')}${familyMaisonCard('bills')}</div>`;
     }
+    const FAMILY_FOYER_FILTERS = {
+      contacts: [['all', 'Tous'], ['Famille & Proches', 'Famille & Proches'], ['Médecins', 'Médecins'], ['Artisans', 'Artisans'], ['Urgences', 'Urgences']],
+      birthdays: [['all', 'Tous'], ['upcoming', 'À venir'], ['gift', 'Idées cadeaux'], ['bought', 'Achetés']],
+    };
+    const familyFoyerFilters = { contacts: 'all', birthdays: 'all' };
+    function familyFoyerFiltersHtml(moduleKey) {
+      const activeFilter = familyFoyerFilters[moduleKey];
+      return FAMILY_FOYER_FILTERS[moduleKey].map(([value, label]) => `<button type="button" data-family-foyer-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${escapeHtml(label)}</button>`).join('');
+    }
+    function familyContactEntryHtml(entry) {
+      const phone = entry.phone ? `<a class="family-contact-phone" href="tel:${escapeHtml(String(entry.phone).replace(/[^0-9+]/g, ''))}">📞 ${escapeHtml(entry.phone)}</a>` : '';
+      const meta = [entry.category, entry.notes].filter(Boolean).map(escapeHtml).join(' · ');
+      return `<article class="family-entry family-contact-entry"><div class="family-entry-head"><div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(entry.name || 'Contact')}</h3>${meta ? `<div class="family-entry-meta">${meta}</div>` : ''}${phone}</div></div><div class="family-entry-actions"><button type="button" class="family-small-button" data-family-edit="contacts" data-family-id="${escapeHtml(entry.id)}">Modifier</button><button type="button" class="family-danger-button" data-family-delete="contacts" data-family-id="${escapeHtml(entry.id)}">Supprimer</button></div></article>`;
+    }
+    function familyBirthdayEntryHtml(entry) {
+      const today = todayISO();
+      const next = familyNextBirthday(entry.date, today);
+      const birthYear = Number(String(entry.date || '').slice(0, 4)) || 0;
+      const nextYear = next ? Number(next.slice(0, 4)) : 0;
+      const age = birthYear && nextYear ? nextYear - birthYear : 0;
+      const meta = [entry.date ? `${familyFormatDate(entry.date)}${age ? ` (${age} ans)` : ''}` : '', next ? `Prochain : ${familyFormatDate(next)}` : ''].filter(Boolean).join(' · ');
+      const status = entry.bought ? '<span class="family-birthday-status family-birthday-bought">✅ Cadeau acheté</span>' : '<span class="family-birthday-status">🎁 Cadeau à prévoir</span>';
+      const action = entry.bought ? '' : `<button type="button" class="family-small-button family-birthday-buy" data-family-toggle="bought" data-family-module="birthdays" data-family-id="${escapeHtml(entry.id)}">Marquer acheté</button>`;
+      return `<article class="family-birthday-card" data-family-open-edit="birthdays" data-family-id="${escapeHtml(entry.id)}" role="button" tabindex="0" aria-label="Modifier l'anniversaire de ${escapeHtml(entry.person || '')}"><div class="family-birthday-head"><span class="family-birthday-dot" aria-hidden="true"></span><h3 class="family-birthday-name">${escapeHtml(entry.person || 'Anniversaire')}</h3><span class="family-birthday-open" aria-hidden="true">✏️ ›</span></div>${meta ? `<p class="family-birthday-meta">${escapeHtml(meta)}</p>` : ''}${status}${action}</article>`;
+    }
+    function familyFoyerView() {
+      const contacts = familyHubList('contacts');
+      const contactFilter = familyFoyerFilters.contacts;
+      const filteredContacts = contactFilter === 'all' ? contacts : contacts.filter((entry) => entry.category === contactFilter);
+      const contactsList = filteredContacts.length ? filteredContacts.map(familyContactEntryHtml).join('') : `<div class="family-maison-empty"><span class="family-maison-empty-icon" aria-hidden="true">📇</span><p class="family-maison-empty-title">Aucun contact enregistré</p><p class="family-maison-empty-text">Enregistrez les numéros et adresses utiles du quotidien : famille, voisins, médecins, artisans et professionnels de la maison.</p></div>`;
+      const contactsCard = `<section class="panel-card family-card family-maison-card family-foyer-card">
+        <div class="family-card-head"><h2 class="family-card-title">📇 Carnet d'adresses</h2><div class="family-card-head-badges"><span class="family-card-badge">${contacts.length} enregistré${contacts.length > 1 ? 's' : ''}</span></div><button type="button" class="family-small-button family-maison-add" data-family-add="contacts">+ Ajouter</button></div>
+        <div class="family-maison-filters family-foyer-filters" role="group" aria-label="Filtrer les contacts">${familyFoyerFiltersHtml('contacts')}</div>
+        <div class="family-list family-maison-list">${contactsList}</div>
+        <div class="family-card-sync-bar family-urgences-bar">📞 Urgences : 112 (SAMU/Secours) · Centre Anti-poison · Médecin de garde</div>
+      </section>`;
+      const birthdays = familyHubList('birthdays').map((entry) => ({ entry, next: familyNextBirthday(entry.date, todayISO()) }));
+      const birthdayFilter = familyFoyerFilters.birthdays;
+      let filteredBirthdays = birthdays;
+      if (birthdayFilter === 'upcoming') filteredBirthdays = birthdays.filter((item) => item.next);
+      else if (birthdayFilter === 'gift') filteredBirthdays = birthdays.filter((item) => item.entry.gift);
+      else if (birthdayFilter === 'bought') filteredBirthdays = birthdays.filter((item) => item.entry.bought);
+      filteredBirthdays = filteredBirthdays.slice().sort((a, b) => String(a.next || '9999').localeCompare(String(b.next || '9999')));
+      const upcomingCount = birthdays.filter((item) => item.next).length;
+      const birthdaysList = filteredBirthdays.length ? filteredBirthdays.map((item) => familyBirthdayEntryHtml(item.entry)).join('') : `<div class="family-maison-empty"><span class="family-maison-empty-icon" aria-hidden="true">🎂</span><p class="family-maison-empty-title">Aucun anniversaire enregistré</p><p class="family-maison-empty-text">Ajoutez les anniversaires de la famille pour suivre les idées et budgets cadeaux.</p></div>`;
+      const birthdaysCard = `<section class="panel-card family-card family-maison-card family-foyer-card">
+        <div class="family-card-head"><h2 class="family-card-title">🎂 Anniversaires &amp; Cadeaux</h2><div class="family-card-head-badges"><span class="family-card-badge">${upcomingCount} à venir</span></div><button type="button" class="family-small-button family-maison-add" data-family-add="birthdays">+ Ajouter</button></div>
+        <div class="family-maison-filters family-foyer-filters" role="group" aria-label="Filtrer les anniversaires">${familyFoyerFiltersHtml('birthdays')}</div>
+        <div class="family-list family-maison-list family-birthday-list">${birthdaysList}</div>
+        <div class="family-card-sync-bar">🎁 Les idées et budgets cadeaux sont synchronisés avec l’onglet Budget ✓</div>
+      </section>`;
+      return `<div class="family-grid family-maison-grid family-foyer-grid">${contactsCard}${birthdaysCard}</div>`;
+    }
     function renderFamilyHub() {
       const root = document.getElementById('tab-family');
       if (!root) return;
       const isDashboard = familyHubTab === 'bord';
       const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab && item.keys.length) || FAMILY_HUB_GROUPS[1];
       const nav = FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" aria-pressed="${familyHubTab === item.id}" class="${familyHubTab === item.id ? 'fin-active' : ''}">${item.label}</button>`).join('');
-      const notebooks = familyHubTab === 'maison' ? familyMaisonView() : `<div class="family-grid">${group.keys.map((key) => {
+      const notebooks = familyHubTab === 'maison' ? familyMaisonView() : familyHubTab === 'famille' ? familyFoyerView() : `<div class="family-grid">${group.keys.map((key) => {
         const config = FAMILY_HUB_MODULES[key];
         const entries = familyHubList(key);
         return `<section class="panel-card family-card p-4">
@@ -907,6 +960,7 @@
       familyEditorPhoto = entry?.photo || '';
       familyEditorDocument = entry?.document || '';
       updateFamilyPhotoPreview();
+      document.getElementById('family-entry-delete')?.classList.toggle('hidden', !entry);
       const modal = document.getElementById('family-entry-modal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -922,7 +976,11 @@
 
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button) {
+        const editableCard = event.target.closest('[data-family-open-edit]');
+        if (editableCard) openFamilyEditor(editableCard.dataset.familyOpenEdit, editableCard.dataset.familyId || '');
+        return;
+      }
       if (button.dataset.homeProfile) { openHomeProfileUniverse(button.dataset.homeProfile); return; }
       if (button.dataset.familyEmergency) { window.location.href = `tel:${String(button.dataset.familyEmergency).replace(/\D/g, '')}`; return; }
       if (button.dataset.familyHubTab) {
@@ -933,6 +991,7 @@
       if (button.dataset.familyOpenMobilite) { openMobilitePage(button.dataset.familyOpenMobilite); return; }
       if (button.dataset.familyMaintenanceFilter) { familySharedMaintenanceFilter = button.dataset.familyMaintenanceFilter; renderFamilyHub(); return; }
       if (button.dataset.familyMaisonFilter) { familyMaisonFilters[button.dataset.familyMaisonFilter] = button.dataset.filterValue || 'all'; renderFamilyHub(); return; }
+      if (button.dataset.familyFoyerFilter) { familyFoyerFilters[button.dataset.familyFoyerFilter] = button.dataset.filterValue || 'all'; renderFamilyHub(); return; }
       if (button.dataset.familyJump) {
         state.activeTab = button.dataset.familyJump;
         saveState(); renderNavigation();
@@ -957,6 +1016,15 @@
       }
     });
     document.getElementById('family-entry-cancel')?.addEventListener('click', closeFamilyEditor);
+    document.getElementById('family-entry-delete')?.addEventListener('click', () => {
+      const moduleKey = document.getElementById('family-entry-module').value;
+      const id = document.getElementById('family-entry-id').value;
+      const entry = id ? familyHubList(moduleKey).find((item) => item.id === id) : null;
+      if (!entry) return;
+      if (window.confirm(`Supprimer « ${familyEntryTitle(moduleKey, entry)} » ?`)) {
+        deleteFamilyEntry(moduleKey, id); saveState(); closeFamilyEditor(); renderFamilyHub(); showToast('✓ Élément supprimé');
+      }
+    });
     document.getElementById('family-entry-close')?.addEventListener('click', closeFamilyEditor);
     document.getElementById('family-entry-fields')?.addEventListener('change', (event) => {
       const input = event.target;
