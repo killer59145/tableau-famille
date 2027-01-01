@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v2.5)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.6)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -670,8 +670,8 @@
         <h3 class="font-display text-lg font-extrabold text-white">📅 Tous les RDV de <span class="pet-name">POM POM</span></h3>
         <button id="pet-rdvs-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
       </div>
-      <div id="pet-rdvs-list" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
-      <button type="button" class="pet-action-btn pet-btn-block" data-pet-action="rdv">＋ Nouveau RDV</button>
+      <div id="pet-rdvs-list" class="pet-walks-list custom-scroll pet-modal-list"></div>
+      <button type="button" class="pet-action-btn pet-btn-block pet-modal-primary" data-pet-action="rdv">＋ Nouveau RDV</button>
     </div>
   </div>
 
@@ -682,10 +682,13 @@
         <h3 id="pet-list-title" class="font-display text-lg font-extrabold text-white"></h3>
         <button id="pet-list-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
       </div>
-      <div id="pet-list-items" class="pet-walks-list custom-scroll" style="max-height:40vh"></div>
-      <div class="pet-form-grid">
-        <input id="pet-list-new" type="text" maxlength="60" placeholder="Nom..." class="pet-input" />
-        <button id="pet-list-add" type="button" class="pet-action-btn">＋ Ajouter</button>
+      <div id="pet-list-items" class="pet-walks-list custom-scroll pet-modal-list"></div>
+      <div class="family-modal-section pet-list-add-section">
+        <h4 class="family-modal-section-title">＋ Ajouter un élément</h4>
+        <div class="pet-form-grid">
+          <input id="pet-list-new" type="text" maxlength="60" placeholder="Nom..." class="pet-input" />
+          <button id="pet-list-add" type="button" class="pet-action-btn pet-modal-primary">＋ Ajouter</button>
+        </div>
       </div>
     </div>
   </div>
@@ -699,10 +702,10 @@
       </div>
       <div id="pet-chrono-display" class="pet-chrono-display">00:00</div>
       <div class="flex gap-2">
-        <button id="pet-chrono-start" type="button" class="flex-1 min-h-[44px] rounded-xl bg-teal-600 text-white font-extrabold text-sm cursor-pointer">Démarrer</button>
-        <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[44px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
+        <button id="pet-chrono-start" type="button" class="flex-1 min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm cursor-pointer">Démarrer</button>
+        <button id="pet-chrono-pause" type="button" class="flex-1 min-h-[48px] rounded-xl bg-white/10 text-white font-extrabold text-sm cursor-pointer">Pause</button>
       </div>
-      <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block">🏁 Terminer et noter la sortie</button>
+      <button id="pet-chrono-stop" type="button" class="pet-action-btn pet-btn-block pet-modal-primary">🏁 Terminer et noter la sortie</button>
     </div>
   </div>
 
@@ -713,7 +716,7 @@
         <h3 class="font-display text-lg font-extrabold text-white">📊 Historique des pesées</h3>
         <button id="pet-weight-history-close" type="button" class="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold cursor-pointer" aria-label="Fermer">✕</button>
       </div>
-      <div id="pet-weights" class="pet-walks-list custom-scroll" style="max-height:50vh"></div>
+      <div id="pet-weights" class="pet-walks-list custom-scroll pet-modal-list"></div>
     </div>
   </div>
 
@@ -2178,7 +2181,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.5</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.6</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -2201,7 +2204,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.5</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.6</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>

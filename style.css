@@ -4550,3 +4550,15 @@ html[data-theme="light"] .family-modal-section { background: #F1F5F9; border-col
 #mobilite-action-modal .flex.gap-2.pt-2 > button,
 #pet-action-modal .flex.gap-2.pt-2 > button { flex: 1; min-height: 48px; }
 #mobilite-action-cancel, #pet-action-cancel { background: rgba(148,163,184,.16); color: #F1F5F9; }
+
+/* ===== Optimisation modales Pom-Pom : listes, boutons, champs ===== */
+.pet-modal-list { max-height: 50vh; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.pet-modal-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.pet-modal-primary { background: #F59E0B !important; color: #1C1917 !important; border: none !important; }
+.pet-modal-primary:hover { background: #FBBF24 !important; }
+.pet-list-add-section { margin-top: 4px; }
+#pet-list-new { background-color: #263445; border-color: rgba(148,163,184,.25); color: #F1F5F9; min-height: 48px; }
+#pet-list-new::placeholder { color: #64748B; }
+#pet-chrono-modal .panel-card { max-width: 26rem; }
+#pet-chrono-display { padding: 12px 0; }
+#pet-rdvs-modal .pet-action-btn, #pet-list-modal .pet-action-btn, #pet-weight-history-modal .pet-action-btn { min-height: 48px; }
