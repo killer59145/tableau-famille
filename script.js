@@ -4409,6 +4409,10 @@
     }
     function agendaRow(ev, iso) {
         const catInfo = getAgendaCategoryInfo(ev.category);
+        const metaParts = [];
+        if (ev.time) metaParts.push(ev.time);
+        metaParts.push(profileLabel(ev.who));
+        if (ev.recurrence && ev.recurrence !== 'once') metaParts.push(ev.recurrence === 'weekly' ? 'Toutes les semaines' : ev.recurrence === 'biweekly' ? 'Toutes les 2 semaines' : 'Tous les mois');
         const row = document.createElement('div');
         row.className = 'ag-event-card';
         row.dataset.editAgenda = ev.id;
@@ -4418,7 +4422,7 @@
         row.innerHTML = `
           <div class="ag-event-main">
             <div class="ag-event-title">${escapeHtml(ev.title)}</div>
-            <div class="ag-event-meta">${escapeHtml(ev.time || '--:--')} • ${escapeHtml(profileLabel(ev.who))}${ev.recurrence && ev.recurrence !== 'once' ? ' • ' + escapeHtml((ev.recurrence === 'weekly' ? 'Toutes les semaines' : ev.recurrence === 'biweekly' ? 'Toutes les 2 semaines' : 'Tous les mois')) : ''}</div>
+            <div class="ag-event-meta">${escapeHtml(metaParts.join(' • '))}</div>
           </div>
           <span class="ag-event-badge ${catInfo.cls}">${escapeHtml(catInfo.badge)}</span>
           <span class="ag-event-chevron" aria-hidden="true">›</span>
@@ -9267,9 +9271,9 @@
         }
       });
       (Array.isArray(d.vaccins) ? d.vaccins : []).forEach((v, i) => pushAgenda(`vaccin-${v.id || i}`, `💉 ${v.name} (${pet})`, v.date));
-      pushAgenda('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext);
-      pushAgenda('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext);
-      pushAgenda('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext);
+      pushAgenda('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext, '10:00');
+      pushAgenda('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext, '10:00');
+      pushAgenda('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext, '14:00');
       pushTask('prev-antipuce', `🐾 Anti-puces / Tiques (${pet})`, d.antipuceNext);
       pushTask('prev-vermi', `💊 Vermifuge (${pet})`, d.vermifugeNext);
       pushTask('prev-grooming', `✂ Toilettage (${pet})`, d.groomingNext);

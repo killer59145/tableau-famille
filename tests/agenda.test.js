@@ -94,4 +94,53 @@ assert(js.includes('animaux'), 'La catégorie Animaux doit être disponible pour
   assertEqual(result.editId, 'a1', 'L\'id du rendez-vous doit être renseignée pour l\'édition');
 }
 
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    function makeEl(tag) {
+      return {
+        tag, innerHTML: '', className: '', textContent: '', value: '', children: [], dataset: {}, style: { setProperty() {} },
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        setAttribute(k, v) { this.dataset['attr-' + k] = v; },
+        appendChild(c) { this.children.push(c); }, addEventListener() {}, focus() {}, remove() {}, append() {}, prepend() {},
+        querySelector: () => null, querySelectorAll: () => [],
+      };
+    }
+    const byId = {};
+    document = {
+      getElementById: (id) => byId[id] || (byId[id] = makeEl(id)),
+      createElement: (tag) => makeEl(tag),
+      documentElement: makeEl('html'), body: makeEl('body'),
+      querySelector: () => null, querySelectorAll: () => [],
+    };
+    state.agenda = [{ id: 'a1', title: 'Vétérinaire (Pom-Pom)', date: '2027-01-22', time: '', who: 'Pom-Pom', category: 'animaux', recurrence: 'once' }];
+    byId['agenda-filter-who'] = makeEl('select'); byId['agenda-filter-who'].value = 'all';
+    renderAgenda();
+    const list = byId['agenda-all-list'];
+    const card = list.children.find((c) => c.className === 'ag-event-card');
+    return {
+      noDashDash: !card.innerHTML.includes('--:--'),
+      hasTitle: card.innerHTML.includes('Vétérinaire (Pom-Pom)'),
+      hasMeta: card.innerHTML.includes('ag-event-meta'),
+      categoryAnimaux: card.innerHTML.includes('Animaux'),
+    };
+  })()`);
+  assert(result.noDashDash, "Un rendez-vous sans heure ne doit pas afficher « --:-- »");
+  assert(result.hasTitle && result.hasMeta && result.categoryAnimaux, 'La carte doit afficher le titre, la meta et le badge Animaux');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.dog = { ...(state.dog || {}), antipuceNext: '2027-02-01', vermifugeNext: '2027-02-01', groomingNext: '2027-02-05' };
+    state.agenda = [];
+    petRebuildSync();
+    const antipuce = state.agenda.find((e) => String(e.id).includes('antipuce'));
+    const grooming = state.agenda.find((e) => String(e.id).includes('grooming'));
+    return { antipuceTime: antipuce ? antipuce.time : null, groomingTime: grooming ? grooming.time : null };
+  })()`);
+  assertEqual(result.antipuceTime, '10:00', 'Le rappel anti-puces doit avoir une heure par défaut 10:00');
+  assertEqual(result.groomingTime, '14:00', 'Le rappel toilettage doit avoir une heure par défaut 14:00');
+}
+
 if (require.main === module) process.exit(0);
