@@ -164,22 +164,18 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
       birthdays: stats.birthdays.length,
       contacts: stats.contacts,
       total: stats.bills.reduce((sum, entry) => sum + Number(entry.amount), 0),
-      overdue: html.includes('family-overdue'),
-      escaped: html.includes('&lt;b&gt;Électricité&lt;/b&gt;') && !html.includes('<b>Électricité</b>'),
-      quickActions: ['bills', 'maintenance', 'contacts', 'birthdays', 'health'].every((key) => html.includes('data-family-add="' + key + '"')),
+      noKpis: !html.includes('family-kpis') && !html.includes('Actions rapides'),
+      noDuplicateCards: !html.includes('Factures & Budget') && !html.includes('Rendez-vous à venir'),
+      badges: html.includes('family-card-badge') && html.includes('à venir') && html.includes('à prévoir') && html.includes('enregistré'),
+      keptCards: html.includes('Prochains anniversaires') && html.includes('Mobilité') && html.includes('Contacts & Urgences') && html.includes('Entretien'),
+      birthdayAdd: html.includes('data-family-add="birthdays"'),
       profileShortcuts: shortcutsHtml.includes('data-home-profile="Hugo"') && shortcutsHtml.includes('data-home-profile="Pom-Pom"') && shortcutsHtml.includes('data-family-add-profile="1"'),
       profileMarkup: shortcutsHtml.includes('home-profile-button') && shortcutsHtml.includes('home-profile-photo') && shortcutsHtml.includes('home-add-member'),
       noFilterState: typeof familyDashboardProfileFilter === 'undefined',
-      budgetAction: html.includes('data-family-jump="budget"'),
       mobiliteAction: html.includes('data-family-open-mobilite="accueil"'),
-      plainRows: !html.includes('data-family-edit="bills"'),
-      budgetSync: !html.includes('Budget synchronisé'),
-      noIsolatedEdit: !html.includes('aria-label="Ouvrir l’entretien véhicules"'),
-      removedLabels: !html.includes('Liaison Budget active') && !html.includes('Sauvegardé sur cette tablette'),
-      singleBudgetLink: (html.match(/Ouvrir Budget/g) || []).length === 1,
       singleMobiliteLink: (html.match(/Ouvrir Mobilité/g) || []).length === 1,
       emergency: html.includes('112 / SAMU'),
-      maintenanceDetail: html.includes('entrées') && html.includes('à prévoir'),
+      maintenanceFilters: html.includes('data-family-maintenance-filter') && html.includes('Ouvrir le carnet commun'),
       nextYear: familyNextBirthday('2000-01-01', '2026-12-31'),
     };
   })()`);
@@ -187,25 +183,21 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assertEqual(result.bills, 2, 'Seules les factures non payées doivent compter');
   assertEqual(result.health, 1, 'Seuls les rendez-vous à venir doivent compter');
   assertEqual(result.maintenance, 1, 'Seuls les prochains entretiens doivent compter');
-  assertEqual(result.birthdays, 1, 'Seuls les anniversaires des 30 prochains jours doivent compter');
+  assertEqual(result.birthdays, 2, 'Tous les prochains anniversaires doivent compter, sans limite de 30 jours');
   assertEqual(result.contacts, 2, 'Le nombre de contacts doit alimenter le tableau de bord');
   assertEqual(result.total, 50, 'Le total des factures à payer doit être exact');
-  assert(result.overdue, 'Une échéance dépassée doit être visible');
-  assert(result.escaped, 'Les noms des carnets doivent être échappés dans le tableau de bord');
-  assert(result.quickActions, 'Chaque carnet doit avoir un ajout rapide');
+  assert(result.noKpis, 'Les compteurs KPI et la barre Actions rapides doivent être supprimés du tableau de bord');
+  assert(result.noDuplicateCards, 'Les cartes Factures & Budget et Rendez-vous a venir ne doivent pas etre dupliquees dans Maison & famille');
+  assert(result.badges, 'Les cartes conservees doivent afficher des badges de statut compacts');
+  assert(result.keptCards, 'Les cartes Entretien, Prochains anniversaires, Mobilite et Contacts & Urgences doivent rester');
+  assert(result.birthdayAdd, 'La carte anniversaires doit garder son bouton + Ajouter');
   assert(result.profileShortcuts, 'Les pastilles Hugo, Pom-Pom et le bouton + doivent reprendre les raccourcis du dashboard');
   assert(result.profileMarkup, 'Les pastilles doivent utiliser le markup et les classes du dashboard principal');
   assert(result.noFilterState, 'Le filtre du tableau de bord doit être retiré');
-  assert(result.budgetAction, 'Le bouton Budget doit ouvrir la section Budget');
   assert(result.mobiliteAction, 'Le bouton Mobilité doit ouvrir l’écran Mobilité');
-  assert(result.plainRows, 'Les lignes du tableau de bord doivent rester simples, sans bouton Ouvrir répété');
-  assert(result.budgetSync, 'La mention de synchronisation Budget ne doit plus être affichée comme texte dans le tableau de bord');
-  assert(result.noIsolatedEdit, 'Le carnet commun ne doit pas afficher de petite icône d’édition isolée');
-  assert(result.removedLabels, 'Les mentions Hors ligne et Liaison Budget active doivent être supprimées');
-  assert(result.singleBudgetLink, 'Le tableau de bord ne doit pas dupliquer le lien Budget');
   assert(result.singleMobiliteLink, 'Le tableau de bord ne doit pas dupliquer le lien Mobilité');
   assert(result.emergency, 'Le contact d’urgence 112 / SAMU doit être visible');
-  assert(result.maintenanceDetail, 'Le carnet commun doit distinguer le total et les entretiens à prévoir');
+  assert(result.maintenanceFilters, 'La carte Entretien doit garder ses filtres et le bouton Ouvrir le carnet commun');
   assertEqual(result.nextYear, '2027-01-01', 'Un anniversaire passé doit être reporté à l’année suivante');
 }
 
@@ -271,4 +263,152 @@ assert((html.match(/<details open class="panel-card settings-disclosure"/g) || [
   assert(result.mobilityShortcuts, 'Les raccourcis profils et le bouton + doivent rester dans la barre Maison & famille');
   assert(result.filterRemoved, 'Le filtre doit être entièrement retiré de la barre Maison & famille');
   assertEqual(result.intermediatePage, false, 'L’ancienne page intermédiaire Foyer/Mobilité ne doit plus être rendue');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({
+      maintenance: [
+        { id: 'm1', name: 'Chaudière', category: 'Appareils', nextService: '2026-02-01' },
+        { id: 'm2', name: 'VMC', category: 'Garanties', warranty: '12/2027' },
+      ],
+      bills: [
+        { id: 'b1', name: 'Électricité', category: 'Énergies', amount: '84.50', paid: false },
+        { id: 'b2', name: 'Box Internet', category: 'Internet / Box', amount: '30', paid: true, document: 'data:application/pdf;base64,AAAA' },
+      ],
+    });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'maison';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    familyMaisonFilters.maintenance = 'Garanties';
+    renderFamilyHub();
+    const filtered = root.innerHTML;
+    return {
+      maintenanceTitle: all.includes('Équipements &amp; Entretien'),
+      billsTitle: all.includes('Contrats &amp; Factures Maison'),
+      syncAgenda: all.includes('Synchro Agenda ✓'),
+      syncBudget: all.includes('Synchro Budget ✓'),
+      statusBadges: all.includes('1 à prévoir') && all.includes('1 à payer'),
+      maintenanceFilters: ['Tous', 'Appareils', 'Garanties', 'Réparations', 'Planning'].every((label) => all.includes('>' + label + '<')),
+      billsFilters: ['Énergies', 'Internet / Box', 'Assurance Habitation', 'Factures &amp; Pièces Jointes'].every((label) => all.includes(label)),
+      footerMaintenance: all.includes('Rappels &amp; Planning') && all.includes('1 révision programmée') && all.includes('Synchronisé avec l’Agenda général ✓'),
+      footerBills: all.includes('Coffre-fort &amp; Justificatifs') && all.includes('1 document') && all.includes('synchronisées avec Budget ✓'),
+      addButtons: (all.match(/data-family-add=/g) || []).length === 2,
+      docBadge: all.includes('📎 Justificatif'),
+      filterWorks: filtered.includes('VMC') && !filtered.includes('Chaudière'),
+      emptyTextSync: true,
+    };
+  })()`);
+  assert(result.maintenanceTitle, 'La carte Équipements & Entretien doit être présente dans l’onglet Maison');
+  assert(result.billsTitle, 'La carte Contrats & Factures Maison doit être présente');
+  assert(result.syncAgenda && result.syncBudget, 'Les badges Synchro Agenda et Synchro Budget doivent être affichés');
+  assert(result.statusBadges, 'Les badges de statut à prévoir / à payer doivent être affichés');
+  assert(result.maintenanceFilters && result.billsFilters, 'Les filtres de chaque carte doivent être présents sur une ligne');
+  assert(result.footerMaintenance, 'Le bandeau Rappels & Planning synchronisé Agenda doit être affiché');
+  assert(result.footerBills, 'Le bandeau Coffre-fort & Justificatifs synchronisé Budget doit être affiché');
+  assert(result.addButtons, 'Chaque carte doit avoir son bouton + Ajouter en haut à droite');
+  assert(result.docBadge, 'Un justificatif PDF doit être accessible depuis la ligne de facture');
+  assert(result.filterWorks, 'Le filtre par catégorie doit filtrer les entrées de la carte');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({ maintenance: [], bills: [] });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'maison';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    return {
+      maintenanceEmpty: all.includes('Aucun équipement ou entretien en cours') && all.includes('synchronisés avec l’Agenda général'),
+      billsEmpty: all.includes('Aucun contrat ou facture enregistré') && all.includes('synchronisés avec l’onglet Budget'),
+      zeroBadges: all.includes('0 à prévoir') && all.includes('0 à payer'),
+      zeroFooter: all.includes('0 révision programmée') && all.includes('0 document'),
+    };
+  })()`);
+  assert(result.maintenanceEmpty, 'L’état vide Entretien doit mentionner la synchro avec l’Agenda général');
+  assert(result.billsEmpty, 'L’état vide Factures doit mentionner la synchro avec Budget sans doublon');
+  assert(result.zeroBadges, 'Les badges de statut doivent afficher 0 à prévoir / 0 à payer à vide');
+  assert(result.zeroFooter, 'Les bandeaux doivent afficher 0 révision programmée et 0 document');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({
+      contacts: [
+        { id: 'c1', name: 'Dr Martin', category: 'Médecins', phone: '0102030405' },
+        { id: 'c2', name: 'Mamie', category: 'Famille & Proches', phone: '0601020304' },
+      ],
+      birthdays: [
+        { id: 'a1', person: 'Wendy', date: '1990-01-18', gift: 'Livre', bought: false },
+        { id: 'a2', person: 'Flavy', date: '1999-07-28', gift: '', bought: true },
+      ],
+      health: [{ id: 'h1', person: 'Papa', name: 'RDV', date: '2026-02-01' }],
+    });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'famille';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    familyFoyerFilters.birthdays = 'bought';
+    renderFamilyHub();
+    const boughtOnly = root.innerHTML;
+    familyFoyerFilters.birthdays = 'all';
+    familyFoyerFilters.contacts = 'Médecins';
+    renderFamilyHub();
+    const doctorsOnly = root.innerHTML;
+    return {
+      contactsTitle: all.includes('Carnet d&#x27;adresses') || all.includes("Carnet d'adresses"),
+      birthdaysTitle: all.includes('Anniversaires &amp; Cadeaux'),
+      noHealth: !all.includes('Santé de la famille'),
+      contactsBadge: all.includes('2 enregistrés'),
+      birthdaysBadge: all.includes('2 à venir'),
+      contactFilters: ['Tous', 'Famille &amp; Proches', 'Médecins', 'Artisans', 'Urgences'].every((label) => all.includes(label)),
+      birthdayFilters: ['À venir', 'Idées cadeaux', 'Achetés'].every((label) => all.includes(label)),
+      urgencesBar: all.includes('Urgences : 112 (SAMU/Secours) · Centre Anti-poison · Médecin de garde'),
+      budgetBar: all.includes('synchronisés avec l’onglet Budget ✓'),
+      birthdayCard: all.includes('family-birthday-card') && all.includes('data-family-open-edit="birthdays"'),
+      birthdayMeta: all.includes('(37 ans)') && all.includes('Prochain : 18/01/2027'),
+      birthdayStatus: all.includes('Cadeau à prévoir') && all.includes('Cadeau acheté'),
+      buyButton: all.includes('Marquer acheté'),
+      noPermanentEditDelete: !all.includes('family-birthday-card') || !/family-birthday-card[\\s\\S]*?data-family-delete="birthdays"/.test(all.split('family-birthday-card')[1] || ''),
+      addButtons: (all.match(/data-family-add=/g) || []).length === 2,
+      boughtFilterWorks: boughtOnly.includes('Flavy') && !boughtOnly.includes('Wendy'),
+      contactFilterWorks: doctorsOnly.includes('Dr Martin') && !doctorsOnly.includes('>Mamie<'),
+    };
+  })()`);
+  assert(result.contactsTitle && result.birthdaysTitle, 'Les cartes Carnet d’adresses et Anniversaires & Cadeaux doivent être présentes');
+  assert(result.noHealth, 'Le bloc Santé de la famille doit être supprimé de l’onglet Foyer');
+  assert(result.contactsBadge && result.birthdaysBadge, 'Les badges de statut dynamique doivent être affichés');
+  assert(result.contactFilters && result.birthdayFilters, 'Les filtres des deux cartes doivent être présents');
+  assert(result.urgencesBar, 'Le bandeau Urgences 112 / anti-poison / médecin de garde doit être affiché');
+  assert(result.budgetBar, 'Le bandeau de synchronisation Budget cadeaux doit être affiché');
+  assert(result.birthdayCard && result.birthdayMeta && result.birthdayStatus && result.buyButton, 'Les fiches anniversaire doivent être allègées (nom, âge, prochain, état, Marquer acheté)');
+  assert(result.noPermanentEditDelete, 'Les fiches anniversaire ne doivent pas afficher Modifier/Supprimer en permanence');
+  assert(result.addButtons, 'Chaque carte Foyer doit avoir son bouton + Ajouter');
+  assert(result.boughtFilterWorks && result.contactFilterWorks, 'Les filtres par catégorie/statut doivent filtrer les entrées');
+}
+
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    state.familyHub = normalizeFamilyHub({ contacts: [], birthdays: [] });
+    const root = { innerHTML: '' };
+    document = { getElementById: (id) => id === 'tab-family' ? root : null };
+    familyHubTab = 'famille';
+    renderFamilyHub();
+    const all = root.innerHTML;
+    return {
+      emptyContacts: all.includes('Aucun contact enregistré'),
+      emptyBirthdays: all.includes('Aucun anniversaire enregistré'),
+      zeroBadge: all.includes('0 enregistré') && all.includes('0 à venir'),
+    };
+  })()`);
+  assert(result.emptyContacts && result.emptyBirthdays, 'Les états vides Clairs doivent être affichés');
+  assert(result.zeroBadge, 'Les badges doivent afficher 0 enregistré / 0 à venir à vide');
 }

@@ -463,10 +463,10 @@
 
     const FAMILY_HUB_MODULES = {
       maintenance: {
-        icon: '🔧', title: 'Entretien de la maison', description: 'Appareils, garanties, réparations, notes et photos.',
+        icon: '🔧', title: 'Équipements & Entretien', description: 'Appareils, garanties, réparations et planning d’intervention.',
         fields: [
           { key: 'name', label: 'Appareil ou élément', type: 'text', required: true, max: 100, placeholder: 'Ex. Chaudière' },
-          { key: 'category', label: 'Type', type: 'text', max: 80, placeholder: 'Ex. Chauffage' },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Appareils', 'Garanties', 'Réparations', 'Planning'] },
           { key: 'warranty', label: 'Garantie / date de fin', type: 'text', max: 100, placeholder: 'Ex. 12/2027' },
           { key: 'lastService', label: 'Dernier entretien', type: 'date' },
           { key: 'cost', label: 'Coût du dernier entretien (€)', type: 'number', min: '0', step: '0.01', max: 30, placeholder: 'Ex. 120' },
@@ -476,20 +476,22 @@
         ],
       },
       bills: {
-        icon: '🧾', title: 'Factures de la maison', description: 'Électricité, eau, gaz, internet et statut de paiement.',
+        icon: '🧾', title: 'Contrats & Factures Maison', description: 'Énergies, internet, assurances et justificatifs.',
         fields: [
-          { key: 'name', label: 'Facture', type: 'text', required: true, max: 80, placeholder: 'Ex. Électricité' },
+          { key: 'name', label: 'Facture / contrat', type: 'text', required: true, max: 80, placeholder: 'Ex. Électricité' },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Énergies', 'Internet / Box', 'Assurance Habitation', 'Factures & Pièces Jointes'] },
           { key: 'amount', label: 'Montant (€)', type: 'number', required: true, min: '0', step: '0.01', max: 30, placeholder: 'Ex. 84.50' },
           { key: 'dueDate', label: 'Échéance', type: 'date' },
           { key: 'paid', label: 'Facture payée', type: 'checkbox' },
+          { key: 'document', label: 'Justificatif (PDF ou scan)', type: 'file' },
           { key: 'notes', label: 'Notes', type: 'textarea', max: 500 },
         ],
       },
       contacts: {
-        icon: '📇', title: "Carnet d'adresses", description: 'Médecins, artisans, famille et numéros utiles.',
+        icon: '📇', title: "Carnet d'adresses", description: 'Numéros et adresses utiles du quotidien.',
         fields: [
           { key: 'name', label: 'Nom / cabinet', type: 'text', required: true, max: 100 },
-          { key: 'category', label: 'Catégorie', type: 'select', options: ['Médecin', 'Plombier', 'Famille', 'Autre'] },
+          { key: 'category', label: 'Catégorie', type: 'select', options: ['Famille & Proches', 'Médecins', 'Artisans', 'Urgences'] },
           { key: 'phone', label: 'Téléphone', type: 'tel', max: 40, placeholder: 'Ex. 06 12 34 56 78' },
           { key: 'notes', label: 'Notes', type: 'textarea', max: 800 },
         ],
@@ -520,7 +522,7 @@
     const FAMILY_HUB_GROUPS = [
       { id: 'bord', label: '📊 Tableau de bord', keys: [] },
       { id: 'maison', label: '🏠 Maison', keys: ['maintenance', 'bills'] },
-      { id: 'famille', label: '👥 Foyer', keys: ['contacts', 'birthdays', 'health'] },
+      { id: 'famille', label: '👥 Foyer', keys: ['contacts', 'birthdays'] },
       { id: 'mobilite', label: '🚗 Mobilité', keys: [] },
     ];
 
@@ -531,6 +533,10 @@
       const photo = String(value || '');
       return photo.length <= 500000 && /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(photo) ? photo : '';
     }
+    function normalizeFamilyDocument(value) {
+      const doc = String(value || '');
+      return doc.length <= 500000 && /^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,[a-z0-9+/=]+$/i.test(doc) ? doc : '';
+    }
     function normalizeFamilyEntry(moduleKey, raw, index = 0) {
       const config = FAMILY_HUB_MODULES[moduleKey];
       if (!config || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -538,6 +544,10 @@
       config.fields.forEach((field) => {
         if (field.key === 'photo') {
           entry.photo = normalizeFamilyPhoto(raw.photo);
+          return;
+        }
+        if (field.type === 'file') {
+          entry[field.key] = normalizeFamilyDocument(raw[field.key]);
           return;
         }
         let value = raw[field.key];
@@ -617,7 +627,7 @@
         return String(entry[field.key] || '').trim().length > 0;
       });
     }
-    function upsertFamilyEntry(moduleKey, id, values, photo) {
+    function upsertFamilyEntry(moduleKey, id, values, photo, document) {
       if (!FAMILY_HUB_MODULES[moduleKey]) return null;
       const list = familyHubList(moduleKey);
       const existing = id ? list.find((entry) => entry.id === id) : null;
@@ -626,6 +636,8 @@
       if (!validateFamilyEntry(moduleKey, entry)) return null;
       entry.id = existing ? existing.id : newFamilyId(moduleKey);
       entry.photo = normalizeFamilyPhoto(photo === undefined ? (existing?.photo || '') : photo);
+      const docField = FAMILY_HUB_MODULES[moduleKey].fields.find((field) => field.type === 'file' && field.key !== 'photo');
+      if (docField) entry[docField.key] = normalizeFamilyDocument(document === undefined ? (existing?.[docField.key] || '') : document);
       if (existing) Object.assign(existing, entry);
       else list.unshift(entry);
       return entry;
@@ -662,7 +674,7 @@
     }
     function familyEntryDetailsHtml(moduleKey, entry) {
       const config = FAMILY_HUB_MODULES[moduleKey];
-      return config.fields.filter((field) => !['photo', 'name', 'person'].includes(field.key)).map((field) => {
+      return config.fields.filter((field) => !['photo', 'name', 'person', 'document'].includes(field.key)).map((field) => {
         const value = entry[field.key];
         if (field.type !== 'checkbox' && (value === '' || value === undefined || value === null)) return '';
         return `<div class="family-meta-item"><span class="family-meta-label">${escapeHtml(field.label)}</span><strong>${escapeHtml(familyFieldValue(field, value))}</strong></div>`;
@@ -670,12 +682,13 @@
     }
     function familyEntryHtml(moduleKey, entry) {
       const photo = entry.photo ? `<img class="family-photo" src="${escapeHtml(entry.photo)}" alt="" />` : '';
+      const docBadge = entry.document ? `<a class="family-doc-badge" href="${escapeHtml(entry.document)}" target="_blank" rel="noopener" title="Ouvrir le justificatif">📎 Justificatif</a>` : '';
       const details = familyEntryDetailsHtml(moduleKey, entry);
       let toggle = '';
       if (moduleKey === 'bills') toggle = `<button type="button" class="family-small-button" data-family-toggle="paid" data-family-module="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">${entry.paid ? '✅ Payée' : '⏳ Marquer payée'}</button>`;
       if (moduleKey === 'birthdays') toggle = `<button type="button" class="family-small-button" data-family-toggle="bought" data-family-module="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">${entry.bought ? '🎁 Cadeau acheté' : '🎁 Marquer acheté'}</button>`;
       return `<article class="family-entry">
-        <div class="family-entry-head">${photo}<div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(familyEntryTitle(moduleKey, entry))}</h3></div></div>
+        <div class="family-entry-head">${photo}<div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(familyEntryTitle(moduleKey, entry))}</h3>${docBadge}</div></div>
         ${details ? `<div class="family-entry-meta">${details}</div>` : ''}
         <div class="family-entry-actions">${toggle}<button type="button" class="family-small-button" data-family-edit="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Modifier</button><button type="button" class="family-danger-button" data-family-delete="${moduleKey}" data-family-id="${escapeHtml(entry.id)}">Supprimer</button></div>
       </article>`;
@@ -688,7 +701,7 @@
       if (field.type === 'checkbox') return `<label class="family-check" for="${id}"><input id="${id}" data-family-field="${field.key}" type="checkbox" ${value ? 'checked' : ''} /><span>${escapeHtml(field.label)}</span></label>`;
       if (field.type === 'textarea') return `<div class="family-field">${label}<textarea id="${id}" data-family-field="${field.key}" class="family-input family-textarea" maxlength="${field.max || 3000}" ${required}>${escapeHtml(value)}</textarea></div>`;
       if (field.type === 'select') return `<div class="family-field">${label}<select id="${id}" data-family-field="${field.key}" class="family-input">${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${option === value ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></div>`;
-      if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="image/*" class="family-input" /></div>`;
+      if (field.type === 'file') return `<div class="family-field">${label}<input id="${id}" data-family-field="${field.key}" type="file" accept="${field.key === 'document' ? 'image/*,.pdf' : 'image/*'}" class="family-input" /></div>`;
       const min = field.min !== undefined ? `min="${escapeHtml(field.min)}"` : '';
       const step = field.step !== undefined ? `step="${escapeHtml(field.step)}"` : '';
       const placeholder = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
@@ -725,7 +738,7 @@
         .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
       const maintenance = familyHubList('maintenance').filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.nextService || '') && entry.nextService >= today).sort(byDate('nextService'));
       const birthdays = familyHubList('birthdays').map((entry) => ({ entry, next: familyNextBirthday(entry.date, today) }))
-        .filter((item) => item.next && diffDaysISO(item.next, today) <= 30)
+        .filter((item) => item.next)
         .sort((a, b) => a.next.localeCompare(b.next));
       return { today, bills, health, maintenance, birthdays, contacts: familyHubList('contacts').length };
     }
@@ -736,11 +749,12 @@
     function familyDashboardItem(moduleKey, entry, title, detail, tone = '') {
       return `<div class="family-dash-row${tone ? ` ${tone}` : ''}"><div><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</div></div>`;
     }
-    function familyDashboardCard(title, tab, body, cls = '', actionLabel = 'Ouvrir →', footer = '') {
+    function familyDashboardCard(title, tab, body, cls = '', actionLabel = 'Ouvrir →', footer = '', badge = '') {
       const actionAttribute = tab === 'budget' ? 'data-family-jump="budget"' : tab === 'mobilite' ? 'data-family-open-mobilite="accueil"' : `data-family-hub-tab="${tab}"`;
       const action = tab && actionLabel ? `<button type="button" ${actionAttribute}>${actionLabel}</button>` : '';
       const footerContent = [footer, action].filter(Boolean).join('');
-      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3></div>${body}${footerContent ? `<div class="family-card-footer">${footerContent}</div>` : ''}</section>`;
+      const badgeHtml = badge ? `<span class="family-card-badge">${escapeHtml(badge)}</span>` : '';
+      return `<section class="panel-card family-dash-card ${cls}"><div class="pd-head"><h3>${title}</h3>${badgeHtml}</div>${body}${footerContent ? `<div class="family-card-footer">${footerContent}</div>` : ''}</section>`;
     }
     let familySharedMaintenanceFilter = 'all';
     function familySharedMaintenanceEntries() {
@@ -777,7 +791,7 @@
       }).join('');
       const filters = [['all', 'Tous'], ['vehicle', 'Véhicules'], ['home', 'Maison']].map(([value, label]) => `<button type="button" data-family-maintenance-filter="${value}" aria-pressed="${familySharedMaintenanceFilter === value}" class="${familySharedMaintenanceFilter === value ? 'fin-active' : ''}">${label}</button>`).join('');
       const upcoming = entries.filter((entry) => String(entry.detail || '').includes('Prochain')).length;
-      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien · ${upcoming} à prévoir</h3><span class="family-description">${entries.length} entrées</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-hub-tab="maison">Ouvrir le carnet commun →</button></div></section>`;
+      return `<section class="panel-card family-dash-card family-shared-maintenance"><div class="pd-head"><h3>🔧 Entretien</h3><span class="family-card-badge">${upcoming} à prévoir</span></div><div class="pd-tabs family-maintenance-filters" role="group" aria-label="Filtrer les entretiens">${filters}</div><div class="family-dash-list">${rows || '<p class="pd-empty">Aucun entretien pour ce filtre.</p>'}</div><div class="family-shared-actions"><button type="button" data-family-hub-tab="maison">Ouvrir le carnet commun →</button></div></section>`;
     }
     function familyUniverseHtml() {
       const vehicleCount = mobiliteData().vehicles.length;
@@ -790,62 +804,125 @@
     }
     function familyDashboardHtml() {
       const stats = familyDashboardStats();
-      const total = stats.bills.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
-      const budget = state.budget && Array.isArray(state.budget.depenses) ? state.budget : normalizeBudget(null, stats.today);
-      const monthTotal = budgetVariablesTotal(budget, budgetMonthKey()) + budgetFixesTotal(budget);
       const data = mobiliteData();
       const vehicles = petObjectEntries(data.vehicles).map(({ value }) => value);
       const mobilityDeadlines = petObjectEntries(data.deadlines).filter(({ value }) => value.date || (value.mileage !== '' && value.mileage !== null && value.mileage !== undefined));
-      const kpi = (icon, label, value, detail) => `<div class="panel-card family-kpi"><span>${icon} ${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
-      const bills = stats.bills.slice(0, 3).map((entry) => {
-        const due = entry.dueDate ? `Échéance ${familyFormatDate(entry.dueDate)}` : '';
-        const tone = entry.dueDate && entry.dueDate < stats.today ? 'family-overdue' : '';
-        return familyDashboardItem('bills', entry, entry.name || 'Facture', [familyDashboardAmount(entry.amount), due].filter(Boolean).join(' · '), tone);
-      }).join('');
-      const health = stats.health.slice(0, 3).map((entry) => familyDashboardItem('health', entry, familyEntryTitle('health', entry), [familyFormatDate(entry.date), entry.time, entry.contact].filter(Boolean).join(' · '))).join('');
       const birthdays = stats.birthdays.slice(0, 3).map(({ entry, next }) => familyDashboardItem('birthdays', entry, entry.person || 'Anniversaire', [`Prochain : ${familyFormatDate(next)}`, entry.gift ? `Cadeau : ${entry.gift}` : '', entry.bought ? 'Cadeau acheté' : 'Cadeau à prévoir'].filter(Boolean).join(' · '))).join('');
       const contacts = familyHubList('contacts').slice(0, 3);
       const contactRows = contacts.map((entry) => `<div class="family-dash-row"><div><strong>${escapeHtml(entry.name || 'Contact')}</strong><small>${escapeHtml([entry.category, entry.phone].filter(Boolean).join(' · '))}</small></div></div>`).join('');
       const vehicleRows = vehicles.slice(0, 3).map((vehicle) => {
         const next = mobilityDeadlines.find(({ value }) => String(value.vehicleId || '') === String(vehicle.id || ''))?.value;
         const status = next ? `${next.type || 'Échéance'}${next.date ? ` · ${mobiliteDateLabel(next.date)}` : ''}` : 'Statut OK';
-        const mileage = mobiliteNumber(vehicle.mileage);
-        const mileageLabel = mileage > 0 ? `${mileage} km` : 'Kilométrage non renseigné';
+        const detail = [vehicle.owner, status].filter(Boolean).join(' · ');
         const photoSrc = normalizeFamilyPhoto(vehicle.photo);
         const photo = photoSrc ? `<img class="family-vehicle-photo" src="${escapeHtml(photoSrc)}" alt="" />` : '<span class="family-vehicle-photo family-vehicle-photo-empty">🚗</span>';
-        const detail = [vehicle.owner, mileageLabel, status].filter(Boolean).join(' · ');
-        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line"><button type="button" class="family-vehicle-photo-button" data-mobilite-photo="${escapeHtml(String(vehicle.id || ''))}" aria-label="Changer la photo de ${escapeHtml(vehicle.name || 'véhicule')}">${photo}</button><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
+        return `<div class="family-dash-row family-vehicle-row"><div class="family-vehicle-line"><span class="family-vehicle-photo-button">${photo}</span><div><strong>🚗 ${escapeHtml(vehicle.name || 'Véhicule')}</strong><small>${escapeHtml(detail)}</small></div></div></div>`;
       }).join('');
       const empty = (text) => `<p class="pd-empty">${escapeHtml(text)}</p>`;
-      const quick = [
-        ['data-family-add="bills"', '＋ Facture'],
-        ['data-family-add="maintenance"', '＋ Entretien'],
-        ['data-family-jump="agenda"', '＋ RDV / Agenda'],
-        ['data-family-add="contacts"', '＋ Contact'],
-        ['data-family-add="birthdays"', '＋ Anniversaire'],
-        ['data-family-add="health"', '＋ Santé'],
-        ['data-family-open-mobilite="vehicules"', '＋ Véhicule'],
-        ['data-family-jump="home"', '＋ Note'],
-      ].map(([attribute, label]) => `<button type="button" ${attribute}>${label}</button>`).join('');
       const mobilityBody = `<div class="family-dash-list">${vehicleRows || empty('Aucun véhicule enregistré.')}</div>`;
       const contactsBody = `<button type="button" class="family-emergency-button" data-family-emergency="112">🚨 URGENCE · 112 / SAMU</button><div class="family-dash-list">${contactRows || empty('Aucun contact enregistré.')}</div>`;
-      const billsStatus = stats.bills.some((entry) => entry.dueDate && entry.dueDate < stats.today) ? 'À vérifier' : 'À jour';
-      return `<div class="family-kpis">
-        ${kpi('🧾', 'Factures à payer', String(stats.bills.length), `${total.toFixed(2)} € à jour`)}
-        ${kpi('🩺', 'Rendez-vous', String(stats.health.length), 'à venir')}
-        ${kpi('💶', 'Budget du mois', fmtEUR(monthTotal), 'Solde global · voir Budget')}
-        ${kpi('🎂', 'Anniversaires', String(stats.birthdays.length), '30 prochains jours')}
-        ${kpi('📇', 'Contacts utiles', String(stats.contacts), 'numéros enregistrés')}
-      </div>
-      <div class="panel-card family-quick"><div class="pd-head family-quick-head"><h3>Actions rapides</h3><div class="family-quick-actions">${quick}</div></div></div>
-      <div class="family-dash-grid">
-        ${familyDashboardCard(`🧾 Factures & Budget · ${billsStatus}`, 'budget', bills ? `<div class="family-dash-list">${bills}</div>` : empty('Aucune facture à payer ✓'), 'family-bills', 'Ouvrir Budget →')}
-        ${familyDashboardCard(`🩺 Rendez-vous à venir · ${stats.health.length}`, 'famille', health ? `<div class="family-dash-list">${health}</div>` : empty('Aucun rendez-vous à venir.'), 'family-health', 'Ouvrir →', '<button type="button" data-family-add="health">＋ Ajouter à l’agenda</button>')}
-        ${familyDashboardCard(`🎂 Anniversaires · 30 jours`, 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire dans les 30 prochains jours.'), 'family-birthdays', 'Ouvrir →', '<button type="button" data-family-add="birthdays">＋ Ajouter</button>')}
+      return `<div class="family-dash-grid">
         ${familySharedMaintenanceCard()}
-        ${familyDashboardCard(`🚗 Mobilité · ${vehicles.length} véhicules`, 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →')}
-        ${familyDashboardCard('📇 Contacts & Urgences', 'famille', contactsBody, 'family-contacts-card', 'Ouvrir →', '<button type="button" data-family-hub-tab="famille">Voir tous les contacts →</button>')}
+        ${familyDashboardCard('🎂 Prochains anniversaires', 'famille', birthdays ? `<div class="family-dash-list">${birthdays}</div>` : empty('Aucun anniversaire renseigné.'), 'family-birthdays', 'Ouvrir →', '<button type="button" data-family-add="birthdays">＋ Ajouter</button>', `${stats.birthdays.length} à venir`)}
+        ${familyDashboardCard('🚗 Mobilité', 'mobilite', mobilityBody, 'family-mobilite-card', 'Ouvrir Mobilité →', '', `${vehicles.length} véhicule${vehicles.length > 1 ? 's' : ''}`)}
+        ${familyDashboardCard('📇 Contacts & Urgences', 'famille', contactsBody, 'family-contacts-card', 'Ouvrir →', '<button type="button" data-family-hub-tab="famille">Voir tous les contacts →</button>', `${stats.contacts} enregistré${stats.contacts > 1 ? 's' : ''}`)}
       </div>`;
+    }
+    const FAMILY_MAISON_FILTERS = {
+      maintenance: [['all', 'Tous'], ['Appareils', 'Appareils'], ['Garanties', 'Garanties'], ['Réparations', 'Réparations'], ['Planning', 'Planning']],
+      bills: [['all', 'Tous'], ['Énergies', 'Énergies'], ['Internet / Box', 'Internet / Box'], ['Assurance Habitation', 'Assurance Habitation'], ['Factures & Pièces Jointes', 'Factures & Pièces Jointes', '📎']],
+    };
+    const familyMaisonFilters = { maintenance: 'all', bills: 'all' };
+    function familyMaisonEmpty(moduleKey, title, text) {
+      const icon = moduleKey === 'maintenance' ? '🛠️' : '🧾';
+      return `<div class="family-maison-empty"><span class="family-maison-empty-icon" aria-hidden="true">${icon}</span><p class="family-maison-empty-title">${escapeHtml(title)}</p><p class="family-maison-empty-text">${escapeHtml(text)}</p></div>`;
+    }
+    function familyMaisonCard(moduleKey) {
+      const config = FAMILY_HUB_MODULES[moduleKey];
+      const entries = familyHubList(moduleKey);
+      const activeFilter = familyMaisonFilters[moduleKey];
+      const filtered = activeFilter === 'all' ? entries : entries.filter((entry) => entry.category === activeFilter);
+      const filters = FAMILY_MAISON_FILTERS[moduleKey].map(([value, label, icon]) => `<button type="button" data-family-maison-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${icon ? `${icon} ` : ''}${escapeHtml(label)}</button>`).join('');
+      let statusBadge = '', syncBadge = '', emptyTitle = '', emptyText = '', footer = '';
+      if (moduleKey === 'maintenance') {
+        const upcoming = entries.filter((entry) => entry.nextService).length;
+        statusBadge = `<span class="family-card-badge">${upcoming} à prévoir</span>`;
+        syncBadge = '<span class="family-sync-badge">📅 Synchro Agenda ✓</span>';
+        emptyTitle = 'Aucun équipement ou entretien en cours';
+        emptyText = 'Ajoutez vos appareils (chaudière, électroménager), garanties et réparations. Les interventions et rappels programmés dans le Planning sont automatiquement synchronisés avec l’Agenda général.';
+        footer = `<div class="family-card-sync-bar">📅 Rappels &amp; Planning : ${upcoming} révision${upcoming > 1 ? 's' : ''} programmée · Synchronisé avec l’Agenda général ✓</div>`;
+      } else {
+        const unpaid = entries.filter((entry) => !entry.paid).length;
+        const docs = entries.filter((entry) => entry.document).length;
+        statusBadge = `<span class="family-card-badge">${unpaid} à payer</span>`;
+        syncBadge = '<span class="family-sync-badge">🗂️ Synchro Budget ✓</span>';
+        emptyTitle = 'Aucun contrat ou facture enregistré';
+        emptyText = 'Enregistrez vos abonnements, contrats et factures domestiques avec leurs documents (PDF, scans). Tous les paiements et montants sont automatiquement synchronisés avec l’onglet Budget.';
+        footer = `<div class="family-card-sync-bar">📁 Coffre-fort &amp; Justificatifs : ${docs} document${docs > 1 ? 's' : ''} · Archives &amp; traces synchronisées avec Budget ✓</div>`;
+      }
+      const list = filtered.length ? filtered.map((entry) => familyEntryHtml(moduleKey, entry)).join('') : familyMaisonEmpty(moduleKey, activeFilter === 'all' ? emptyTitle : 'Aucun élément dans cette catégorie', activeFilter === 'all' ? emptyText : 'Changez de filtre pour voir les autres entrées.');
+      return `<section class="panel-card family-card family-maison-card">
+        <div class="family-card-head"><h2 class="family-card-title">${config.icon} ${escapeHtml(config.title)}</h2><div class="family-card-head-badges">${statusBadge}${syncBadge}</div><button type="button" class="family-small-button family-maison-add" data-family-add="${moduleKey}">+ Ajouter</button></div>
+        <div class="family-maison-filters" role="group" aria-label="Filtrer les entrées">${filters}</div>
+        <div class="family-list family-maison-list">${list}</div>
+        ${footer}
+      </section>`;
+    }
+    function familyMaisonView() {
+      return `<div class="family-grid family-maison-grid">${familyMaisonCard('maintenance')}${familyMaisonCard('bills')}</div>`;
+    }
+    const FAMILY_FOYER_FILTERS = {
+      contacts: [['all', 'Tous'], ['Famille & Proches', 'Famille & Proches'], ['Médecins', 'Médecins'], ['Artisans', 'Artisans'], ['Urgences', 'Urgences']],
+      birthdays: [['all', 'Tous'], ['upcoming', 'À venir'], ['gift', 'Idées cadeaux'], ['bought', 'Achetés']],
+    };
+    const familyFoyerFilters = { contacts: 'all', birthdays: 'all' };
+    function familyFoyerFiltersHtml(moduleKey) {
+      const activeFilter = familyFoyerFilters[moduleKey];
+      return FAMILY_FOYER_FILTERS[moduleKey].map(([value, label]) => `<button type="button" data-family-foyer-filter="${moduleKey}" data-filter-value="${escapeHtml(value)}" aria-pressed="${activeFilter === value}" class="${activeFilter === value ? 'fin-active' : ''}">${escapeHtml(label)}</button>`).join('');
+    }
+    function familyContactEntryHtml(entry) {
+      const phone = entry.phone ? `<a class="family-contact-phone" href="tel:${escapeHtml(String(entry.phone).replace(/[^0-9+]/g, ''))}">📞 ${escapeHtml(entry.phone)}</a>` : '';
+      const meta = [entry.category, entry.notes].filter(Boolean).map(escapeHtml).join(' · ');
+      return `<article class="family-entry family-contact-entry"><div class="family-entry-head"><div class="family-entry-heading"><h3 class="family-entry-title">${escapeHtml(entry.name || 'Contact')}</h3>${meta ? `<div class="family-entry-meta">${meta}</div>` : ''}${phone}</div></div><div class="family-entry-actions"><button type="button" class="family-small-button" data-family-edit="contacts" data-family-id="${escapeHtml(entry.id)}">Modifier</button><button type="button" class="family-danger-button" data-family-delete="contacts" data-family-id="${escapeHtml(entry.id)}">Supprimer</button></div></article>`;
+    }
+    function familyBirthdayEntryHtml(entry) {
+      const today = todayISO();
+      const next = familyNextBirthday(entry.date, today);
+      const birthYear = Number(String(entry.date || '').slice(0, 4)) || 0;
+      const nextYear = next ? Number(next.slice(0, 4)) : 0;
+      const age = birthYear && nextYear ? nextYear - birthYear : 0;
+      const meta = [entry.date ? `${familyFormatDate(entry.date)}${age ? ` (${age} ans)` : ''}` : '', next ? `Prochain : ${familyFormatDate(next)}` : ''].filter(Boolean).join(' · ');
+      const status = entry.bought ? '<span class="family-birthday-status family-birthday-bought">✅ Cadeau acheté</span>' : '<span class="family-birthday-status">🎁 Cadeau à prévoir</span>';
+      const action = entry.bought ? '' : `<button type="button" class="family-small-button family-birthday-buy" data-family-toggle="bought" data-family-module="birthdays" data-family-id="${escapeHtml(entry.id)}">Marquer acheté</button>`;
+      return `<article class="family-birthday-card" data-family-open-edit="birthdays" data-family-id="${escapeHtml(entry.id)}" role="button" tabindex="0" aria-label="Modifier l'anniversaire de ${escapeHtml(entry.person || '')}"><div class="family-birthday-head"><span class="family-birthday-dot" aria-hidden="true"></span><h3 class="family-birthday-name">${escapeHtml(entry.person || 'Anniversaire')}</h3><span class="family-birthday-open" aria-hidden="true">✏️ ›</span></div>${meta ? `<p class="family-birthday-meta">${escapeHtml(meta)}</p>` : ''}${status}${action}</article>`;
+    }
+    function familyFoyerView() {
+      const contacts = familyHubList('contacts');
+      const contactFilter = familyFoyerFilters.contacts;
+      const filteredContacts = contactFilter === 'all' ? contacts : contacts.filter((entry) => entry.category === contactFilter);
+      const contactsList = filteredContacts.length ? filteredContacts.map(familyContactEntryHtml).join('') : `<div class="family-maison-empty"><span class="family-maison-empty-icon" aria-hidden="true">📇</span><p class="family-maison-empty-title">Aucun contact enregistré</p><p class="family-maison-empty-text">Enregistrez les numéros et adresses utiles du quotidien : famille, voisins, médecins, artisans et professionnels de la maison.</p></div>`;
+      const contactsCard = `<section class="panel-card family-card family-maison-card family-foyer-card">
+        <div class="family-card-head"><h2 class="family-card-title">📇 Carnet d'adresses</h2><div class="family-card-head-badges"><span class="family-card-badge">${contacts.length} enregistré${contacts.length > 1 ? 's' : ''}</span></div><button type="button" class="family-small-button family-maison-add" data-family-add="contacts">+ Ajouter</button></div>
+        <div class="family-maison-filters family-foyer-filters" role="group" aria-label="Filtrer les contacts">${familyFoyerFiltersHtml('contacts')}</div>
+        <div class="family-list family-maison-list">${contactsList}</div>
+        <div class="family-card-sync-bar family-urgences-bar">📞 Urgences : 112 (SAMU/Secours) · Centre Anti-poison · Médecin de garde</div>
+      </section>`;
+      const birthdays = familyHubList('birthdays').map((entry) => ({ entry, next: familyNextBirthday(entry.date, todayISO()) }));
+      const birthdayFilter = familyFoyerFilters.birthdays;
+      let filteredBirthdays = birthdays;
+      if (birthdayFilter === 'upcoming') filteredBirthdays = birthdays.filter((item) => item.next);
+      else if (birthdayFilter === 'gift') filteredBirthdays = birthdays.filter((item) => item.entry.gift);
+      else if (birthdayFilter === 'bought') filteredBirthdays = birthdays.filter((item) => item.entry.bought);
+      filteredBirthdays = filteredBirthdays.slice().sort((a, b) => String(a.next || '9999').localeCompare(String(b.next || '9999')));
+      const upcomingCount = birthdays.filter((item) => item.next).length;
+      const birthdaysList = filteredBirthdays.length ? filteredBirthdays.map((item) => familyBirthdayEntryHtml(item.entry)).join('') : `<div class="family-maison-empty"><span class="family-maison-empty-icon" aria-hidden="true">🎂</span><p class="family-maison-empty-title">Aucun anniversaire enregistré</p><p class="family-maison-empty-text">Ajoutez les anniversaires de la famille pour suivre les idées et budgets cadeaux.</p></div>`;
+      const birthdaysCard = `<section class="panel-card family-card family-maison-card family-foyer-card">
+        <div class="family-card-head"><h2 class="family-card-title">🎂 Anniversaires &amp; Cadeaux</h2><div class="family-card-head-badges"><span class="family-card-badge">${upcomingCount} à venir</span></div><button type="button" class="family-small-button family-maison-add" data-family-add="birthdays">+ Ajouter</button></div>
+        <div class="family-maison-filters family-foyer-filters" role="group" aria-label="Filtrer les anniversaires">${familyFoyerFiltersHtml('birthdays')}</div>
+        <div class="family-list family-maison-list family-birthday-list">${birthdaysList}</div>
+        <div class="family-card-sync-bar">🎁 Les idées et budgets cadeaux sont synchronisés avec l’onglet Budget ✓</div>
+      </section>`;
+      return `<div class="family-grid family-maison-grid family-foyer-grid">${contactsCard}${birthdaysCard}</div>`;
     }
     function renderFamilyHub() {
       const root = document.getElementById('tab-family');
@@ -853,7 +930,7 @@
       const isDashboard = familyHubTab === 'bord';
       const group = FAMILY_HUB_GROUPS.find((item) => item.id === familyHubTab && item.keys.length) || FAMILY_HUB_GROUPS[1];
       const nav = FAMILY_HUB_GROUPS.map((item) => `<button type="button" role="tab" data-family-hub-tab="${item.id}" aria-selected="${familyHubTab === item.id}" aria-pressed="${familyHubTab === item.id}" class="${familyHubTab === item.id ? 'fin-active' : ''}">${item.label}</button>`).join('');
-      const notebooks = `<div class="family-grid">${group.keys.map((key) => {
+      const notebooks = familyHubTab === 'maison' ? familyMaisonView() : familyHubTab === 'famille' ? familyFoyerView() : `<div class="family-grid">${group.keys.map((key) => {
         const config = FAMILY_HUB_MODULES[key];
         const entries = familyHubList(key);
         return `<section class="panel-card family-card p-4">
@@ -867,8 +944,8 @@
     function updateFamilyPhotoPreview() {
       const box = document.getElementById('family-entry-photo-preview');
       if (!box) return;
-      box.innerHTML = familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : '';
-      box.classList.toggle('hidden', !familyEditorPhoto);
+      box.innerHTML = `${familyEditorPhoto ? `<img src="${escapeHtml(familyEditorPhoto)}" alt="Aperçu de la photo" />` : ''}${familyEditorDocument ? `<span class="family-doc-badge">📎 ${familyEditorDocument.startsWith('data:application/pdf') ? 'PDF joint' : 'Scan joint'}</span>` : ''}`;
+      box.classList.toggle('hidden', !familyEditorPhoto && !familyEditorDocument);
     }
     function openFamilyEditor(moduleKey, id = '') {
       const config = FAMILY_HUB_MODULES[moduleKey];
@@ -881,7 +958,9 @@
       document.getElementById('family-entry-submit').textContent = entry ? 'Enregistrer les modifications ✓' : 'Ajouter au carnet ✓';
       document.getElementById('family-entry-fields').innerHTML = config.fields.map((field) => familyFieldHtml(field, entry || {})).join('');
       familyEditorPhoto = entry?.photo || '';
+      familyEditorDocument = entry?.document || '';
       updateFamilyPhotoPreview();
+      document.getElementById('family-entry-delete')?.classList.toggle('hidden', !entry);
       const modal = document.getElementById('family-entry-modal');
       modal.classList.remove('hidden'); modal.classList.add('flex');
     }
@@ -889,13 +968,19 @@
       const modal = document.getElementById('family-entry-modal');
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       familyEditorPhoto = '';
+      familyEditorDocument = '';
     }
     let familyEditorPhoto = '';
+    let familyEditorDocument = '';
     let familyHubTab = 'bord';
 
     document.getElementById('tab-family')?.addEventListener('click', (event) => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button) {
+        const editableCard = event.target.closest('[data-family-open-edit]');
+        if (editableCard) openFamilyEditor(editableCard.dataset.familyOpenEdit, editableCard.dataset.familyId || '');
+        return;
+      }
       if (button.dataset.homeProfile) { openHomeProfileUniverse(button.dataset.homeProfile); return; }
       if (button.dataset.familyEmergency) { window.location.href = `tel:${String(button.dataset.familyEmergency).replace(/\D/g, '')}`; return; }
       if (button.dataset.familyHubTab) {
@@ -905,6 +990,8 @@
       }
       if (button.dataset.familyOpenMobilite) { openMobilitePage(button.dataset.familyOpenMobilite); return; }
       if (button.dataset.familyMaintenanceFilter) { familySharedMaintenanceFilter = button.dataset.familyMaintenanceFilter; renderFamilyHub(); return; }
+      if (button.dataset.familyMaisonFilter) { familyMaisonFilters[button.dataset.familyMaisonFilter] = button.dataset.filterValue || 'all'; renderFamilyHub(); return; }
+      if (button.dataset.familyFoyerFilter) { familyFoyerFilters[button.dataset.familyFoyerFilter] = button.dataset.filterValue || 'all'; renderFamilyHub(); return; }
       if (button.dataset.familyJump) {
         state.activeTab = button.dataset.familyJump;
         saveState(); renderNavigation();
@@ -929,13 +1016,27 @@
       }
     });
     document.getElementById('family-entry-cancel')?.addEventListener('click', closeFamilyEditor);
+    document.getElementById('family-entry-delete')?.addEventListener('click', () => {
+      const moduleKey = document.getElementById('family-entry-module').value;
+      const id = document.getElementById('family-entry-id').value;
+      const entry = id ? familyHubList(moduleKey).find((item) => item.id === id) : null;
+      if (!entry) return;
+      if (window.confirm(`Supprimer « ${familyEntryTitle(moduleKey, entry)} » ?`)) {
+        deleteFamilyEntry(moduleKey, id); saveState(); closeFamilyEditor(); renderFamilyHub(); showToast('✓ Élément supprimé');
+      }
+    });
     document.getElementById('family-entry-close')?.addEventListener('click', closeFamilyEditor);
     document.getElementById('family-entry-fields')?.addEventListener('change', (event) => {
       const input = event.target;
-      if (input.dataset.familyField !== 'photo') return;
+      const fieldKey = input.dataset.familyField;
+      if (fieldKey !== 'photo' && fieldKey !== 'document') return;
       const file = input.files && input.files[0];
       if (!file) return;
-      fileToPhotoDataUrl(file).then((dataUrl) => { familyEditorPhoto = dataUrl; updateFamilyPhotoPreview(); showToast('✓ Photo prête à enregistrer'); }).catch(() => showToast('Photo illisible'));
+      const readFile = fieldKey === 'document' ? fileToDocumentDataUrl : fileToPhotoDataUrl;
+      readFile(file).then((dataUrl) => {
+        if (fieldKey === 'photo') familyEditorPhoto = dataUrl; else familyEditorDocument = dataUrl;
+        updateFamilyPhotoPreview(); showToast('✓ Fichier prêt à enregistrer');
+      }).catch(() => showToast('Fichier illisible'));
     });
     document.getElementById('family-entry-form')?.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -943,10 +1044,10 @@
       const id = document.getElementById('family-entry-id').value;
       const values = {};
       document.querySelectorAll('#family-entry-fields [data-family-field]').forEach((field) => {
-        if (field.dataset.familyField === 'photo') return;
+        if (field.dataset.familyField === 'photo' || field.dataset.familyField === 'document') return;
         values[field.dataset.familyField] = field.type === 'checkbox' ? field.checked : field.value;
       });
-      const entry = upsertFamilyEntry(moduleKey, id, values, familyEditorPhoto);
+      const entry = upsertFamilyEntry(moduleKey, id, values, familyEditorPhoto, familyEditorDocument);
       if (!entry) { showToast('⚠️ Remplis les champs obligatoires'); return; }
       if (!saveState()) return;
       closeFamilyEditor(); renderFamilyHub(); showToast('✓ Enregistré sur cette tablette');
@@ -976,7 +1077,7 @@
       missions: DEFAULT_MISSIONS.map(m => ({ ...m })),
       parentPinHash: '',
       customMissions: [],
-      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [], profileBreed: '', profileSex: '', profileBirthDate: '', profileWeightTarget: '', profileSigns: '', clinicName: '', clinicPractitioner: '', clinicPhone: '', clinicEmergency: '', clinicAddress: '', insurance: { provider: '', contract: '', coverage: '', active: true }, notifications: { meals: true, walks: true, care: true, stock: true, sms: false }, units: 'metric', language: 'fr' },
+      dog: { lastWalkAt: null, lastBy: null, walks: [], parcours: [], lieux: [], idNumber: '', antipuceLast: '', antipuceNext: '', vaccins: [], nextVaccin: '', vermifugeNext: '', groomingNext: '', walkNotes: '', dietNotes: '', observations: '', meals: [], kibbleGrams: 4200, rationGrams: 500, rdv: { at: '', time: '', title: '', practitioner: '', clinic: '', address: '', motif: '' }, rdvs: [], vermifugeLast: '', groomingLast: '', weightIdealMin: 31, weightIdealMax: 34, treatments: [], consultations: [], docs: [], weights: [], profileBreed: '', profileSex: '', profileBirthDate: '', profileWeightTarget: '', profileSigns: '', clinicName: '', clinicPractitioner: '', clinicPhone: '', clinicEmergency: '', clinicAddress: '', emergencyClinicName: '', emergencyPhone: '', insurance: { provider: '', contract: '', coverage: '', active: true }, notifications: { meals: true, walks: true, care: true, stock: true, sms: false }, units: 'metric', language: 'fr' },
       mobilite: {
         vehicles: [
           { id: 'veh-mg-luxury', name: 'MG ZS Hybrid+ Luxury', owner: 'Papa', color: 'Blanche', fuel: 'Hybrid+', plate: '', year: '', mileage: '', tank: '', photo: '' },
@@ -1437,24 +1538,27 @@
 
     function playTimerChime() {
       try { closeScreensaver(); } catch {}
-      if (!state.hugo?.soundEnabled) return;
+      if (!state.soundEnabled && !state.hugo?.soundEnabled) return;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
         const now = ctx.currentTime;
-        [523.25, 659.25, 783.99].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + i * 0.14);
-          gain.gain.setValueAtTime(0.12, now + i * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.35);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + i * 0.14);
-          osc.stop(now + i * 0.14 + 0.36);
-        });
+        for (let burst = 0; burst < 3; burst++) {
+          [0, 0.18].forEach((offset, i) => {
+            const t0 = now + burst * 0.7 + offset;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(i === 0 ? 880 : 1174.66, t0);
+            gain.gain.setValueAtTime(0.22, t0);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.15);
+          });
+        }
       } catch {}
     }
 
@@ -1662,7 +1766,15 @@
       const prog = getAllMissions().find(m => isMissionProgrammedFor(m, iso) && !(m.doneDates || []).includes(iso));
       if (prog) return prog;
       const pool = missionRotationPool();
-      return pool[(((state.missionIndex || 0) % pool.length) + pool.length) % pool.length];
+      const startIso = state.missionRotationStart || '2024-01-01';
+      const days = Math.max(0, Math.round((parseISODateLocal(iso) - parseISODateLocal(startIso)) / 86400000));
+      const idx = (((days + (state.missionIndex || 0)) % pool.length) + pool.length) % pool.length;
+      return pool[idx];
+    }
+    function isCurrentMissionDoneToday() {
+      const iso = todayISO();
+      const cur = getCurrentMission();
+      return (Array.isArray(state.missionCompletions) ? state.missionCompletions : []).some(c => c.date === iso && c.mission === cur.title);
     }
     function addHugoStars(delta, cx, cy, burst = 5) {
       const amt = Number(delta) || 0;
@@ -1708,7 +1820,8 @@
       };
       state.missionCompletions = [...(Array.isArray(state.missionCompletions) ? state.missionCompletions : []), completion].slice(-100);
       if (stars > 0) addHugoStars(stars, cx, cy, 5);
-      advanceMission();
+      const iso = todayISO();
+      if (isMissionProgrammedFor(current, iso)) current.doneDates = [...(current.doneDates || []).slice(-7), iso];
       missionSec = (getCurrentMission().min || 7) * 60;
       saveState(); renderDashboard(); renderKidSpace();
       const names = selected.map(profileLabel).join(', ');
@@ -3351,7 +3464,7 @@
           </div>
         </div>`;
       const PAGES = [
-        ['overview', '📊 Vue d’ensemble'],
+        ['overview', '📊 Tableau de bord'],
         ['rapport', '📋 Rapport'],
         ['depenses', '🧾 Dépenses'],
         ['abonnements', '📌 Abonnements'],
@@ -3814,6 +3927,18 @@
       const missionPlayBtn = document.getElementById('mission-play');
       if (missionPlayBtn) missionPlayBtn.textContent = missionRunning ? '⏸' : '▶';
       document.getElementById('ss-mission').textContent = m.title;
+      const missionDoneToday = isCurrentMissionDoneToday();
+      const missionTitleEl = document.getElementById('mission-title');
+      if (missionTitleEl) missionTitleEl.classList.toggle('mission-done', missionDoneToday);
+      ['mission-clock', 'mission-play', 'mission-check'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', missionDoneToday);
+      });
+      const missionNextBtn = document.getElementById('mission-next');
+      if (missionNextBtn) {
+        missionNextBtn.classList.toggle('hidden', !missionDoneToday);
+        missionNextBtn.textContent = '🎲 Nouvelle mission';
+      }
 
       const todayMeal = state.meals[todayDayIndex()] || { lunch: '', dinner: '' };
       if (document.activeElement !== document.getElementById('meal-lunch')) document.getElementById('meal-lunch').value = todayMeal.lunch;
@@ -7864,6 +7989,15 @@
         stockSay(`✓ ${name}`); refreshStock();
       });
     }
+    function fileToDocumentDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (file.size > 400000) { reject(new Error('taille')); return; }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('lecture'));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+    }
     function fileToPhotoDataUrl(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -8525,7 +8659,7 @@
       const minX = Math.min(0, S - dw), minY = Math.min(0, S - dh);
       const offX = minX + ((px + 100) / 200) * (0 - minX);
       const offY = minY + ((py + 100) / 200) * (0 - minY);
-      return { S, scale, dw, dh, offX, offY };
+      return { S, scale, dw, dh, offX, offY, minX, minY };
     }
     function updateCrop() {
       const img = document.getElementById('crop-image');
@@ -8554,6 +8688,28 @@
       cb(dataUrl);
     }
     ['crop-zoom', 'crop-x', 'crop-y'].forEach((id) => document.getElementById(id)?.addEventListener('input', updateCrop));
+    let cropDrag = null;
+    const cropFrameEl = document.getElementById('crop-frame');
+    if (cropFrameEl) {
+      cropFrameEl.addEventListener('pointerdown', (e) => {
+        cropDrag = { x: e.clientX, y: e.clientY };
+        try { cropFrameEl.setPointerCapture(e.pointerId); } catch {}
+      });
+      cropFrameEl.addEventListener('pointermove', (e) => {
+        if (!cropDrag) return;
+        const dx = e.clientX - cropDrag.x, dy = e.clientY - cropDrag.y;
+        cropDrag.x = e.clientX; cropDrag.y = e.clientY;
+        const g = cropGeometry();
+        const xSlider = document.getElementById('crop-x');
+        const ySlider = document.getElementById('crop-y');
+        if (xSlider && g.minX < 0 && dx) xSlider.value = String(Math.max(-100, Math.min(100, 100 - 200 * (g.offX + dx) / g.minX)));
+        if (ySlider && g.minY < 0 && dy) ySlider.value = String(Math.max(-100, Math.min(100, 100 - 200 * (g.offY + dy) / g.minY)));
+        updateCrop();
+      });
+      const endCropDrag = () => { cropDrag = null; };
+      cropFrameEl.addEventListener('pointerup', endCropDrag);
+      cropFrameEl.addEventListener('pointercancel', endCropDrag);
+    }
     document.getElementById('crop-confirm')?.addEventListener('click', confirmCrop);
     document.getElementById('crop-cancel')?.addEventListener('click', closeCropModal);
     document.getElementById('crop-modal')?.addEventListener('click', (e) => { if (e.target.id === 'crop-modal') closeCropModal(); });
@@ -9216,17 +9372,19 @@
     }
     function petSettingsClinicHTML(d) {
       return [
-        ['🏥 Clinique', d.clinicName || 'Non renseignée'],
+        ['🏥 Clinique habituelle', d.clinicName || 'Non renseignée'],
         ['👩‍⚕ Praticien', d.clinicPractitioner || 'Non renseigné'],
         ['📞 Téléphone', d.clinicPhone || 'Non renseigné'],
-        ['🚑 Urgence 24h/24', d.clinicEmergency || 'Non renseigné'],
         ['📍 Adresse', d.clinicAddress || 'Non renseignée'],
+        ['🚑 Urgence 24h/24', d.clinicEmergency || 'Non renseigné'],
+        ['🌙 Véto de garde', d.emergencyClinicName || 'Non renseignée'],
+        ['📞 Tél. véto de garde', d.emergencyPhone || 'Non renseigné'],
       ].map(([label, value]) => `<div class="pet-info-row"><span>${label}</span><span class="pet-walk-by">${escapeHtml(value)}</span></div>`).join('');
     }
     function petSettingsClinicActionsHTML(d) {
-      const phone = d.clinicPhone || d.clinicEmergency || '';
+      const phone = d.emergencyPhone || d.clinicPhone || d.clinicEmergency || '';
       const call = phone
-        ? `<a class="pet-action-btn" href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}">Appeler la clinique</a>`
+        ? `<a class="pet-action-btn" href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}">Appeler ${d.emergencyPhone ? 'le véto de garde' : 'la clinique'}</a>`
         : '<button type="button" class="pet-action-btn" data-pet-action="clinique">Appeler la clinique</button>';
       const route = d.clinicAddress
         ? `<a class="pet-action-btn" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(d.clinicAddress)}" target="_blank" rel="noopener">Itinéraire</a>`
@@ -9257,6 +9415,12 @@
       const vaccins = Array.isArray(d.vaccins) ? d.vaccins : [];
       const title = document.getElementById('pet-page-title');
       if (title) title.textContent = petLabel();
+      const urgencesBadge = document.getElementById('pet-urgences-badge');
+      if (urgencesBadge) {
+        const clinicName = d.emergencyClinicName || d.clinicName || 'Clinique Vétérinaire';
+        const phone = d.emergencyPhone || d.clinicEmergency || d.clinicPhone || '01 42 58 76 90';
+        urgencesBadge.textContent = `🚑 Urgences : ${clinicName} - ${phone} ✎`;
+      }
       document.querySelectorAll('#pet-page-modal .pet-name').forEach((el) => { el.textContent = petLabel(); });
       const setValue = (id, value) => {
         const el = document.getElementById(id);
@@ -9370,7 +9534,7 @@
           }).join('')
           : '<p class="pet-empty">Aucune activité récente.</p>';
       }
-      const typeCounts = { 'Quartier & Laisse': 0, 'Parc & Nature': 0, 'Forêt & Randonnée': 0 };
+      const typeCounts = { 'Quartier & Laisse': 0, 'Parc & Nature': 0, 'Forêt & Randonnée': 0, 'Jardin': 0 };
       walks.forEach((w) => { if (w.type) typeCounts[w.type] = (typeCounts[w.type] || 0) + 1; });
       const typesHTML = Object.keys(typeCounts).length
         ? Object.entries(typeCounts).map(([type, count]) => petInfoRow(escapeHtml(type), `${count} (${Math.round((count / walks.length) * 100)}%)`)).join('')
@@ -9546,7 +9710,7 @@
       state.dog.lastWalkAt = now; state.dog.lastBy = by;
       saveState(); renderDashboard(); renderPetPage(); showToast(`Sortie notée (${by}) 🐾`);
     }
-    document.getElementById('pet-btn-walk')?.addEventListener('click', petLogWalk);
+    document.getElementById('pet-btn-walk')?.addEventListener('click', () => openPetAction('sortie'));
     document.getElementById('pet-meal-add')?.addEventListener('click', () => {
       const moment = document.getElementById('pet-meal-moment')?.value || 'Matin';
       const by = document.getElementById('pet-meal-who')?.value || 'Papa';
@@ -9667,7 +9831,7 @@
           { id: 'pa-sortie-time', label: 'Heure', type: 'text', placeholder: '08:15' },
           { id: 'pa-sortie-by', label: 'Qui promène ?', type: 'select', options: ['Papa', 'Maman', 'Hugo'] },
           { id: 'pa-sortie-duration', label: 'Durée (minutes)', type: 'number', step: '1', placeholder: '30' },
-          { id: 'pa-sortie-type', label: 'Type de sortie', type: 'select', options: ['Quartier & Laisse', 'Parc & Nature', 'Forêt & Randonnée'] },
+          { id: 'pa-sortie-type', label: 'Type de sortie', type: 'select', options: ['Quartier & Laisse', 'Parc & Nature', 'Forêt & Randonnée', 'Jardin'] },
           { id: 'pa-sortie-distance', label: 'Distance (km, optionnel)', type: 'number', step: '0.1', placeholder: '2.5' },
           { id: 'pa-sortie-place', label: 'Lieu / parcours', type: 'text', placeholder: 'Parc des Lilas...', list: 'pet-lieux-datalist' },
           { id: 'pa-sortie-note', label: 'Note', type: 'text', placeholder: 'Joué avec d’autres chiens...' },
@@ -9862,16 +10026,19 @@
       clinique: {
         title: '🏥 Clinique & vétérinaire référent',
         fields: [
-          { id: 'pa-clinic-name', label: 'Clinique', type: 'text' },
+          { id: 'pa-clinic-name', label: 'Clinique habituelle', type: 'text' },
           { id: 'pa-clinic-practitioner', label: 'Praticien', type: 'text' },
           { id: 'pa-clinic-phone', label: 'Téléphone', type: 'text' },
-          { id: 'pa-clinic-emergency', label: 'Urgence 24h/24', type: 'text' },
           { id: 'pa-clinic-address', label: 'Adresse', type: 'text' },
+          { id: 'pa-clinic-emergency', label: 'Urgence 24h/24 (téléphone)', type: 'text' },
+          { id: 'pa-emergency-clinic-name', label: '🌙 Véto de garde / urgence (nom)', type: 'text' },
+          { id: 'pa-emergency-phone', label: '🌙 Véto de garde / urgence (téléphone)', type: 'text' },
         ],
         open: () => ({
           'pa-clinic-name': state.dog?.clinicName || '', 'pa-clinic-practitioner': state.dog?.clinicPractitioner || '',
           'pa-clinic-phone': state.dog?.clinicPhone || '', 'pa-clinic-emergency': state.dog?.clinicEmergency || '',
           'pa-clinic-address': state.dog?.clinicAddress || '',
+          'pa-emergency-clinic-name': state.dog?.emergencyClinicName || '', 'pa-emergency-phone': state.dog?.emergencyPhone || '',
         }),
         save: (v) => {
           state.dog.clinicName = (v['pa-clinic-name'] || '').trim().slice(0, 100);
@@ -9879,6 +10046,8 @@
           state.dog.clinicPhone = (v['pa-clinic-phone'] || '').trim().slice(0, 40);
           state.dog.clinicEmergency = (v['pa-clinic-emergency'] || '').trim().slice(0, 40);
           state.dog.clinicAddress = (v['pa-clinic-address'] || '').trim().slice(0, 160);
+          state.dog.emergencyClinicName = (v['pa-emergency-clinic-name'] || '').trim().slice(0, 100);
+          state.dog.emergencyPhone = (v['pa-emergency-phone'] || '').trim().slice(0, 40);
         },
       },
       assurance: {
@@ -10029,42 +10198,64 @@
     });
 
     // ---------- Chrono de balade ----------
-    const petChrono = { running: false, startedAt: 0, accumulated: 0, timer: null };
-    function petChronoElapsed() { return petChrono.accumulated + (petChrono.running ? Date.now() - petChrono.startedAt : 0); }
+    let petChronoTimer = null;
+    function petChronoState() {
+      if (!state.dog) state.dog = {};
+      if (!state.dog.walkChrono || typeof state.dog.walkChrono !== 'object') state.dog.walkChrono = { running: false, startedAt: null, accumulated: 0 };
+      return state.dog.walkChrono;
+    }
+    function petChronoElapsed() {
+      const c = petChronoState();
+      return (Number(c.accumulated) || 0) + (c.running && c.startedAt ? Date.now() - Number(c.startedAt) : 0);
+    }
     function petChronoRender() {
-      const el = document.getElementById('pet-chrono-display');
-      if (!el) return;
+      const c = petChronoState();
       const totalSec = Math.floor(petChronoElapsed() / 1000);
-      el.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+      const timeStr = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+      const el = document.getElementById('pet-chrono-display');
+      if (el) el.textContent = timeStr;
+      const indicator = document.getElementById('pet-chrono-indicator');
+      const indicatorTime = document.getElementById('pet-chrono-indicator-time');
+      if (indicator && indicatorTime) {
+        indicator.classList.toggle('hidden', !c.running);
+        indicatorTime.textContent = timeStr;
+      }
+      const startBtn = document.getElementById('pet-chrono-start');
+      const pauseBtn = document.getElementById('pet-chrono-pause');
+      if (startBtn) startBtn.classList.toggle('hidden', Boolean(c.running));
+      if (pauseBtn) pauseBtn.classList.toggle('hidden', !c.running);
     }
     function petChronoOpen() {
-      petChrono.running = false; petChrono.accumulated = 0;
       petChronoRender();
       const modal = document.getElementById('pet-chrono-modal');
       if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      if (!petChronoTimer) petChronoTimer = setInterval(petChronoRender, 500);
     }
     function petChronoClose() {
-      if (petChrono.timer) { clearInterval(petChrono.timer); petChrono.timer = null; }
-      petChrono.running = false;
       const modal = document.getElementById('pet-chrono-modal');
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      if (petChronoTimer) { clearInterval(petChronoTimer); petChronoTimer = null; }
     }
     document.getElementById('pet-btn-chrono')?.addEventListener('click', petChronoOpen);
     document.getElementById('pet-chrono-close')?.addEventListener('click', petChronoClose);
     document.getElementById('pet-chrono-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-chrono-modal') petChronoClose(); });
     document.getElementById('pet-chrono-start')?.addEventListener('click', () => {
-      if (petChrono.running) return;
-      petChrono.running = true; petChrono.startedAt = Date.now();
-      petChrono.timer = setInterval(petChronoRender, 500);
+      const c = petChronoState();
+      if (c.running) return;
+      c.running = true; c.startedAt = Date.now();
+      saveState(); petChronoRender();
     });
     document.getElementById('pet-chrono-pause')?.addEventListener('click', () => {
-      if (!petChrono.running) return;
-      petChrono.accumulated = petChronoElapsed(); petChrono.running = false;
-      if (petChrono.timer) { clearInterval(petChrono.timer); petChrono.timer = null; }
-      petChronoRender();
+      const c = petChronoState();
+      if (!c.running) return;
+      c.accumulated = petChronoElapsed(); c.running = false; c.startedAt = null;
+      saveState(); petChronoRender();
     });
     document.getElementById('pet-chrono-stop')?.addEventListener('click', () => {
       const mins = Math.max(1, Math.round(petChronoElapsed() / 60000));
+      const c = petChronoState();
+      c.running = false; c.startedAt = null; c.accumulated = 0;
+      saveState();
       petChronoClose();
       openPetAction('sortie');
       const setChronoField = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
@@ -10072,6 +10263,8 @@
       setChronoField('pa-sortie-at', todayISO());
       setChronoField('pa-sortie-time', new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
     });
+    document.getElementById('pet-chrono-indicator')?.addEventListener('click', petChronoOpen);
+    setInterval(() => { if (petChronoState().running) petChronoRender(); }, 1000);
 
     document.getElementById('pet-rdvs-close')?.addEventListener('click', closePetRdvsList);
     document.getElementById('pet-rdvs-modal')?.addEventListener('click', (e) => { if (e.target.id === 'pet-rdvs-modal') closePetRdvsList(); });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tableau de la Maison — Édition Nuit (v2.4)</title>
+  <title>Tableau de la Maison — Édition Nuit (v2.5)</title>
   <meta name="theme-color" content="#0C1316" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -142,7 +142,8 @@
           <button id="btn-pet-undo" type="button" class="pet-back-btn" disabled title="Annuler la dernière action">↶ Annuler</button>
         </div>
         <div class="pet-topbar-right">
-          <a class="pet-urgences" href="tel:+33142587690">🚑 Urgences : Clinique Vétérinaire - 01 42 58 76 90</a>
+          <button id="pet-chrono-indicator" type="button" class="pet-chrono-indicator hidden" title="Chrono de balade en cours — cliquer pour l'ouvrir">⏱️ <span id="pet-chrono-indicator-time">00:00</span></button>
+          <button id="pet-urgences-badge" type="button" class="pet-urgences" data-pet-action="clinique" title="Modifier les coordonnées d'urgence">🚑 Urgences : Clinique Vétérinaire - 01 42 58 76 90 ✎</button>
         </div>
       </div>
 
@@ -2172,7 +2173,7 @@
         <div class="settings-body space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-display text-xl font-extrabold text-white">💾 Export, Import &amp; Réinitialisation</h2>
-          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.4</span>
+          <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/35 text-teal-300 text-xs font-extrabold tabular-nums">Version en cours : v2.5</span>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -2195,7 +2196,7 @@
           <button id="btn-forget-session-pw" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Oublier</button>
         </div>
         <div id="storage-usage" class="text-xs text-slate-400 py-1"></div>
-        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.4</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
+        <p class="text-xs text-slate-400">Version actuelle : <strong class="text-slate-200">v2.5</strong> • Toutes les données (tâches, repas, courses, agenda, notes, carnets Maison &amp; famille, balade chien et univers d'Hugo) sont enregistrées dans le navigateur.</p>
         <div class="flex flex-wrap gap-2">
           <button id="btn-share-backup" type="button" class="min-h-[46px] px-4 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">📤 Envoyer une copie hors tablette</button>
           <button id="btn-export-json" type="button" class="min-h-[46px] px-4 rounded-xl bg-teal-600 text-white font-extrabold text-xs cursor-pointer">💾 Sauvegarder en JSON (Chrome)</button>
@@ -2288,6 +2289,7 @@
           <div id="family-entry-fields" class="space-y-3 family-form-fields"></div>
           <div id="family-entry-photo-preview" class="hidden family-photo-preview"></div>
           <div class="flex items-center gap-2">
+            <button id="family-entry-delete" type="button" class="hidden min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs font-extrabold cursor-pointer">Supprimer</button>
             <button id="family-entry-cancel" type="button" class="min-h-[44px] px-4 rounded-xl bg-white/10 text-xs font-extrabold text-white cursor-pointer">Annuler</button>
             <button id="family-entry-submit" type="submit" class="flex-1 min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Enregistrer ✓</button>
           </div>
