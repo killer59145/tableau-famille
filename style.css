@@ -4300,7 +4300,8 @@ html[data-theme="light"] .family-card-badge { background: #FEF3C7; border-color:
   white-space: nowrap;
 }
 html[data-theme="light"] .family-sync-badge { background: #CCFBF1; border-color: #14B8A6; color: #0F766E; }
-.family-maison-filters { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding: 6px 0; scrollbar-width: thin; }
+.family-maison-filters { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0; scrollbar-width: none; -ms-overflow-style: none; }
+.family-maison-filters::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .family-maison-filters button {
   flex: none;
   min-height: 40px;
