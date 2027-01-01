@@ -4101,3 +4101,128 @@ html[data-theme="dark"] #mobilite-action-modal .panel-card {
 .mobilite-dashboard-vehicles { flex: 1; min-height: 0; overflow-y: auto; }
 
 .mobilite-dashboard-column .pet-subcard.mobilite-documents-subcard { flex: 0 0 auto; padding: 6px; }
+
+/* ============ Documents Mobilité page (refonte) ============ */
+.documents-page { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.documents-card {
+  background: linear-gradient(145deg, rgba(30,27,50,.98), rgba(15,20,38,.98));
+  border: 1px solid rgba(251,191,36,.35);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.documents-filterbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.documents-category-filters { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.documents-filter-chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148,163,184,.25);
+  background: #263445;
+  color: #cbd5e1;
+  font-size: 12px;
+  cursor: pointer;
+}
+.documents-filter-chip.active {
+  background: rgba(251,191,36,.18);
+  border-color: rgba(251,191,36,.55);
+  color: #fde68a;
+}
+.documents-summary { color: #94a3b8; font-size: 12px; white-space: nowrap; }
+.documents-vehicle-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.documents-vehicle-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.documents-vehicle-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148,163,184,.25);
+  background: #263445;
+  color: #cbd5e1;
+  font-size: 12px;
+  cursor: pointer;
+}
+.documents-vehicle-btn.active {
+  background: rgba(251,191,36,.18);
+  border-color: rgba(251,191,36,.55);
+  color: #fde68a;
+}
+.documents-vehicle-select {
+  min-height: 40px;
+  background: #263445;
+  color: #e2e8f0;
+  border: 1px solid rgba(148,163,184,.25);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.documents-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+.document-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(38,52,69,.55);
+  border: 1px solid rgba(148,163,184,.18);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.document-row-icon { font-size: 22px; flex-shrink: 0; }
+.document-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.document-row-title { color: #e2e8f0; font-size: 14px; font-weight: 600; }
+.document-row-meta { color: #94a3b8; font-size: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.document-row-amount { color: #fde68a; font-weight: 600; }
+.document-budget-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(34,197,94,.18);
+  border: 1px solid rgba(34,197,94,.45);
+  color: #86efac;
+}
+.document-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.document-row-actions button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148,163,184,.25);
+  background: #263445;
+  color: #cbd5e1;
+  font-size: 12px;
+  cursor: pointer;
+}
+.document-delete-btn { border-color: rgba(248,113,113,.4) !important; color: #fca5a5 !important; }
+.documents-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: #94a3b8;
+  text-align: center;
+  flex: 1;
+}
+.documents-bottom-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.documents-bottom-actions button {
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(251,191,36,.35);
+  background: linear-gradient(145deg, rgba(30,27,50,.98), rgba(15,20,38,.98));
+  color: #fde68a;
+  font-size: 13px;
+  cursor: pointer;
+}
+.documents-dropzone {
+  flex: 1;
+  min-width: 180px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(148,163,184,.35);
+  border-radius: 10px;
+  color: #94a3b8;
+  font-size: 12px;
+  padding: 8px 12px;
+  text-align: center;
+}

@@ -1563,7 +1563,7 @@
       const dis = undoStack.length === 0;
       ['btn-undo-global', 'btn-undo-kid', 'btn-pet-undo', 'btn-mobilite-undo'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = dis; });
       const mobiliteUndo = document.getElementById('btn-mobilite-undo');
-      if (mobiliteUndo) mobiliteUndo.classList.toggle('hidden', dis || (typeof mobiliteCurrentView !== 'undefined' && mobiliteCurrentView === 'vehicules'));
+      if (mobiliteUndo) mobiliteUndo.classList.toggle('hidden', dis);
     }
     function performUndo() {
       if (!undoStack.length) return;
@@ -10246,6 +10246,8 @@
     let mobiliteSuiviFilter = 'all';
     let mobiliteVehiclesFilter = 'all';
     let mobiliteSelectedVehicleId = '';
+    let mobiliteDocumentsCategoryFilter = 'all';
+    let mobiliteDocumentsVehicleFilter = 'all';
     function mobiliteData() {
       if (!state.mobilite || typeof state.mobilite !== 'object' || Array.isArray(state.mobilite)) state.mobilite = structuredClone(DEFAULT_STATE.mobilite);
       ['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents', 'contacts'].forEach((key) => {
@@ -10643,6 +10645,80 @@
         <div class="vehicule-detail-grid">${identity}${suivi}${history}</div>
       </div>`;
     }
+    function mobiliteDocumentCategoryGroup(category) {
+      const c = String(category || '').toLowerCase();
+      if (c.includes('facture') || c.includes('entretien') || c.includes('amende')) return 'invoice';
+      if (c.includes('assurance')) return 'insurance';
+      if (c.includes('carte grise') || c.includes('contrôle') || c.includes('administratif')) return 'admin';
+      if (c.includes('notice') || c.includes('manuel')) return 'manual';
+      return 'other';
+    }
+    function mobiliteRenderDocuments() {
+      const data = mobiliteData();
+      const documents = petObjectEntries(data.documents);
+      const categories = [
+        ['all', 'Tous'],
+        ['invoice', 'Factures'],
+        ['insurance', 'Assurances'],
+        ['admin', 'Administratif & CT'],
+        ['manual', 'Notices & Manuels'],
+      ];
+      const categoryButtons = categories.map(([key, label]) => {
+        const count = documents.filter(({ value }) => key === 'all' || mobiliteDocumentCategoryGroup(value.category) === key).length;
+        return `<button type="button" data-mobilite-doc-category="${key}" class="${mobiliteDocumentsCategoryFilter === key ? 'fin-active' : ''}" aria-pressed="${mobiliteDocumentsCategoryFilter === key}">${escapeHtml(label)} (${count})</button>`;
+      }).join('');
+      const vehicleButtons = [['all', 'Tous'], ...data.vehicles.map((vehicle) => [String(vehicle.id || ''), vehicle.name || 'Véhicule'])].map(([value, label]) => `<button type="button" data-mobilite-doc-vehicle="${escapeHtml(value)}" class="${mobiliteDocumentsVehicleFilter === value ? 'fin-active' : ''}" aria-pressed="${mobiliteDocumentsVehicleFilter === value}">${escapeHtml(label)}</button>`).join('');
+      const filtered = documents.filter(({ value }) => {
+        const categoryOk = mobiliteDocumentsCategoryFilter === 'all' || mobiliteDocumentCategoryGroup(value.category) === mobiliteDocumentsCategoryFilter;
+        const vehicleOk = mobiliteDocumentsVehicleFilter === 'all' || String(value.vehicleId || '') === mobiliteDocumentsVehicleFilter;
+        return categoryOk && vehicleOk;
+      });
+      const totalSizeMo = documents.reduce((sum, { value }) => sum + (value.data ? String(value.data).length : 0), 0) / 1024 / 1024;
+      const rows = filtered.map(({ value, index }) => {
+        const vehicle = mobiliteVehicle(value.vehicleId);
+        const vehicleLabel = vehicle ? `${vehicle.name || 'Véhicule'} (${vehicle.owner || ''})` : 'Véhicule non assigné';
+        const group = mobiliteDocumentCategoryGroup(value.category);
+        const icon = group === 'insurance' ? '🛡' : group === 'admin' ? '📜' : group === 'manual' ? '📘' : '📄';
+        const amount = value.amount ? fmtEUR(mobiliteNumber(value.amount)) : '';
+        const budgetBadge = value.source === 'mobilite' || value.mobiliteId ? '<span class="pet-badge pet-badge-amber">💰 Budget synchronisé</span>' : '';
+        return `<div class="document-row">
+          <div class="document-row-icon">${icon}</div>
+          <div class="document-row-main">
+            <strong>${escapeHtml(value.name || 'Document')}</strong>
+            <small>${escapeHtml([vehicleLabel, value.date ? mobiliteDateLabel(value.date) : '', value.category, amount].filter(Boolean).join(' · '))}</small>
+            ${budgetBadge}
+          </div>
+          <div class="document-row-actions">
+            <button type="button" class="pet-action-btn" data-mobilite-doc-open="${index}">👁 Ouvrir</button>
+            <button type="button" class="pet-action-btn" data-mobilite-action="document" data-mobilite-index="${index}">✎ Modifier</button>
+            <button type="button" class="pet-action-btn document-delete-btn" data-mobilite-del="documents:${index}">🗑 Supprimer</button>
+          </div>
+        </div>`;
+      }).join('');
+      const empty = `<div class="documents-empty">${mobiliteEmpty('Aucun document enregistré.')}<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter un document</button></div>`;
+      return `<div class="documents-page">
+        <div class="documents-card panel-card">
+          <div class="documents-filterbar">
+            <div class="documents-category-filters">${categoryButtons}</div>
+            <div class="documents-summary">${filtered.length} Document(s) enregistré(s) · Espace : ${totalSizeMo.toFixed(1)} Mo / 100 Mo</div>
+          </div>
+          <div class="documents-vehicle-filters">
+            <span>Filtre véhicule :</span>
+            <select class="pet-select" data-mobilite-doc-vehicle-select>
+              <option value="all">Tous</option>
+              ${data.vehicles.map((vehicle) => `<option value="${escapeHtml(String(vehicle.id || ''))}" ${mobiliteDocumentsVehicleFilter === String(vehicle.id || '') ? 'selected' : ''}>${escapeHtml(vehicle.name || 'Véhicule')}</option>`).join('')}
+            </select>
+            <div class="documents-vehicle-buttons">${vehicleButtons}</div>
+          </div>
+          <div class="documents-list">${rows || empty}</div>
+          <div class="documents-bottom-actions">
+            <button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter un document</button>
+            <div class="documents-dropzone">Drag & Drop ou cliquez pour importer un fichier (PDF, JPEG, PNG · Max 10 Mo)</div>
+            <button type="button" class="pet-action-btn" data-mobilite-refresh-documents>↻ Actualiser la liste</button>
+          </div>
+        </div>
+      </div>`;
+    }
     function mobiliteRenderDetail() {
       const content = document.getElementById('mobilite-detail-content');
       if (!content) return;
@@ -10655,7 +10731,7 @@
       } else if (mobiliteCurrentView === 'suivi') {
         html = mobiliteRenderSuivi();
       } else if (mobiliteCurrentView === 'documents') {
-        html = mobiliteDetailSection('📄 DOCUMENTS MOBILITÉ', `<div class="mobilite-detail-list">${mobiliteDocumentRows()}</div>`, 'document', '＋ Document');
+        html = mobiliteRenderDocuments();
       }
       content.innerHTML = html;
     }
@@ -10672,14 +10748,14 @@
         vehicules: 'Maison & Famille · Gestion et fiches des véhicules de la famille',
         'vehicule-detail': 'Maison & Famille · Détails, caractéristiques, suivi et échéances',
         suivi: 'Carnet d’entretien, révisions, contrôles techniques et échéances',
-        documents: 'Maison & Famille · Documents Mobilité',
+        documents: 'Maison & Famille · Factures, assurances, cartes grises et notices des véhicules',
       };
       const actions = {
         accueil: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Véhicule</button><button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Échéance</button>`,
         vehicules: `<button type="button" class="pet-action-btn" data-mobilite-action="vehicle">＋ Ajouter un véhicule</button>`,
         'vehicule-detail': `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Ajouter entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Planifier rappel</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
         suivi: `<button type="button" class="pet-action-btn" data-mobilite-action="maintenance">＋ Entretien</button><button type="button" class="pet-action-btn" data-mobilite-action="deadline">＋ Alerte / Échéance</button><button type="button" class="pet-action-btn" data-mobilite-budget>💶 Ouvrir Budget →</button>`,
-        documents: `<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Document</button>`,
+        documents: `<button type="button" class="pet-action-btn" data-mobilite-action="document">＋ Ajouter un document</button>`,
       };
       const title = document.getElementById('mobilite-page-title');
       if (title) title.textContent = titles[mobiliteCurrentView] || titles.accueil;
@@ -10764,6 +10840,7 @@
         });
       };
       data.fills.forEach((item, index) => add('fill', item, index, item?.cost, `Carburant${item?.station ? ` · ${item.station}` : ''}`, item?.date));
+      data.documents.forEach((item, index) => add('document', item, index, item?.amount, `Document${item?.category ? ` · ${item.category}` : ''}${item?.name ? ` · ${item.name}` : ''}`, item?.date));
       data.maintenance.forEach((item, index) => add('maintenance', item, index, item?.cost, `Entretien${item?.type ? ` · ${item.type}` : ''}`, item?.date));
       data.fines.forEach((item, index) => add('fine', item, index, item?.amount, `Amende${item?.reason ? ` · ${item.reason}` : ''}`, item?.date));
       familyHubList('maintenance').forEach((item, index) => add('home-maintenance', item, index, item?.cost, `Entretien maison${item?.name ? ` · ${item.name}` : ''}`, item?.lastService));
@@ -11172,8 +11249,18 @@
         if (['vehicles', 'fills', 'maintenance', 'deadlines', 'insurance', 'fines', 'documents', 'contacts'].includes(kind)) mobiliteDelete(kind, index);
         return;
       }
+      const docCat = event.target.closest('[data-mobilite-doc-category]');
+      if (docCat) { mobiliteDocumentsCategoryFilter = docCat.dataset.mobiliteDocCategory; mobiliteRenderDetail(); return; }
+      const docVeh = event.target.closest('[data-mobilite-doc-vehicle]');
+      if (docVeh) { mobiliteDocumentsVehicleFilter = docVeh.dataset.mobiliteDocVehicle; mobiliteRenderDetail(); return; }
+      const docRefresh = event.target.closest('[data-mobilite-refresh-documents]');
+      if (docRefresh) { mobiliteRenderDetail(); showToast('Liste des documents actualisée'); return; }
       const doc = event.target.closest('[data-mobilite-doc-open]');
       if (doc) mobiliteOpenDocument(doc.dataset.mobiliteDocOpen);
+    });
+    document.addEventListener('change', (event) => {
+      const docVehSelect = event.target.closest('select[data-mobilite-doc-vehicle-select]');
+      if (docVehSelect) { mobiliteDocumentsVehicleFilter = docVehSelect.value; mobiliteRenderDetail(); }
     });
 
     // ---------- Météo du jour (Open-Meteo, Lille) ----------
