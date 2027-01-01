@@ -3757,8 +3757,8 @@ body.home-active.kiosk #tab-home { overflow-x: clip; overflow-y: visible; }
 .mobilite-title-card .pet-title-row, .mobilite-title-card .pet-actions { flex-wrap: wrap; }
 .mobilite-action-body select option { color: #0f172a; }
 
-.mobilite-topbar-left { flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
-#btn-mobilite-undo { min-height: 36px; padding: 6px 12px; background: rgba(251, 191, 36, .14); border-color: rgba(251, 191, 36, .35); color: #ffd977; }
+.mobilite-topbar-left { position: relative; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+#btn-mobilite-undo { position: absolute; top: calc(100% + 6px); left: 0; min-height: 36px; padding: 6px 12px; background: rgba(251, 191, 36, .14); border-color: rgba(251, 191, 36, .35); color: #ffd977; }
 .mobilite-sync-note { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid rgba(244,197,93,.25); border-radius: 12px; background: rgba(244,197,93,.07); color: #f4d58a; font-size: 12px; font-weight: 700; }
 .mobilite-quick-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .mobilite-universe::before { background: rgba(8,12,24,.68); }
