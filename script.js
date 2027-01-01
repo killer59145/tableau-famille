@@ -4343,6 +4343,7 @@
       medical: { label: 'Médical', badge: '🩺 Médical', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
       famille: { label: 'Famille', badge: '👨‍👩‍👦 Famille', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
       animaux: { label: 'Animaux', badge: '🐾 Animaux', cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
+      pet: { label: 'Animaux', badge: '🐾 Animaux', cls: 'bg-orange-500/20 text-orange-200 border-orange-400/40' },
       general: { label: 'Général', badge: '📌 Général', cls: 'bg-slate-500/20 text-slate-200 border-slate-400/30' },
     };
     function getAgendaCategoryInfo(catKey) {
@@ -9247,7 +9248,7 @@
       const pet = petLabel();
       const pushAgenda = (id, title, date, time) => {
         if (!date) return;
-        state.agenda.push({ id: `pet-${id}`, title, date, time: time || '', who: pet, category: 'pet' });
+        state.agenda.push({ id: `pet-${id}`, title, date, time: time || '', who: pet, category: 'animaux' });
       };
       const pushTask = (id, title, date, owner) => {
         if (!date) return;

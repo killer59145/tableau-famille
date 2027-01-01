@@ -143,4 +143,26 @@ assert(js.includes('animaux'), 'La catégorie Animaux doit être disponible pour
   assertEqual(result.groomingTime, '14:00', 'Le rappel toilettage doit avoir une heure par défaut 14:00');
 }
 
+{
+  const { sandbox } = createSandbox();
+  const result = runApp(sandbox, `;(() => {
+    const petCat = getAgendaCategoryInfo('pet');
+    const animauxCat = getAgendaCategoryInfo('animaux');
+    state.dog = { ...(state.dog || {}), antipuceNext: '2027-02-01' };
+    state.agenda = [];
+    petRebuildSync();
+    const synced = state.agenda.find((e) => String(e.id).includes('antipuce'));
+    return {
+      petIsAnimaux: petCat.badge.includes('Animaux'),
+      animauxIsAnimaux: animauxCat.badge.includes('Animaux'),
+      syncedCategory: synced ? synced.category : null,
+      syncedBadge: synced ? getAgendaCategoryInfo(synced.category).badge : null,
+    };
+  })()`);
+  assert(result.petIsAnimaux, "L'ancienne categorie 'pet' doit afficher le badge Animaux");
+  assert(result.animauxIsAnimaux, "La categorie 'animaux' doit afficher le badge Animaux");
+  assertEqual(result.syncedCategory, 'animaux', 'Les evenements synchronises Pom-Pom doivent avoir la categorie animaux');
+  assert(result.syncedBadge.includes('Animaux'), 'Le badge des evenements Pom-Pom doit etre Animaux, pas General');
+}
+
 if (require.main === module) process.exit(0);
