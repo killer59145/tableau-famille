@@ -4607,3 +4607,18 @@ body:has(#tab-agenda:not(.hidden)) { padding-left: 12px; padding-right: 12px; }
 .ag-day-more { font-size: 11px; }
 body.agenda-active #app-shell { max-width: none; }
 body.agenda-active { padding-left: 12px; padding-right: 12px; }
+
+/* ===== Agenda tablette : la grille calendaire s'adapte a la hauteur, pas de debordement vertical ===== */
+@media (orientation: landscape) and (min-width: 900px) {
+  body.kiosk #tab-agenda.agenda-page { overflow: hidden; }
+  body.kiosk #tab-agenda .agenda-columns { min-height: 0; }
+  body.kiosk #tab-agenda .ag-cal { min-height: 0; overflow: hidden; }
+  body.kiosk #tab-agenda .ag-month-grid {
+    grid-auto-rows: minmax(0, 1fr);
+    align-content: stretch;
+    min-height: 0;
+  }
+  body.kiosk #tab-agenda .ag-day { min-height: 0; overflow: hidden; }
+  body.kiosk #tab-agenda .ag-day-ev { -webkit-line-clamp: 1; }
+  body.kiosk #tab-agenda .ag-list { min-height: 0; overflow: hidden; }
+}
