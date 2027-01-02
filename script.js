@@ -11644,8 +11644,8 @@
         const iso = isoFromDate(new Date(first.getFullYear(), first.getMonth(), d));
         const evs = (Array.isArray(state.agenda) ? state.agenda : []).filter((ev) => matchesAgendaOnDate(ev, iso));
         const isToday = iso === today;
-        const dots = evs.slice(0, 3).map((ev) => `<div class="ag-day-ev${isToday ? ' ag-today-ev' : ''}" data-edit-agenda="${escapeHtml(ev.id)}" role="button" tabindex="0">${escapeHtml(ev.time || '')} ${escapeHtml(ev.title)}</div>`).join('');
-        const more = evs.length > 3 ? `<div class="ag-day-more">+${evs.length - 3} autre(s)</div>` : '';
+        const dots = evs.slice(0, 2).map((ev) => `<div class="ag-day-ev${isToday ? ' ag-today-ev' : ''}" data-edit-agenda="${escapeHtml(ev.id)}" role="button" tabindex="0">${escapeHtml(ev.time || '')} ${escapeHtml(ev.title)}</div>`).join('');
+        const more = evs.length > 2 ? `<div class="ag-day-more">+${evs.length - 2} autre(s)</div>` : '';
         cells.push(`<div class="ag-day${isToday ? ' ag-today' : ''}"><div class="ag-day-num">${d}</div>${dots}${more}</div>`);
       }
       grid.innerHTML = cells.join('');
